@@ -1298,7 +1298,8 @@ final class DistrictLayout {
             boolean ns = dx <= ROAD_HALF && nsRoad(p, seed, k, li, jz);
             boolean ew = dz <= ROAD_HALF && ewRoad(p, seed, k, ix, lj);
             boolean exit = k == 0 && StartComplex.exitZone(p, seed, x, z, 3);
-            Landmarks.Site site = Landmarks.siteAt(p, seed, k, x, z);
+            Landmarks.Struct site = Landmarks.siteAt(p, seed, k, x, z);
+            if (site == null) site = FacilityLayout.siteAt(p, seed, k, x, z);   // 시설층 랜드마크(기차역은 도로 위를 덮음)
             Lot here = lot(p, seed, k, ix, jz);
             if (site != null) dc.st = site;
             else if (!exit) {

@@ -67,7 +67,7 @@ final class FacilityLayout {
 
     /** 눈을 얹지 않는 블록(철로, 사슬, 등, 가는 배관). */
     static boolean noSnow(BlockState b) {
-        return b == CHAIN || b == LAMP_ON || b == LAMP_OFF || b == GRILL || b == POST || b == LAMP_CAP
+        return b == CHAIN || b == LAMP_ON || b == LAMP_OFF || b == GRILL || b == POST || b == LAMP_CAP || b == Blocks.WATER.defaultBlockState()
                 || b == Fixtures.rail(0) || b == Fixtures.rail(1)
                 || b == Fixtures.pipeL(0) || b == Fixtures.pipeL(2) || b == Fixtures.pipeM(0) || b == Fixtures.pipeM(2)
                 || b == Fixtures.pipeS(0) || b == Fixtures.pipeS(2);
@@ -131,6 +131,7 @@ final class FacilityLayout {
 
     /** 사각형이 비어 있는지: 다른 시설과 겹치지 않고(margin 칸 여유), 탑 광장 밖이고, 판 위에 있음. */
     private static boolean clearRect(Ctx c, int x0, int z0, int x1, int z1, int margin) {
+        if (overlapsSite(c.p, c.seed, c.k, x0, z0, x1, z1, 6)) return false;
         for (Landmarks.Piece pc : c.pieces) {
             if (x1 >= pc.x0 - margin && x0 <= pc.x1 + margin && z1 >= pc.z0 - margin && z0 <= pc.z1 + margin) return false;
         }
@@ -176,6 +177,7 @@ final class FacilityLayout {
         for (int b : new int[]{lat0, lat0 + 4}) {
             int x = axis == 0 ? a : b, z = axis == 0 ? b : a;
             if (!deckAt(c, x, z) || DistrictLayout.nearGrid(x, z, DistrictLayout.PLAZA_CLEAR)) return false;
+            if (overlapsSite(c.p, c.seed, c.k, x, z, x, z, 4)) return false;
         }
         return true;
     }
@@ -221,6 +223,7 @@ final class FacilityLayout {
             if (axis == 1) { sp.x0 = far; sp.x1 = lat0 - 1; sp.z0 = a - 2; sp.z1 = a + 2; }
             else { sp.z0 = far; sp.z1 = lat0 - 1; sp.x0 = a - 2; sp.x1 = a + 2; }
             sp.base = rk.base; sp.lo = lo; sp.hi = hi; sp.id = c.nextId();
+            if (overlapsSite(c.p, c.seed, c.k, sp.x0, sp.z0, sp.x1, sp.z1, 2)) continue;
             c.pieces.add(sp);
         }
     }
@@ -724,6 +727,336 @@ final class FacilityLayout {
 
         @Override
         public int maxY() { return Math.max(top + 7, over != null ? over.maxY() : top); }
+    }
+
+    // ---------------- 랜드마크: 발전소, 사물함 묘지, 기차역 ----------------
+    static final int POWER = 1, LOCKERS = 2, STATION = 3;
+    static final int CELL = CityLayout.PILLAR_SPACING;   // 탑 격자 칸(사원/공군 기지와 같은 방식으로 칸 한가운데에 놓임)
+
+    private static final BlockState WATER = Blocks.WATER.defaultBlockState();
+    private static final BlockState WHITE = Blocks.WHITE_CONCRETE.defaultBlockState();
+    private static final BlockState MONO = Blocks.BLACK_CONCRETE.defaultBlockState();
+    private static final BlockState BENCH = Blocks.SMOOTH_STONE_SLAB.defaultBlockState();
+
+    /** 시설층 랜드마크 하나. 발전소는 부품(냉각탑, 터빈 홀, 굴뚝, 배관 랙)을 모은 것. */
+    static class FacSite implements Landmarks.Struct {
+        int type, cx, cz, x0, z0, x1, z1, base, ceil, id;
+        Landmarks.Piece[] parts = new Landmarks.Piece[0];
+
+        boolean contains(int x, int z) { return x >= x0 && x <= x1 && z >= z0 && z <= z1; }
+
+        @Override
+        public int maxY() { return Math.min(ceil, base + (type == POWER ? 140 : type == STATION ? 40 : 16)); }
+
+        @Override
+        public BlockState block(long seed, int x, int y, int z, int deckTop) {
+            if (y <= deckTop || !contains(x, z)) return null;
+            for (Landmarks.Piece pc : parts) {
+                if (pc.contains(x, z)) {
+                    BlockState s = pc.block(seed, x, y, z, deckTop);
+                    if (s != null) return s;
+                }
+            }
+            if (y < base) return FOUND;
+            if (type == LOCKERS) return lockers(seed, x, y, z);
+            if (y == base) return Math.floorMod(x, 12) == 0 || Math.floorMod(z, 12) == 0 ? FLOOR_B : FLOOR;   // 발전소 마당
+            return null;
+        }
+
+        /** 사물함 묘지: 십자 통로로 나뉜 네 구역에 사물함이 묘비처럼 줄지어 서 있다. 가운데에 검은 기념비. */
+        private BlockState lockers(long seed, int x, int y, int z) {
+            int u = x - cx, v = z - cz, rel = y - base;
+            if (rel == 0) return Math.floorMod(u, 10) == 0 || Math.floorMod(v, 10) == 0 ? FLOOR_B : TANK;
+            int au = Math.abs(u), av = Math.abs(v);
+            if (au <= 1 && av <= 4) return rel <= 14 ? MONO : null;                     // 기념비
+            if (au <= 5 || av <= 5) {                                                   // 통로와 가로등
+                if ((au == 5 || av == 5) && Math.floorMod(au == 5 ? v : u, 12) == 6 && au + av > 12) {
+                    if (rel <= 5) return POST;
+                    if (rel == 6) return CityLayout.hash01(seed, x, z, 9551) < 0.3 ? LAMP_ON : LAMP_OFF;
+                    if (rel == 7) return LAMP_CAP;
+                }
+                return null;
+            }
+            if (au > (x1 - x0) / 2 - 3 || av > (z1 - z0) / 2 - 3) return null;
+            if (Math.floorMod(u, 4) != 0) return null;
+            int slot = Math.floorDiv(v, 2), pv = Math.floorMod(v, 2);
+            double q = CityLayout.hash01(seed, id + u * 31, slot, 9552);
+            if (q < 0.12) return null;                                                  // 빈 자리
+            if (q < 0.2) return rel == 1 ? TANK_BAND : null;                            // 쓰러진 사물함(두 칸 길이로 누움)
+            if (pv != 0) return null;
+            if (rel <= 2) return TANK;
+            return rel == 3 ? LAMP_CAP : null;
+        }
+    }
+
+    /** 기차역: 철로가 깔린 큰길에 걸쳐 선다(도로와 선로, 열차는 그대로 지나감). */
+    static final class Station extends FacSite implements Overhead {
+        int axis, line, side, len;   // axis 1: 철로가 z로 뻗음(남북 길, line = 그 x), 0: x로 뻗음. side: 역사가 있는 쪽(±1)
+
+        @Override
+        public BlockState block(long seed, int x, int y, int z, int deckTop) {
+            if (y <= deckTop || !contains(x, z)) return null;
+            int lat = side * (axis == 1 ? x - line : z - line);
+            int a = axis == 1 ? z - cz : x - cx;
+            int al = Math.abs(lat), aa = Math.abs(a);
+            int rel = y - base;
+            if (al <= 14 && aa <= len) {
+                if (al >= 6 && y <= base) return y == base ? (al == 6 ? WHITE : FLOOR) : FOUND;   // 승강장(끝줄은 흰 선)
+                if (al == 14 && lat > 0 && rel >= 1 && rel <= 2) return POST;                   // 건너편 울타리
+                if (rel == 12) return al <= 3 && Math.floorMod(a, 12) >= 5 && Math.floorMod(a, 12) <= 7 ? GLASS : ROOF;   // 지붕
+                if (al == 10 && Math.floorMod(a, 12) == 0 && rel >= 1 && rel < 12) return STEEL;
+                if (al == 9 && Math.floorMod(a, 12) == 6) {
+                    if (rel == 11) return CHAIN;
+                    if (rel == 10) return CityLayout.hash01(seed, x, z, 9561) < 0.35 ? LAMP_ON : LAMP_OFF;
+                }
+                if (al >= 7 && al <= 12 && aa <= len - 6 && Math.floorMod(a, 12) >= 2 && Math.floorMod(a, 12) <= 4
+                        && (al == 8 || al == 12) && rel == 1) return BENCH;                   // 승강장 벤치
+                return null;
+            }
+            if (lat > -15 || lat < -44 || aa > 40) return null;
+            // 역사
+            if (y < base) return FOUND;
+            if (y == base) return Math.floorMod(lat + a, 4) == 0 ? FLOOR_B : FLOOR;
+            int H = 18;
+            boolean tower = lat <= -38 && aa <= 3;
+            if (tower) {                                                                     // 시계탑
+                if (rel > 36) return null;
+                boolean tw = lat == -44 || lat == -38 || aa == 3;
+                if (!tw) return rel == 36 ? ROOF : null;
+                if ((lat == -44 && rel <= 7 || lat == -38 && rel <= 4) && aa <= 1) return null;   // 정문, 대합실로 가는 문
+                if (lat == -44 && rel >= 27 && rel <= 33) {                                   // 시계(바깥을 봄)
+                    int cyy = rel - 30;
+                    if (a == 0 && cyy == 0) return MONO;
+                    if ((a == 0 && cyy >= 1 && cyy <= 2) || (cyy == 0 && a >= 1 && a <= 2)) return MONO;   // 바늘
+                    return WHITE;
+                }
+                if (rel >= H + 2 && rel <= H + 6 && aa == 0) return null;                    // 종루 창
+                return rel == 36 || Math.floorMod(rel, 9) == 0 ? STEEL : PLINTH;
+            }
+            boolean wall = lat == -15 || lat == -44 || aa == 40;
+            if (rel == H) return ROOF;
+            if (rel == H + 1) return wall ? FLOOR_B : null;
+            if (rel > H) return null;
+            if (wall) {
+                if (lat == -44 && aa <= 5 && rel <= 7) return null;                         // 정문
+                if (lat == -15 && aa <= 34 && Math.floorMod(a, 10) <= 3 && rel <= 4) return null;   // 승강장 쪽 문
+                int along = (lat == -15 || lat == -44) ? a : lat;
+                if (Math.floorMod(along, 6) == 0) return STEEL;
+                if (rel >= 9 && rel <= 14) return CityLayout.hash01(seed, x * 3 + y, z, 9562) < 0.3 ? null : GLASS;
+                return rel <= 4 ? PLINTH : WHITE;
+            }
+            if ((lat == -25 || lat == -29 || lat == -33) && aa <= 28 && Math.floorMod(a, 8) >= 1 && Math.floorMod(a, 8) <= 5 && rel == 1) return BENCH;
+            if (lat == -41 && aa >= 6 && aa <= 20 && rel <= 2) return rel == 2 ? MACH_TOP : MACH;   // 매표 창구
+            if (Math.floorMod(lat, 8) == 4 && Math.floorMod(a, 10) == 5) {                     // 매달린 등
+                if (rel == H - 1) return CHAIN;
+                if (rel == H - 2) return CityLayout.hash01(seed, x, z, 9563) < 0.3 ? LAMP_ON : LAMP_OFF;
+            }
+            return null;
+        }
+    }
+
+    /**
+     * 쌍곡면 냉각탑: 아래쪽은 다리 사이가 뚫려 있어 들어갈 수 있고, 바닥은 냉각수 웅덩이.
+     * 반지름은 바닥 rb에서 허리 rw(높이의 72%)까지 줄었다가 꼭대기 rt로 다시 벌어진다.
+     */
+    static final class Cooling extends Landmarks.Piece {
+        static final double TW = 0.72;
+        int cx, cz, base, h, id;
+        double rb, rw, rt;
+
+        @Override
+        public int maxY() { return base + h; }
+
+        double radius(int rel) {
+            double t = rel / (double) h;
+            if (t < TW) { double q = (TW - t) / TW; return rw + (rb - rw) * q * q; }
+            double q = (t - TW) / (1 - TW);
+            return rw + (rt - rw) * q * q;
+        }
+
+        @Override
+        public BlockState block(long seed, int x, int y, int z, int deckTop) {
+            if (!contains(x, z) || y <= deckTop) return null;
+            int dx = x - cx, dz = z - cz;
+            double d = Math.sqrt(dx * dx + dz * dz);
+            if (y < base) return d <= rb + 0.5 ? FOUND : null;
+            int rel = y - base;
+            if (rel > h) return null;
+            if (rel == 0) {
+                if (d < rb - 2) return WATER;                                             // 냉각수 웅덩이
+                return d <= rb + 0.5 ? FLOOR_B : null;
+            }
+            double R = radius(rel);
+            if (d > R + 0.5 || d < R - 1.1) return null;
+            double phi = Math.atan2(dz, dx);
+            if (rel <= 9) {                                                               // 다리(기둥) 사이로 드나듦
+                double f = (phi + Math.PI) / (2 * Math.PI) * 36;
+                if (f - Math.floor(f) > 0.4) return null;
+                return STEEL;
+            }
+            if (CityLayout.noise(seed, phi * R, rel, 6.0, 9571 + id) > 0.92) return null;  // 떨어져 나간 자리
+            if (rel >= h - 1) return TANK_BAND;
+            return rel > h - 14 && rel < h - 8 ? WHITE : TANK;
+        }
+    }
+
+    private static final ThreadLocal<java.util.HashMap<Long, FacSite>> SITE_CACHE = ThreadLocal.withInitial(java.util.HashMap::new);
+    private static final FacSite NO_SITE = new FacSite();
+
+    static FacSite site(CityLayout.Params p, long seed, int k, int i, int j) {
+        if (!facilityLayer(p, k)) return null;
+        java.util.HashMap<Long, FacSite> cache = SITE_CACHE.get();
+        long key = CityLayout.hash(seed ^ ((long) p.hashCode() * 0xD6E8FEB86659FD93L), i, j, 7004 + 31 * k);
+        FacSite s = cache.get(key);
+        if (s == null) {
+            s = buildSite(p, seed, k, i, j);
+            if (cache.size() > 512) cache.clear();
+            cache.put(key, s == null ? NO_SITE : s);
+        }
+        return s == NO_SITE ? null : s;
+    }
+
+    /** (x, z)를 덮는 시설층 랜드마크(없으면 null). */
+    static FacSite siteAt(CityLayout.Params p, long seed, int k, int x, int z) {
+        if (!facilityLayer(p, k)) return null;
+        FacSite s = site(p, seed, k, Math.floorDiv(x, CELL), Math.floorDiv(z, CELL));
+        return s != null && s.contains(x, z) ? s : null;
+    }
+
+    static boolean overlapsSite(CityLayout.Params p, long seed, int k, int x0, int z0, int x1, int z1, int margin) {
+        if (!facilityLayer(p, k)) return false;
+        for (int i = Math.floorDiv(x0 - margin, CELL); i <= Math.floorDiv(x1 + margin, CELL); i++) {
+            for (int j = Math.floorDiv(z0 - margin, CELL); j <= Math.floorDiv(z1 + margin, CELL); j++) {
+                FacSite s = site(p, seed, k, i, j);
+                if (s != null && x1 >= s.x0 - margin && x0 <= s.x1 + margin && z1 >= s.z0 - margin && z0 <= s.z1 + margin) return true;
+            }
+        }
+        return false;
+    }
+
+    private static FacSite buildSite(CityLayout.Params p, long seed, int k, int i, int j) {
+        double r = CityLayout.hash01(seed, i, j, 9580 + k);
+        int mx = i * CELL + CELL / 2, mz = j * CELL + CELL / 2;
+        FacSite s;
+        if (r < 0.14) {
+            s = new FacSite();
+            s.type = POWER;
+            boolean wide = CityLayout.hash01(seed, i, j, 9581) < 0.5;
+            int hx = wide ? 150 : 110, hz = wide ? 110 : 150;
+            s.cx = mx; s.cz = mz; s.x0 = mx - hx; s.x1 = mx + hx; s.z0 = mz - hz; s.z1 = mz + hz;
+        } else if (r < 0.26) {
+            s = new FacSite();
+            s.type = LOCKERS;
+            int h = 70 + CityLayout.rand(seed, i, j, 9582, 40);
+            s.cx = mx; s.cz = mz; s.x0 = mx - h; s.x1 = mx + h; s.z0 = mz - h; s.z1 = mz + h;
+        } else if (r < 0.40) {
+            s = station(p, seed, k, i, j, mx, mz);
+            if (s == null) return null;
+        } else {
+            return null;
+        }
+        s.id = (int) (CityLayout.hash01(seed, i, j, 9583) * 1_000_000);
+        // 판 안쪽에 완전히 들어오는지, 기초 높이와 천장
+        int maxTop = Integer.MIN_VALUE;
+        boolean covered = false;
+        for (int a = 0; a <= 8; a++) for (int b = 0; b <= 8; b++) {
+            int px = s.x0 + (s.x1 - s.x0) * a / 8, pz = s.z0 + (s.z1 - s.z0) * b / 8;
+            if (!CityLayout.insideRim(p, seed, k, px, pz)) return null;
+            CityLayout.Layer l = CityLayout.baseLayer(p, seed, k, px, pz);
+            if (l != null) maxTop = Math.max(maxTop, l.top());
+            if (k + 1 < p.layers() && CityLayout.insideRim(p, seed, k + 1, px, pz)) covered = true;
+        }
+        if (maxTop == Integer.MIN_VALUE) return null;
+        s.base = maxTop + 1;
+        s.ceil = covered ? CityLayout.layerBottom(k + 1) - 12 : CityLayout.MIN_Y + CityLayout.HEIGHT - 1;
+        if (s.type == POWER && !powerParts(s, seed, i, j)) return null;
+        return s;
+    }
+
+    /** 칸 한가운데 근처의 철로 큰길(남북 우선)에 역을 세운다. 역 앞뒤 구간에 길이 끊겨 있으면 세우지 않는다. */
+    private static Station station(CityLayout.Params p, long seed, int k, int i, int j, int mx, int mz) {
+        for (int axis = 1; axis >= 0; axis--) {
+            int c = axis == 1 ? mx : mz;
+            int li = axis == 1 ? DistrictLayout.cellX(seed, k, c) : DistrictLayout.cellZ(seed, k, c);
+            for (int d : new int[]{0, 1, -1, 2}) {
+                int idx = li + d;
+                int line = axis == 1 ? DistrictLayout.lineX(seed, k, idx) : DistrictLayout.lineZ(seed, k, idx);
+                if (Math.abs(line - c) > 260 || !railLine(seed, k, idx, axis == 1 ? 0 : 1)) continue;
+                int o = axis == 1 ? mz : mx;
+                int seg = axis == 1 ? DistrictLayout.cellZ(seed, k, o) : DistrictLayout.cellX(seed, k, o);
+                boolean road = axis == 1 ? DistrictLayout.nsRoad(p, seed, k, idx, seg) : DistrictLayout.ewRoad(p, seed, k, seg, idx);
+                if (!road) continue;
+                int s0 = axis == 1 ? DistrictLayout.lineZ(seed, k, seg) : DistrictLayout.lineX(seed, k, seg);
+                int s1 = axis == 1 ? DistrictLayout.lineZ(seed, k, seg + 1) : DistrictLayout.lineX(seed, k, seg + 1);
+                int mid = (s0 + s1) / 2, len = Math.min(80, (s1 - s0) / 2 - DistrictLayout.ROAD_HALF - 8);
+                if (len < 44) continue;
+                Station st = new Station();
+                st.type = STATION; st.axis = axis; st.line = line; st.len = len;
+                st.side = CityLayout.hash01(seed, i, j, 9584) < 0.5 ? 1 : -1;
+                int latLo = st.side > 0 ? -44 : -14, latHi = st.side > 0 ? 14 : 44;
+                if (axis == 1) { st.cx = line; st.cz = mid; st.x0 = line + latLo; st.x1 = line + latHi; st.z0 = mid - len; st.z1 = mid + len; }
+                else { st.cz = line; st.cx = mid; st.z0 = line + latLo; st.z1 = line + latHi; st.x0 = mid - len; st.x1 = mid + len; }
+                return st;
+            }
+        }
+        return null;
+    }
+
+    /** 발전소 부품: 냉각탑 한 줄, 그 앞 터빈 홀, 탑과 홀을 잇는 배관 랙, 굴뚝. 지역 좌표(u 긴 쪽, v 짧은 쪽)로 놓고 돌린다. */
+    private static boolean powerParts(FacSite s, long seed, int i, int j) {
+        SplittableRandom r = new SplittableRandom(CityLayout.hash(seed, i, j, 9590));
+        boolean ux = s.x1 - s.x0 >= s.z1 - s.z0;          // 긴 쪽이 x인지
+        int HU = (ux ? s.x1 - s.x0 : s.z1 - s.z0) / 2, HV = (ux ? s.z1 - s.z0 : s.x1 - s.x0) / 2;
+        int flip = r.nextBoolean() ? 1 : -1;                  // 냉각탑 줄이 v- 쪽인지 v+ 쪽인지
+        ArrayList<Landmarks.Piece> parts = new ArrayList<>();
+        int n = 2 + r.nextInt(3);
+        int rb = Math.min(30, (2 * HU - 20) / n / 2 - 3);
+        int tv = flip * (HV - rb - 6);
+        int room = s.ceil - s.base - 3;
+        if (room < 60) return false;
+        for (int t = 0; t < n; t++) {
+            int tu = -HU + 10 + rb + t * (2 * rb + 6) + 3;
+            Cooling ct = new Cooling();
+            int[] w = local(s, ux, tu, tv);
+            ct.cx = w[0]; ct.cz = w[1];
+            ct.rb = rb; ct.rw = rb * 0.68; ct.rt = rb * 0.78;
+            ct.h = Math.min(room, (int) (rb * 3.6) + r.nextInt(14));
+            ct.base = s.base; ct.id = r.nextInt(1000);
+            ct.x0 = ct.cx - rb - 1; ct.x1 = ct.cx + rb + 1; ct.z0 = ct.cz - rb - 1; ct.z1 = ct.cz + rb + 1;
+            parts.add(ct);
+            // 탑에서 홀 쪽으로 뻗는 배관 랙
+            Rack rk = new Rack();
+            rk.axis = ux ? 1 : 0;
+            int v0 = tv - flip * (rb + 2), v1 = -flip * 9;   // 터빈 홀 벽(v ∓10) 바로 앞까지
+            int[] a = local(s, ux, tu - 2, Math.min(v0, v1)), b = local(s, ux, tu + 2, Math.max(v0, v1));
+            rk.x0 = Math.min(a[0], b[0]); rk.x1 = Math.max(a[0], b[0]); rk.z0 = Math.min(a[1], b[1]); rk.z1 = Math.max(a[1], b[1]);
+            rk.base = s.base; rk.lo = 8; rk.hi = 14; rk.id = r.nextInt(1 << 20);
+            parts.add(rk);
+        }
+        // 터빈 홀: 냉각탑 반대쪽 절반
+        Hall h = new Hall();
+        int hv0 = -flip * 10, hv1 = -flip * (HV - 8);
+        int[] a = local(s, ux, -HU + 12, Math.min(hv0, hv1)), b = local(s, ux, HU - 50, Math.max(hv0, hv1));
+        h.x0 = Math.min(a[0], b[0]); h.x1 = Math.max(a[0], b[0]); h.z0 = Math.min(a[1], b[1]); h.z1 = Math.max(a[1], b[1]);
+        h.axis = ux ? 0 : 1; h.base = s.base; h.H = Math.min(28, room - Hall.TOOTH_H - 2); h.id = r.nextInt(1 << 20);
+        h.dmg = 0.15 + 0.2 * r.nextDouble();
+        h.crane = 4 + 16 * r.nextInt(Math.max(1, (h.len() - 8) / 16));
+        h.hookB = h.wid() / 2 + 3;
+        parts.add(h);
+        // 굴뚝 두 개(홀 옆 빈터)
+        for (int t = 0; t < 2; t++) {
+            Stack st = new Stack();
+            int[] w = local(s, ux, HU - 30 + t * 16, -flip * (20 + t * 30));
+            st.cx = w[0]; st.cz = w[1]; st.base = s.base; st.h = Math.min(room, 70 + r.nextInt(40));
+            st.x0 = st.cx - 4; st.x1 = st.cx + 4; st.z0 = st.cz - 4; st.z1 = st.cz + 4;
+            parts.add(st);
+        }
+        s.parts = parts.toArray(new Landmarks.Piece[0]);
+        return true;
+    }
+
+    private static int[] local(FacSite s, boolean ux, int u, int v) {
+        return ux ? new int[]{s.cx + u, s.cz + v} : new int[]{s.cx + v, s.cz + u};
     }
 
     // ---------------- 컨테이너 야적장 ----------------

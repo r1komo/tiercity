@@ -10,7 +10,10 @@ import net.minecraftforge.event.RegisterCommandsEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 
-/** /tiercity locate temple|airbase : 가장 가까운 사원/공군 기지 좌표(관리자 권한). 확인과 모드팩 제작용. */
+/**
+ * /tiercity locate temple|airbase|powerplant|lockers|station : 가장 가까운 랜드마크 좌표(관리자 권한). 확인과 모드팩 제작용.
+ * 사원/공군 기지는 2층, 발전소/사물함 묘지/기차역은 3층(시설층).
+ */
 @Mod.EventBusSubscriber(modid = TierCityMod.MODID)
 public final class TierCityCommands {
     private TierCityCommands() {}
@@ -21,11 +24,14 @@ public final class TierCityCommands {
         dispatcher.register(Commands.literal("tiercity")
                 .requires(source -> source.hasPermission(2))
                 .then(Commands.literal("locate")
-                        .then(Commands.literal("temple").executes(ctx -> locate(ctx.getSource(), Landmarks.TEMPLE)))
-                        .then(Commands.literal("airbase").executes(ctx -> locate(ctx.getSource(), Landmarks.AIRBASE)))));
+                        .then(Commands.literal("temple").executes(ctx -> locate(ctx.getSource(), false, Landmarks.TEMPLE, "temple")))
+                        .then(Commands.literal("airbase").executes(ctx -> locate(ctx.getSource(), false, Landmarks.AIRBASE, "airbase")))
+                        .then(Commands.literal("powerplant").executes(ctx -> locate(ctx.getSource(), true, FacilityLayout.POWER, "powerplant")))
+                        .then(Commands.literal("lockers").executes(ctx -> locate(ctx.getSource(), true, FacilityLayout.LOCKERS, "lockers")))
+                        .then(Commands.literal("station").executes(ctx -> locate(ctx.getSource(), true, FacilityLayout.STATION, "station")))));
     }
 
-    private static int locate(CommandSourceStack source, int type) {
+    private static int locate(CommandSourceStack source, boolean facility, int type, String key) {
         ServerLevel level = source.getLevel();
         if (!(level.getChunkSource().getGenerator() instanceof LayeredCityChunkGenerator)) {
             source.sendFailure(Component.translatable("message.tiercity.not_city"));
@@ -33,32 +39,38 @@ public final class TierCityCommands {
         }
         long seed = LayeredCityChunkGenerator.layoutSeed(level.getChunkSource().randomState());
         CityLayout.Params params = TierCityConfig.params();
+        Component name = Component.translatable("tiercity.site." + key);
         Vec3 pos = source.getPosition();
         int ci = Math.floorDiv((int) Math.floor(pos.x), Landmarks.CELL);
         int cj = Math.floorDiv((int) Math.floor(pos.z), Landmarks.CELL);
-        Landmarks.Site best = null;
+        int bx = 0, by = 0, bz = 0;
         double bestD = Double.MAX_VALUE;
         for (int r = 0; r <= 24; r++) {
             for (int i = ci - r; i <= ci + r; i++) {
                 for (int j = cj - r; j <= cj + r; j++) {
                     if (Math.max(Math.abs(i - ci), Math.abs(j - cj)) != r) continue;
-                    Landmarks.Site s = Landmarks.site(params, seed, 1, i, j);
-                    if (s == null || s.type != type) continue;
-                    double d = Math.hypot(s.cx - pos.x, s.cz - pos.z);
-                    if (d < bestD) { bestD = d; best = s; }
+                    int sx, sy, sz;
+                    if (facility) {
+                        FacilityLayout.FacSite s = FacilityLayout.site(params, seed, 2, i, j);
+                        if (s == null || s.type != type) continue;
+                        sx = s.cx; sy = s.base + 1; sz = s.cz;
+                    } else {
+                        Landmarks.Site s = Landmarks.site(params, seed, 1, i, j);
+                        if (s == null || s.type != type) continue;
+                        sx = s.cx; sy = s.base + 1; sz = s.cz;
+                    }
+                    double d = Math.hypot(sx - pos.x, sz - pos.z);
+                    if (d < bestD) { bestD = d; bx = sx; by = sy; bz = sz; }
                 }
             }
-            if (best != null && r * Landmarks.CELL > bestD + Landmarks.CELL) break;
+            if (bestD < Double.MAX_VALUE && r * Landmarks.CELL > bestD + Landmarks.CELL) break;
         }
-        String name = type == Landmarks.TEMPLE ? "tiercity.site.temple" : "tiercity.site.airbase";
-        if (best == null) {
-            source.sendFailure(Component.translatable("message.tiercity.site_not_found", Component.translatable(name)));
+        if (bestD == Double.MAX_VALUE) {
+            source.sendFailure(Component.translatable("message.tiercity.site_not_found", name));
             return 0;
         }
-        final Landmarks.Site found = best;
-        final int dist = (int) Math.round(bestD);
-        source.sendSuccess(() -> Component.translatable("message.tiercity.site_found", Component.translatable(name),
-                found.cx, found.base + 1, found.cz, dist), false);
+        final int fx = bx, fy = by, fz = bz, dist = (int) Math.round(bestD);
+        source.sendSuccess(() -> Component.translatable("message.tiercity.site_found", name, fx, fy, fz, dist), false);
         return 1;
     }
 }
