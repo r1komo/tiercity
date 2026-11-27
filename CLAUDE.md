@@ -19,9 +19,11 @@ Forge 1.20.1 월드 생성 모드. 소녀종말여행(Girls' Last Tour)의 층�
 
 ## 생성 로직 검증 하네스 (마인크래프트 없이)
 - `python tools/harness/run.py Phase1 FxCheck DiagChk` — 순수 생성 함수만 스텁(MC 클래스 최소 구현)과 함께 컴파일해 통계를 출력한다.
-- 공유 소스: CityLayout, DistrictLayout, Fixtures, Landmarks, StartComplex, TierCityConfig (run.py가 src에서 복사).
+- 공유 소스: CityLayout, DistrictLayout, FacilityLayout, Fixtures, Landmarks, StartComplex, TierCityConfig (run.py가 src에서 복사).
 - 새 `Blocks.XXX`를 쓰면 `tools/harness/stubs/net/minecraft/world/level/block/Blocks.java`에 필드를 추가해야 컴파일된다.
 - 주요 테스트: Phase1(건물·침범·성능), FxCheck(배관·전선이 벽에 붙는지), DiagChk(전봇대 높이·완목·연결 통계), Walk(시작 배관 공간에서 출구까지 걸어갈 수 있는지 BFS), PoleDbg, Seeds, Mem, Vox(+iso.py/render.py 렌더).
+- 시설층(layers=4 필요): FacCheck(종류별 칸 수, 위층/광장 침범, 철로·열차, 속도. 인자 `x z N`을 주면 위에서 본 글자 지도), FacSec(공장 홀·야적장 단면 글자 그림). Phase1/FxCheck는 layers=3이라 시설층을 안 봄.
+- 하네스 출력이 깨져 보이면(한국어) 숫자만 보면 된다. Phase1 기준(v0.38): 위층 침범 0, 광장 침범 0, 건물 속 빈틈 0. FacCheck 기준: 위층 침범 0, 광장 침범 0.
 - 변경 후 Phase1과 FxCheck의 침범/벽 미접촉 수치가 늘지 않았는지 확인한다.
 
 ## 구조 요약
@@ -31,10 +33,12 @@ Forge 1.20.1 월드 생성 모드. 소녀종말여행(Girls' Last Tour)의 층�
 - 커스텀 블록은 정적 홀더(Landmarks.statue*, Fixtures.*)에 `TierCityMod.injectStatueBlocks()`로 주입. 방향 인덱스: 0 S, 1 N, 2 E, 3 W.
 - 전선: `pole_crossarm`/`wire_anchor`의 `WireBlockEntity`(`long[] Targets`)를 월드젠이 `setBlockEntityNbt`로 기록, 클라이언트 `WireRenderer`가 현수선 리본으로 그림. 대상이 허공이면 늘어진(끊어진) 전선.
 - 전봇대(v0.37): 높이 24~45, 완목은 꼭대기에 1~3개(2칸 간격). 완목 0은 같은 줄 다음 + 가끔 길 건너 뒤, 1은 길 건너 앞, 2는 길 건너 더 먼 앞. 끊어진 선 2층 8%, 1층 30%.
+- 시설층(v0.38, `FacilityLayout`): 4층 구성의 k2. 도로망은 휘지 않는 격자(outskirt 0), 전봇대 없음, 가로등은 대부분 꺼짐. 구획마다 서쪽·북쪽 가장자리에 고가 배관 랙(Rack), 군데군데 길을 건너는 배관 다리(Span, `Overhead`라서 아래 도로가 그대로 남음). 안쪽은 공장(Hall: 톱날 지붕·크레인·기계) / 탱크 단지(Tank+PipeRun) / 화물 야적장(Yard+창고) / 컨테이너(Boxes) 중 하나 + 작은 탱크·굴뚝(Stack). 큰길 40%는 복선 철로(RailCol, 선로 lat ±2, 교차로 사이 구간마다 35% 확률로 멈춘 열차). 화차 모델은 `carBlock`(CAR=10칸: 9칸 차체 + 연결기). 철로 블록은 `Fixtures.rail`에 주입.
+- 주의: 회색 콘크리트(GRAY_CONCRETE) 맨 위에는 눈이 안 쌓인다(비행기 동체 블록과 같은 상태라 `structSnowBlocked`에 걸림). 눈이 쌓여야 할 지붕은 다른 블록을 쓸 것.
 - 클라이언트 연출: TierCityEffects(환경광 낮 0.3/밤 0.1, 판 아래 하늘 숨김), PipeFog, SkyWindowRenderer, 손전등(FlashlightItem + DynamicLights).
 
 ## 로드맵 (사용자와 합의한 순서)
-1. 3층 시설층 기본: 공장 홀, 고가 배관 랙, 철로와 화물열차, 어두운 조명 (테스트는 config `layers=4`)
+1. ~~3층 시설층 기본: 공장 홀, 고가 배관 랙, 철로와 화물열차, 어두운 조명~~ (v0.38 완료, 게임 안 확인은 아직)
 2. 3층 랜드마크: 발전소 냉각탑, 사물함 묘지, 기차역 + `/tiercity locate`. 이후 박물관, 수조 시설, 잠수함, 코어 탑
 3. 자원·루트 → 4. 케텐크라트풍 탈것(DynamicLights 헤드라이트) → 5. 템플릿 구조물 → 6. 마무리 다듬기
 

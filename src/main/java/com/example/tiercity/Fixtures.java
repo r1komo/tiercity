@@ -59,6 +59,11 @@ final class Fixtures {
 
     static BlockState pipeM(int axis) { BlockState[] a = pipeM; return a != null ? a[axis] : Blocks.POLISHED_ANDESITE.defaultBlockState(); }
 
+    /** 철로: [0] x 방향(동서), [1] z 방향(남북). 비어 있으면 기본 철로(남북). */
+    static volatile BlockState[] rail = null;
+
+    static BlockState rail(int axis) { BlockState[] a = rail; return a != null ? a[axis] : Blocks.RAIL.defaultBlockState(); }
+
     /** 전선 높이(블록 단위 실수) → {블록 y, 처짐 단계}. 처짐 단계 s의 전선은 블록 안 14-3s 픽셀 높이. */
     static int[] wireAt(double yAbs) {
         double px = yAbs * 16;

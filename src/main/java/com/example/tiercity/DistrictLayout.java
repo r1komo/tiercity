@@ -64,7 +64,7 @@ final class DistrictLayout {
 
     // ---------------- 결과 ----------------
     /** 표면 재질: 0 판 그대로, 1 아스팔트, 2 연석, 3 차선 도색, 4 눈 더미, 5 파인 자국 바닥(돌무더기). */
-    static final int S_DECK = 0, S_ROAD = 1, S_CURB = 2, S_PAINT = 3, S_SNOWBANK = 4, S_CRATER = 5;
+    static final int S_DECK = 0, S_ROAD = 1, S_CURB = 2, S_PAINT = 3, S_SNOWBANK = 4, S_CRATER = 5, S_BALLAST = 6;
     /** 가로등: 0 없음, 1 부러진 기둥, 2 꺼진 가로등, 3 켜진 가로등. */
     static final int L_NONE = 0, L_STUB = 1, L_OFF = 2, L_ON = 3;
 
@@ -116,6 +116,7 @@ final class DistrictLayout {
 
     /** 바깥쪽일수록 1: 위층 가장자리 조금 안쪽부터 그 밖(하늘로 열린 전쟁터)까지 부드럽게 커진다. */
     static double outskirt(CityLayout.Params p, int k, double x, double z) {
+        if (FacilityLayout.facilityLayer(p, k)) return 0.0;   // 시설층: 어디나 반듯한 격자(철로가 곧게 뻗음)
         if (k + 1 >= p.layers()) return 1.0;
         double r1 = p.layerRadius(k + 1);
         double t = (Math.sqrt(x * x + z * z) - 0.8 * r1) / (0.35 * r1);
@@ -428,6 +429,10 @@ final class DistrictLayout {
     private static Lot buildLot(CityLayout.Params p, long seed, int k, int ix, int jz) {
         Lot lot = new Lot();
         lot.district = lotDistrict(p, seed, k, ix, jz);
+        if (FacilityLayout.facilityLayer(p, k)) {
+            FacilityLayout.fill(p, seed, k, ix, jz, lot);
+            return lot;
+        }
         boolean city = Landmarks.cityLayer(p, k);
         if ((k != 0 && !city) || isFinalLayer(p, k)) return lot;
         if (merged(p, seed, k, ix - 1, jz)) return lot;           // 서쪽 구획과 합쳐짐: 건물은 서쪽 구획이 지음
@@ -1005,7 +1010,7 @@ final class DistrictLayout {
 
     /** (x, z)를 덮는 건물/석상/골목 조각. */
     static Landmarks.Piece pieceAt(CityLayout.Params p, long seed, int k, int x, int z) {
-        if ((k != 0 && !Landmarks.cityLayer(p, k)) || isFinalLayer(p, k)) return null;
+        if ((k != 0 && !Landmarks.cityLayer(p, k) && !FacilityLayout.facilityLayer(p, k)) || isFinalLayer(p, k)) return null;
         int[] u = warp(p, seed, k, x, z);
         int ix = cellX(seed, k, u[0]), jz = cellZ(seed, k, u[1]);
         Landmarks.Piece pc = lot(p, seed, k, ix, jz).find(x, z);
@@ -1318,8 +1323,11 @@ final class DistrictLayout {
                 }
             }
             if (exit) ns = ew = false;
+            boolean fac = FacilityLayout.facilityLayer(p, k);
+            boolean over = dc.st instanceof FacilityLayout.Overhead;   // 길을 건너는 배관 다리: 그 아래 도로는 그대로
+            if (over) any = true;
 
-            if (dc.st != null) {
+            if (dc.st != null && !over) {
                 any = true;                                     // 구조물이 도로보다 우선(휘어진 도로 가장자리, 기지/사원 안)
             } else if ((ns || ew) && onTalus) {
                 // 도로가 잔해 비탈에 묻힘: 아무것도 하지 않음
@@ -1335,13 +1343,25 @@ final class DistrictLayout {
                 }
                 any = true;
 
+                // 시설층: 일부 큰길에 복선 철로(연석 안쪽은 자갈, 선로 두 줄, 멈춰 선 화물열차)
+                if (fac && !curb) {
+                    boolean railNs = ns && FacilityLayout.railLine(seed, k, li, 0);
+                    boolean railEw = !railNs && ew && FacilityLayout.railLine(seed, k, lj, 1);
+                    if (railNs || railEw) {
+                        int lat = railNs ? u[0] - lineX(seed, k, li) : u[1] - lineZ(seed, k, lj);
+                        dc.surface = S_BALLAST;
+                        dc.st = FacilityLayout.railCol(seed, k, railNs, railNs ? li : lj, lat, railNs ? z : x,
+                                railNs ? jz : ix, dc.top, dc.st);
+                    }
+                }
+
                 // 가로등: 연석 위, 일정 간격, 교차로 피함, 양쪽 번갈아
                 if (curb) {
-                    int light = lightAt(seed, k, ns && dx == ROAD_HALF, x, z, li, lj, nearW, dza <= dzb, dx, dz);
+                    int light = lightAt(seed, k, fac, ns && dx == ROAD_HALF, x, z, li, lj, nearW, dza <= dzb, dx, dz);
                     if (light != L_NONE) {
                         dc.light = light;
                         if (light == L_STUB) dc.lightH = 1 + CityLayout.rand(seed, x, z, 891, 3);
-                    } else {
+                    } else if (!fac) {
                         poleWire(p, seed, k, ns && dx == ROAD_HALF, x, z, li, lj, ix, jz, nearW, dza <= dzb, dc);
                     }
                 }
@@ -1408,7 +1428,7 @@ final class DistrictLayout {
         return dc;
     }
 
-    private static int lightAt(long seed, int k, boolean onNs, int x, int z, int li, int lj,
+    private static int lightAt(long seed, int k, boolean fac, boolean onNs, int x, int z, int li, int lj,
                                boolean westOfLine, boolean northOfLine, int dx, int dz) {
         int along = onNs ? z : x;
         int lineIdx = onNs ? li : lj;
@@ -1423,6 +1443,10 @@ final class DistrictLayout {
         if (k == 0) {
             if (r < 0.15) return L_NONE;
             return r < 0.35 ? L_STUB : L_OFF;
+        }
+        if (fac) {                                                             // 시설층: 대부분 꺼진 채 드문드문 켜짐
+            if (r < 0.25) return L_NONE;
+            return r < 0.8 ? L_OFF : L_ON;
         }
         if (r < 0.04) return L_NONE;
         return r < 0.92 ? L_ON : L_OFF;
@@ -1662,7 +1686,8 @@ final class DistrictLayout {
         if (y <= deckTop) return false;
         BlockState b = st.block(seed, x, y, z, deckTop);
         return b == null || b == STEP_SLAB || b == WINDOW || b == WINDOW_LIT || b == RUNWAY_LIGHT || b == LAMP_CAP || b == RAIL
-                || b == Landmarks.PLANE_BODY || b == Landmarks.PLANE_WING || b == Landmarks.GLASS || b == LAMP_ON || b == LAMP_OFF || Landmarks.noSnow(b);
+                || b == Landmarks.PLANE_BODY || b == Landmarks.PLANE_WING || b == Landmarks.GLASS || b == LAMP_ON || b == LAMP_OFF || Landmarks.noSnow(b)
+                || FacilityLayout.noSnow(b);
     }
 
     // ---------------- 블록 ----------------
@@ -1692,6 +1717,7 @@ final class DistrictLayout {
                 case S_PAINT: return PAINT;
                 case S_SNOWBANK: return SNOW_BLOCK;
                 case S_CRATER: return rubble(seed, x, y, z);
+                case S_BALLAST: return FacilityLayout.BALLAST;
                 default: return null;
             }
         }
