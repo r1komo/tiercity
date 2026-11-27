@@ -686,9 +686,31 @@ final class FacilityLayout {
      * 큰길 위 철로 컬럼(도로 연석 안쪽). onNs: 남북 길(철로가 z로 뻗음). lat: 길 중심선에서의 가로 거리(부호 있음),
      * 선로 두 줄은 lat -2와 +2. seg: 이 길이 지나는 구획 번호(열차는 교차로 사이 구간마다 하나 있을 수 있음).
      */
-    static Landmarks.Struct railCol(long seed, int k, boolean onNs, int lineIdx, int lat, int along, int seg,
+    static Landmarks.Struct railCol(CityLayout.Params p, long seed, int k, boolean onNs, int lineIdx, int lat, int x, int z, int seg,
                                     int deckTop, Landmarks.Struct over) {
+        int along = onNs ? z : x;
         RailCol rc = new RailCol();
+        rc.p = p;
+        rc.k = k;
+        rc.base = deckTop;
+        rc.up = -1;
+        if (lat != 0 && Math.abs(lat) <= 3) {
+            // 선로 중심 줄의 앞뒤 6칸 판 높이로 이 칸의 선로 높이(좁게 파인 균열은 메워 다리처럼)와 오르막 방향을 정한다
+            int tc = lat < 0 ? -2 : 2;
+            int cx = onNs ? x - lat + tc : 0, cz = onNs ? 0 : z - lat + tc;
+            int[] raw = new int[13];
+            for (int d = -6; d <= 6; d++) {
+                CityLayout.Layer l = onNs ? CityLayout.baseLayer(p, seed, k, cx, along + d) : CityLayout.baseLayer(p, seed, k, along + d, cz);
+                raw[d + 6] = l != null ? l.top() : Integer.MIN_VALUE;
+            }
+            int e0 = railEff(raw, 0), en = railEff(raw, 1), ep = railEff(raw, -1);
+            if (e0 != Integer.MIN_VALUE) {
+                rc.base = Math.max(deckTop, e0);
+                int dir = onNs ? 2 : 0;
+                if (en == rc.base + 1) rc.up = dir;
+                else if (ep == rc.base + 1) rc.up = dir + 1;
+            }
+        }
         rc.axis = onNs ? 1 : 0;
         rc.lat = lat;
         rc.along = along;
@@ -706,8 +728,25 @@ final class FacilityLayout {
         return rc;
     }
 
+    /**
+     * 선로 높이(둑): 앞뒤 5칸 안의 판 높이에서 거리만큼 뺀 값 중 가장 큰 것. 좁은 균열은 메워지고, 5칸 이하 턱은
+     * 1:1 비탈 둑이 되어 이웃 선로와 높이 차가 1 이하로 이어진다(오르막 철로로 넘어감). 그보다 큰 단층은 끊긴 채 남는다.
+     * 판 높이만 본다(column()을 부르면 이웃 꾸미기 → 눈 → 철로 → 이웃 … 으로 끝없이 돈다).
+     */
+    private static int railEff(int[] raw, int i) {
+        int r = raw[i + 6];
+        if (r == Integer.MIN_VALUE) return r;
+        int e = r;
+        for (int d = -5; d <= 5; d++) {
+            int v = raw[i + d + 6];
+            if (v != Integer.MIN_VALUE) e = Math.max(e, v - Math.abs(d));
+        }
+        return e;
+    }
+
     static final class RailCol implements Landmarks.Struct {
-        int axis, lat, along, lo, hi, key, top;
+        int axis, lat, along, lo, hi, key, top, k, base, up;
+        CityLayout.Params p;
         Landmarks.Struct over;
 
         @Override
@@ -716,7 +755,8 @@ final class FacilityLayout {
                 BlockState s = over.block(seed, x, y, z, deckTop);
                 if (s != null) return s;
             }
-            int rel = y - deckTop;
+            if (y > deckTop && y <= base) return BALLAST;                       // 균열을 메운 둑
+            int rel = y - base;
             if (rel < 1 || rel > 7 || lat == 0) return null;
             int t = lat < 0 ? 0 : 1, cl = lat - (t == 0 ? -2 : 2);
             if (cl < -1 || cl > 1) return null;
@@ -725,11 +765,12 @@ final class FacilityLayout {
                 BlockState cb = carBlock(seed, key * 2 + t, s, cl, rel);
                 if (cb != null) return cb;
             }
-            return rel == 1 && cl == 0 ? Fixtures.rail(axis) : null;
+            if (rel != 1 || cl != 0) return null;
+            return up >= 0 ? Fixtures.railUp(up) : Fixtures.rail(axis);       // 한 칸 높은 쪽으로 오르는 철로
         }
 
         @Override
-        public int maxY() { return Math.max(top + 7, over != null ? over.maxY() : top); }
+        public int maxY() { return Math.max(base + 7, over != null ? over.maxY() : base); }
     }
 
     // ---------------- 랜드마크: 발전소, 사물함 묘지, 기차역 ----------------

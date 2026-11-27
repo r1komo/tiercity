@@ -889,6 +889,14 @@ final class DistrictLayout {
                 if (lim < lo) continue;
                 int wy = lo + r.nextInt(lim - lo + 1);
                 if (!wallSolid(c.seed, A, ax, g0 - 1, a, wy, c.base) || !wallSolid(c.seed, B, ax, g1 + 1, a, wy, c.base)) continue;
+                // 양 끝 연결점 자리에 이미 배관/다리가 지나가면 두지 않는다(연결점이 배관에 묻혀 전선 끝이 블록 속이 됨)
+                int ex0 = ax ? g0 : a, ez0 = ax ? a : g0, ex1 = ax ? g1 : a, ez1 = ax ? a : g1;
+                boolean clash = false;
+                for (Fx o : out) {
+                    if (o.type == 2 || o.type == 4) continue;
+                    if (fxBlock(c.seed, o, c.k, ex0, wy, ez0, c.base - 1) != null || fxBlock(c.seed, o, c.k, ex1, wy, ez1, c.base - 1) != null) clash = true;
+                }
+                if (clash) continue;
                 Fx f = new Fx();
                 f.type = 4; f.y = wy; f.axis = ax ? 0 : 1;
                 f.r = (int) Math.round(al.gap * (0.6 + 0.6 * r.nextDouble()));   // 처짐(1/10칸)
@@ -1359,7 +1367,7 @@ final class DistrictLayout {
                     if (railNs || railEw) {
                         int lat = railNs ? u[0] - lineX(seed, k, li) : u[1] - lineZ(seed, k, lj);
                         dc.surface = S_BALLAST;
-                        dc.st = FacilityLayout.railCol(seed, k, railNs, railNs ? li : lj, lat, railNs ? z : x,
+                        dc.st = FacilityLayout.railCol(p, seed, k, railNs, railNs ? li : lj, lat, x, z,
                                 railNs ? jz : ix, dc.top, dc.st);
                     }
                 }
@@ -1609,13 +1617,21 @@ final class DistrictLayout {
                 for (Decor t : ts) {
                     if (t == null || t.armRel == null) continue;
                     if (CityLayout.hash01(seed, x * 31 + i, z + (t == back ? 7 : 0), 907 + k) < broken) {
-                        // 끊어진 전선: 완목에서 늘어져 허공에 매달림
+                        // 끊어진 전선: 완목에서 늘어져 허공에 매달림. 끝이 건물 벽이나 돌무더기 속이면 짧게(덜 늘어지게) 줄이고,
+                        // 그래도 박히면 이 전선은 두지 않는다
                         int dirA = (t.poleX - x) + (t.poleZ - z) > 0 ? 1 : -1;
-                        int len = 3 + CityLayout.rand(seed, x + i, z, 915, 6);
-                        int drop = 5 + CityLayout.rand(seed, x, z + i, 916, 9);
-                        int fx = onNs ? x + CityLayout.rand(seed, x, z, 917, 3) - 1 : x + dirA * len;
-                        int fz = onNs ? z + dirA * len : z + CityLayout.rand(seed, x, z, 917, 3) - 1;
-                        out.add(fx); out.add(dc.top + rel[i] - drop); out.add(fz);
+                        int len0 = 3 + CityLayout.rand(seed, x + i, z, 915, 6);
+                        int drop0 = 5 + CityLayout.rand(seed, x, z + i, 916, 9);
+                        int sway = CityLayout.rand(seed, x, z, 917, 3) - 1;
+                        for (int len = len0; len >= 2; len--) {
+                            int drop = Math.max(2, drop0 * len / len0);
+                            int fx = onNs ? x + sway : x + dirA * len;
+                            int fz = onNs ? z + dirA * len : z + sway;
+                            int fy = dc.top + rel[i] - drop;
+                            if (!CityLayout.block(seed, CityLayout.column(p, seed, fx, fz), fx, fy, fz).isAir()) continue;
+                            out.add(fx); out.add(fy); out.add(fz);
+                            break;
+                        }
                         continue;
                     }
                     int ti = Math.min(i, t.armRel.length - 1);

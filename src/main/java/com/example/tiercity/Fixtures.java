@@ -69,6 +69,11 @@ final class Fixtures {
 
     static BlockState rail(int axis) { BlockState[] a = rail; return a != null ? a[axis] : Blocks.RAIL.defaultBlockState(); }
 
+    /** 오르막 철로: [0] 동(+x)으로 오름, [1] 서(-x), [2] 남(+z), [3] 북(-z). */
+    static volatile BlockState[] railUp = null;
+
+    static BlockState railUp(int dir) { BlockState[] a = railUp; return a != null ? a[dir] : Blocks.RAIL.defaultBlockState(); }
+
     /** 전선 높이(블록 단위 실수) → {블록 y, 처짐 단계}. 처짐 단계 s의 전선은 블록 안 14-3s 픽셀 높이. */
     static int[] wireAt(double yAbs) {
         double px = yAbs * 16;
