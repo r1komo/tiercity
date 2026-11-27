@@ -59,6 +59,11 @@ final class Fixtures {
 
     static BlockState pipeM(int axis) { BlockState[] a = pipeM; return a != null ? a[axis] : Blocks.POLISHED_ANDESITE.defaultBlockState(); }
 
+    /** 전리품 통(위를 봄). 생성기가 이 블록을 놓으면 층별 루트 테이블을 블록 엔티티에 기록한다. */
+    static volatile BlockState barrel = null;
+
+    static BlockState barrel() { BlockState b = barrel; return b != null ? b : Blocks.BARREL.defaultBlockState(); }
+
     /** 철로: [0] x 방향(동서), [1] z 방향(남북). 비어 있으면 기본 철로(남북). */
     static volatile BlockState[] rail = null;
 

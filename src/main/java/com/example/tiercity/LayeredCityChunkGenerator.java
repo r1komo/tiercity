@@ -12,6 +12,7 @@ import net.minecraft.world.level.NoiseColumn;
 import net.minecraft.world.level.StructureManager;
 import net.minecraft.world.level.biome.BiomeManager;
 import net.minecraft.world.level.biome.BiomeSource;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.ChunkAccess;
 import net.minecraft.world.level.chunk.ChunkGenerator;
@@ -86,13 +87,16 @@ public class LayeredCityChunkGenerator extends ChunkGenerator {
                         }
                     }
                     // 판 위 도시(도로, 건물, 가로등, 돌무더기, 눈): 판 윗면을 덮어쓰고 그 위를 채운다
-                    for (DistrictLayout.Decor d : col.decor()) {
+                    DistrictLayout.Decor[] decs = col.decor();
+                    for (int k = 0; k < decs.length; k++) {
+                        DistrictLayout.Decor d = decs[k];
                         if (d == null) continue;
                         int topY = Math.min(CityLayout.MIN_Y + CityLayout.HEIGHT - 1, d.maxY);
                         for (int y = d.top; y <= topY; y++) {
                             BlockState s = DistrictLayout.decorBlock(seed, d, wx, y, wz);
                             if (s != null && !s.isAir()) {
                                 chunk.setBlockState(pos.set(wx, y, wz), s, false);
+                                if (s.is(Blocks.BARREL)) lootBarrel(chunk, params, seed, k, wx, y, wz);
                             }
                         }
                     }
@@ -142,6 +146,25 @@ public class LayeredCityChunkGenerator extends ChunkGenerator {
             }
             return chunk;
         }, Util.backgroundExecutor());
+    }
+
+    /** 층별 루트 테이블: 1층 폐허, 2층 도시, 3층 시설, 맨 위층. */
+    static String lootTable(CityLayout.Params p, int k) {
+        if (DistrictLayout.isFinalLayer(p, k)) return "summit";
+        if (FacilityLayout.facilityLayer(p, k)) return "facility";
+        if (Landmarks.cityLayer(p, k)) return "city";
+        return "ruins";
+    }
+
+    private static void lootBarrel(ChunkAccess chunk, CityLayout.Params p, long seed, int k, int x, int y, int z) {
+        CompoundTag tag = new CompoundTag();
+        tag.putString("id", "minecraft:barrel");
+        tag.putInt("x", x);
+        tag.putInt("y", y);
+        tag.putInt("z", z);
+        tag.putString("LootTable", TierCityMod.MODID + ":chests/" + lootTable(p, k));
+        tag.putLong("LootTableSeed", CityLayout.hash(seed, x * 31 + y, z, 7403));
+        chunk.setBlockEntityNbt(tag);
     }
 
     @Override public void applyCarvers(WorldGenRegion region, long seed, RandomState random, BiomeManager biomes,

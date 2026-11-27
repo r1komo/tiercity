@@ -28,6 +28,8 @@
   "block.tiercity.statue_neck": "Statue Neck",
   "block.tiercity.statue_neck_back": "Statue Back",
   "item.tiercity.flashlight": "Flashlight",
+  "item.tiercity.ration": "Combat Ration",
+  "item.tiercity.fuel_can": "Fuel Can",
   "item.tiercity.flashlight.on": "On",
   "item.tiercity.flashlight.off": "Off (right-click to turn on)",
   "block.tiercity.utility_pole": "Utility Pole",

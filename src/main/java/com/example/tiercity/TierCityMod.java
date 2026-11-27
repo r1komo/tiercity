@@ -5,6 +5,7 @@ import net.minecraft.core.Direction;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.world.item.CreativeModeTabs;
 import net.minecraft.world.item.Item;
+import net.minecraft.world.food.FoodProperties;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraftforge.event.BuildCreativeModeTabContentsEvent;
 import net.minecraft.world.level.block.HorizontalDirectionalBlock;
@@ -38,6 +39,11 @@ public class TierCityMod {
 
     /** 손전등(우클릭으로 켜고 끔). */
     public static final RegistryObject<Item> FLASHLIGHT = ITEMS.register("flashlight", () -> new FlashlightItem(new Item.Properties().stacksTo(1)));
+    /** 전투식량: 폐허에서 줍는 주식(든든함). */
+    public static final RegistryObject<Item> RATION = ITEMS.register("ration", () -> new Item(new Item.Properties()
+            .food(new FoodProperties.Builder().nutrition(8).saturationMod(0.8F).build())));
+    /** 연료통: 탈것(케텐크라트풍)의 연료. 시설층에서 많이 나온다. */
+    public static final RegistryObject<Item> FUEL_CAN = ITEMS.register("fuel_can", () -> new Item(new Item.Properties().stacksTo(16)));
 
     /**
      * 인공 하늘 패널: 아랫면이 화면에서 진짜 하늘로 그려진다(client/SkyWindowRenderer).
@@ -101,7 +107,11 @@ public class TierCityMod {
     }
 
     private static void addCreative(BuildCreativeModeTabContentsEvent event) {
-        if (event.getTabKey() == CreativeModeTabs.TOOLS_AND_UTILITIES) event.accept(FLASHLIGHT);
+        if (event.getTabKey() == CreativeModeTabs.TOOLS_AND_UTILITIES) {
+            event.accept(FLASHLIGHT);
+            event.accept(FUEL_CAN);
+        }
+        if (event.getTabKey() == CreativeModeTabs.FOOD_AND_DRINKS) event.accept(RATION);
     }
 
     /** 석상 블록 상태를 생성 코드(Landmarks)에 넣는다. 방향 번호: 0 남, 1 북, 2 동, 3 서. */
@@ -156,6 +166,7 @@ public class TierCityMod {
                     .setValue(FixtureBlocks.Elbow.FLIP, f == 1);
         }
         Fixtures.elbowH = eh;
+        Fixtures.barrel = Blocks.BARREL.defaultBlockState().setValue(BlockStateProperties.FACING, Direction.UP);
         Fixtures.rail = new BlockState[]{
                 Blocks.RAIL.defaultBlockState().setValue(RailBlock.SHAPE, RailShape.EAST_WEST),
                 Blocks.RAIL.defaultBlockState().setValue(RailBlock.SHAPE, RailShape.NORTH_SOUTH)};

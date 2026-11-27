@@ -28,6 +28,8 @@
   "block.tiercity.statue_neck": "석상 목",
   "block.tiercity.statue_neck_back": "석상 뒷목",
   "item.tiercity.flashlight": "손전등",
+  "item.tiercity.ration": "전투식량",
+  "item.tiercity.fuel_can": "연료통",
   "item.tiercity.flashlight.on": "켜짐",
   "item.tiercity.flashlight.off": "꺼짐 (우클릭으로 켜기)",
   "block.tiercity.utility_pole": "전봇대",

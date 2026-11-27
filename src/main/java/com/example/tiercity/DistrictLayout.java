@@ -1122,7 +1122,8 @@ final class DistrictLayout {
             }
             if (dir < 0) return null;
         } else {
-            return null;                                                  // 내부는 비어 있음
+            // 내부는 비어 있음(1층 바닥에 가끔 전리품 통, 계단실 둘레 제외)
+            return f == 0 && ry == 1 && sc > 5 && lootSpot(seed, x, z, 0.0015) ? Fixtures.barrel() : null;
         }
         boolean corner = Integer.bitCount(miss) >= 2 && (miss & 3) != 0 && (miss & 12) != 0;
         if (corner) return A_FRAME;
@@ -1144,6 +1145,13 @@ final class DistrictLayout {
             return WINDOW;
         }
         return A_WALL;
+    }
+
+    /** 전리품 통 자리: 4칸 격자의 한 칸에서만(통끼리 붙지 않게) 확률 chance*16. */
+    static boolean lootSpot(long seed, int x, int z, double chance) {
+        int cx = Math.floorDiv(x, 4), cz = Math.floorDiv(z, 4);
+        if (Math.floorMod(x, 4) != CityLayout.rand(seed, cx, cz, 7401, 4) || Math.floorMod(z, 4) != CityLayout.rand(seed, cz, cx, 7402, 4)) return false;
+        return CityLayout.hash01(seed, cx, cz, 7400) < chance * 16;
     }
 
     /** 무너진 정도를 반영한 이 컬럼의 건물 꼭대기. */
@@ -1193,7 +1201,7 @@ final class DistrictLayout {
         if (!cf) return null;
         if (grid) return B_COLUMN;
         int miss = b.missing(x, z, f);
-        if (miss == 0) return null;                                       // 내부는 비어 있음
+        if (miss == 0) return f == 0 && ry == 1 && lootSpot(seed, x, z, 0.0012) ? Fixtures.barrel() : null;   // 내부(가끔 전리품 통)
         boolean corner = (miss & 3) != 0 && (miss & 12) != 0;
         if (corner) return B_COLUMN;
         int dir = (miss & 1) != 0 ? 0 : (miss & 2) != 0 ? 1 : (miss & 4) != 0 ? 2 : 3;

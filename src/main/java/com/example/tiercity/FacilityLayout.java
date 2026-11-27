@@ -373,6 +373,8 @@ final class FacilityLayout {
                     if (rel == mh) return MACH_TOP;
                 }
             }
+            if (rel == 1 && (b == 1 || b == W - 2) && Math.abs(a - L / 2) > 4 && a > 1 && a < L - 2
+                    && DistrictLayout.lootSpot(seed, x, z, 0.012)) return Fixtures.barrel();      // 벽가의 전리품 통
             return null;
         }
 
@@ -654,7 +656,8 @@ final class FacilityLayout {
                 return LOCO_BODY;
             case BOXCAR:
                 if (rel == 6) return CAR_ROOF;
-                if (rel > 6 || !edge) return null;
+                if (rel > 6) return null;
+                if (!edge) return rel == 3 && p == 4 && CityLayout.hash01(seed, key * 31 + s[0], s[1], 9534) < 0.3 ? Fixtures.barrel() : null;   // 짐칸 안 통
                 if (cl != 0 && p >= 3 && p <= 5 && var < 2) return null;                  // 열린 문
                 return var % 2 == 0 ? BOX : BOX_B;
             case TANKCAR:
@@ -807,6 +810,7 @@ final class FacilityLayout {
             if (q < 0.12) return null;                                                  // 빈 자리
             if (q < 0.2) return rel == 1 ? TANK_BAND : null;                            // 쓰러진 사물함(두 칸 길이로 누움)
             if (pv != 0) return null;
+            if (rel == 1 && q > 0.94) return Fixtures.barrel();                         // 유품이 든 사물함
             if (rel <= 2) return TANK;
             return rel == 3 ? LAMP_CAP : null;
         }
