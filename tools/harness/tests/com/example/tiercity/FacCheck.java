@@ -35,7 +35,8 @@ public class FacCheck {
       if(d.st==null) continue;
       String n=d.st.getClass().getSimpleName(); cols.merge(n,1,Integer::sum); uniq.computeIfAbsent(n,q->Collections.newSetFromMap(new IdentityHashMap<>())).add(d.st);
       int ty=topBlock(d,x,z);
-      if(CityLayout.insideRim(T,seed,K+1,x,z) && ty>=ceilY-2) ceilBad++;
+      boolean core=d.st instanceof FacilityLayout.FacSite fs && fs.type==FacilityLayout.CORE;   // 코어 탑은 일부러 위층 바로 아래까지 닿음
+      if(CityLayout.insideRim(T,seed,K+1,x,z) && ty>=(core?ceilY:ceilY-2)) ceilBad++;
       if(!(d.st instanceof FacilityLayout.RailCol) && DistrictLayout.nearGrid(x,z,CityLayout.PLAZA_R+CityLayout.PLAZA_BLEND)) plazaBad++;
       if(d.st instanceof FacilityLayout.RailCol rc){ railCols++; for(int y=d.top+2;y<=d.top+7;y++){ var b=d.st.block(seed,x,y,z,d.top); if(b!=null){carCols++;break;} } }
     }

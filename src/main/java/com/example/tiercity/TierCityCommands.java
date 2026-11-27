@@ -11,8 +11,8 @@ import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 
 /**
- * /tiercity locate temple|airbase|powerplant|lockers|station : 가장 가까운 랜드마크 좌표(관리자 권한). 확인과 모드팩 제작용.
- * 사원/공군 기지는 2층, 발전소/사물함 묘지/기차역은 3층(시설층).
+ * /tiercity locate temple|airbase|powerplant|lockers|station|museum|aquarium|submarine|core : 가장 가까운 랜드마크 좌표(관리자 권한).
+ * 사원/공군 기지는 2층, 나머지는 3층(시설층).
  */
 @Mod.EventBusSubscriber(modid = TierCityMod.MODID)
 public final class TierCityCommands {
@@ -28,7 +28,11 @@ public final class TierCityCommands {
                         .then(Commands.literal("airbase").executes(ctx -> locate(ctx.getSource(), false, Landmarks.AIRBASE, "airbase")))
                         .then(Commands.literal("powerplant").executes(ctx -> locate(ctx.getSource(), true, FacilityLayout.POWER, "powerplant")))
                         .then(Commands.literal("lockers").executes(ctx -> locate(ctx.getSource(), true, FacilityLayout.LOCKERS, "lockers")))
-                        .then(Commands.literal("station").executes(ctx -> locate(ctx.getSource(), true, FacilityLayout.STATION, "station")))));
+                        .then(Commands.literal("station").executes(ctx -> locate(ctx.getSource(), true, FacilityLayout.STATION, "station")))
+                        .then(Commands.literal("museum").executes(ctx -> locate(ctx.getSource(), true, FacilityLayout.MUSEUM, "museum")))
+                        .then(Commands.literal("aquarium").executes(ctx -> locate(ctx.getSource(), true, FacilityLayout.AQUARIUM, "aquarium")))
+                        .then(Commands.literal("submarine").executes(ctx -> locate(ctx.getSource(), true, FacilityLayout.DOCK, "submarine")))
+                        .then(Commands.literal("core").executes(ctx -> locate(ctx.getSource(), true, FacilityLayout.CORE, "core")))));
     }
 
     private static int locate(CommandSourceStack source, boolean facility, int type, String key) {

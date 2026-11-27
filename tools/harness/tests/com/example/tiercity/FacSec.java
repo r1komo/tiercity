@@ -7,7 +7,8 @@ public class FacSec {
   static { M.put("AIR",' '); M.put("POLISHED_DEEPSLATE",'#'); M.put("WAXED_WEATHERED_CUT_COPPER",'c'); M.put("GRAY_CONCRETE",'g');
     M.put("LIGHT_GRAY_CONCRETE",'l'); M.put("GLASS",'o'); M.put("SMOOTH_STONE",'_'); M.put("POLISHED_ANDESITE",'m'); M.put("CHAIN",'|');
     M.put("OCHRE_FROGLIGHT",'*'); M.put("REDSTONE_LAMP",'x'); M.put("IRON_BARS",'%'); M.put("BLACK_CONCRETE",'b'); M.put("RAIL",'r');
-    M.put("TUFF",'t'); M.put("POLISHED_BLACKSTONE",'w'); M.put("CYAN_TERRACOTTA",'C'); M.put("BROWN_TERRACOTTA",'B'); M.put("GRAY_TERRACOTTA",'G'); }
+    M.put("TUFF",'t'); M.put("WATER",'~'); M.put("SAND",'s'); M.put("SEA_LANTERN",'@'); M.put("BONE_BLOCK",'Z'); M.put("CALCITE",'k');
+    M.put("WHITE_CONCRETE",'W'); M.put("STONE_BRICKS",'n'); M.put("ANDESITE_WALL",'i'); M.put("SNOW",'.'); M.put("SMOOTH_STONE_SLAB",'-'); M.put("POLISHED_ANDESITE_SLAB",'-'); M.put("POLISHED_BLACKSTONE",'w'); M.put("CYAN_TERRACOTTA",'C'); M.put("BROWN_TERRACOTTA",'B'); M.put("GRAY_TERRACOTTA",'G'); }
   static char c(String n){ Character ch=M.get(n); return ch==null?'?':ch; }
   static void section(int xa,int za,int xb,int zb,int y0,int y1){
     int n=Math.max(Math.abs(xb-xa),Math.abs(zb-za));

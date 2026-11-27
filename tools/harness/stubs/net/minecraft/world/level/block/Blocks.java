@@ -4,6 +4,8 @@ public class Blocks {
   public static final Block ANDESITE=new Block("ANDESITE");
   public static final Block ANDESITE_WALL=new Block("ANDESITE_WALL");
   public static final Block BLACK_CONCRETE=new Block("BLACK_CONCRETE");
+  public static final Block BONE_BLOCK=new Block("BONE_BLOCK");
+  public static final Block SAND=new Block("SAND");
   public static final Block BROWN_TERRACOTTA=new Block("BROWN_TERRACOTTA");
   public static final Block COAL_BLOCK=new Block("COAL_BLOCK");
   public static final Block CYAN_TERRACOTTA=new Block("CYAN_TERRACOTTA");
