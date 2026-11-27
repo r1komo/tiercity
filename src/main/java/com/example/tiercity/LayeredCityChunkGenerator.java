@@ -10,6 +10,7 @@ import net.minecraft.server.level.WorldGenRegion;
 import net.minecraft.world.level.LevelHeightAccessor;
 import net.minecraft.world.level.NoiseColumn;
 import net.minecraft.world.level.StructureManager;
+import net.minecraft.world.level.WorldGenLevel;
 import net.minecraft.world.level.biome.BiomeManager;
 import net.minecraft.world.level.biome.BiomeSource;
 import net.minecraft.world.level.block.Blocks;
@@ -165,6 +166,13 @@ public class LayeredCityChunkGenerator extends ChunkGenerator {
         tag.putString("LootTable", TierCityMod.MODID + ":chests/" + lootTable(p, k));
         tag.putLong("LootTableSeed", CityLayout.hash(seed, x * 31 + y, z, 7403));
         chunk.setBlockEntityNbt(tag);
+    }
+
+    /** 장식 단계: 템플릿 구조물(.nbt)을 빈 땅에 놓는다. */
+    @Override
+    public void applyBiomeDecoration(WorldGenLevel level, ChunkAccess chunk, StructureManager structures) {
+        super.applyBiomeDecoration(level, chunk, structures);
+        TemplatePlacer.place(level, chunk);
     }
 
     @Override public void applyCarvers(WorldGenRegion region, long seed, RandomState random, BiomeManager biomes,

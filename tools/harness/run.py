@@ -5,7 +5,7 @@ import os, shutil, subprocess, sys, tempfile
 here = os.path.dirname(os.path.abspath(__file__))
 root = os.path.dirname(os.path.dirname(here))
 src = os.path.join(root, "src/main/java/com/example/tiercity")
-SHARED = ["CityLayout", "DistrictLayout", "FacilityLayout", "Fixtures", "Landmarks", "StartComplex", "TierCityConfig"]
+SHARED = ["CityLayout", "DistrictLayout", "FacilityLayout", "Fixtures", "Landmarks", "StartComplex", "TemplateSites", "TierCityConfig"]
 build = os.path.join(here, "build"); shutil.rmtree(build, ignore_errors=True)
 pkg = os.path.join(build, "src/com/example/tiercity"); os.makedirs(pkg)
 shutil.copytree(os.path.join(here, "stubs/net"), os.path.join(build, "src/net"))

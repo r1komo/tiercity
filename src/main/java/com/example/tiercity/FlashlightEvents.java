@@ -44,5 +44,6 @@ public final class FlashlightEvents {
     @SubscribeEvent
     public static void onStopping(ServerStoppingEvent event) {
         DynamicLights.clearAll(event.getServer());
+        TemplatePlacer.reset();   // 다음 월드에서 템플릿 목록(데이터팩 포함)을 다시 읽음
     }
 }

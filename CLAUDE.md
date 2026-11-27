@@ -39,6 +39,7 @@ Forge 1.20.1 월드 생성 모드. 소녀종말여행(Girls' Last Tour)의 층�
 - 하네스 FacSites: 기본 설정(4층)에서 랜드마크 개수, 발전소 위층 침범, 냉각탑·역 단면, 사물함 묘지 평면.
 - 자원·루트(v0.41): 아이템 전투식량(`ration`, 음식 8/0.8), 연료통(`fuel_can`, 탈것 연료). 생성 코드가 `Fixtures.barrel()`(위를 본 통)을 놓으면 생성기가 층별 루트 테이블(`data/tiercity/loot_tables/chests/ruins|city|facility|summit`)을 블록 엔티티에 기록. 통 자리: 1·2층 건물 1층 내부, 공장 홀 벽가, 사물함 묘지 일부 사물함, 유개 화차 짐칸. `DistrictLayout.lootSpot`(4칸 격자에 하나). 하네스 LootCheck: 층별 통 수와 공중에 뜬 통.
 - 탈것(v0.42): `HalftrackEntity`(케텐크라트풍, 2인: 운전석 + 뒤를 보는 뒷좌석). 보트처럼 운전자 클라이언트가 움직이고(W/S, A/D, 한 칸 턱 넘기), 서버는 연료(연료통 1개 = 6000틱, 최대 4개)와 전조등(`DynamicLights.beam`, 키 = 엔티티 UUID)을 처리. 아이템 `halftrack`(남은 연료를 NBT로 유지), 제작법 + 시설층 통에서 드물게. 모델은 `client/HalftrackModel.CUBES`(텍스처는 `tools/textures/make_halftrack.py`가 같은 배치로 칠함, 상자를 바꾸면 둘 다 고칠 것). 루트 테이블은 `tools/loot/make_loot.py`로 다시 만든다.
+- 템플릿 구조물(v0.43): `data/tiercity/structures/{ruins|city|facility|summit}/*.nbt`(층 역할 = `LayeredCityChunkGenerator.lootTable`)를 `TemplateSites`(순수, 176칸 격자의 30%, ±7 발자국이 빈 땅이고 높이 차 ≤1)에 `TemplatePlacer`가 `applyBiomeDecoration` 단계에서 청크별로 잘라 놓는다(공기 무시, 회전 무작위, 15x15 넘으면 건너뜀). 기본 템플릿은 `tools/structures/make_templates.py`가 만든다(야영지, 전차 잔해, 자판기, 망루, 돌무덤). 사용자가 구조물 블록으로 저장한 .nbt를 같은 폴더에 넣으면 자동으로 섞인다. 하네스 TplCheck.
 - 실행 확인: `gradlew.bat runGameTestServer`(창 없음, EULA 불필요)로 등록·루트 테이블·제작법 로딩 오류를 볼 수 있다. 월드 생성은 하지 않음.
 - 주의: 회색 콘크리트(GRAY_CONCRETE) 맨 위에는 눈이 안 쌓인다(비행기 동체 블록과 같은 상태라 `structSnowBlocked`에 걸림). 눈이 쌓여야 할 지붕은 다른 블록을 쓸 것.
 - 클라이언트 연출: TierCityEffects(환경광 낮 0.3/밤 0.1, 판 아래 하늘 숨김), PipeFog, SkyWindowRenderer, 손전등(FlashlightItem + DynamicLights).
@@ -46,7 +47,7 @@ Forge 1.20.1 월드 생성 모드. 소녀종말여행(Girls' Last Tour)의 층�
 ## 로드맵 (사용자와 합의한 순서)
 1. ~~3층 시설층 기본: 공장 홀, 고가 배관 랙, 철로와 화물열차, 어두운 조명~~ (v0.38 완료, 게임 안 확인은 아직)
 2. ~~3층 랜드마크: 발전소 냉각탑, 사물함 묘지, 기차역 + `/tiercity locate`~~ (v0.39 완료). ~~이후 박물관, 수조 시설, 잠수함, 코어 탑~~ (v0.40 완료). 게임 안 확인은 모든 요소 완성 후 사용자가 한꺼번에 한다.
-3. ~~자원·루트~~ (v0.41) → 4. ~~케텐크라트풍 탈것(DynamicLights 헤드라이트)~~ (v0.42) → 5. 템플릿 구조물 → 6. 마무리 다듬기
+3. ~~자원·루트~~ (v0.41) → 4. ~~케텐크라트풍 탈것(DynamicLights 헤드라이트)~~ (v0.42) → 5. ~~템플릿 구조물~~ (v0.43) → 6. 마무리 다듬기
 
 ## 미확인 사항
 - v0.37의 끊어진 전선 끝이 건물 벽 속에 매달리는 경우가 있는지 아직 검사하지 않았다.
