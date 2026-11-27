@@ -1,0 +1,38 @@
+package net.minecraft.world.level.block;
+public class Blocks {
+  public static final Block AIR=new Block("AIR");
+  public static final Block ANDESITE=new Block("ANDESITE");
+  public static final Block ANDESITE_WALL=new Block("ANDESITE_WALL");
+  public static final Block BLACK_CONCRETE=new Block("BLACK_CONCRETE");
+  public static final Block CALCITE=new Block("CALCITE");
+  public static final Block CHAIN=new Block("CHAIN");
+  public static final Block COBBLESTONE=new Block("COBBLESTONE");
+  public static final Block COBBLESTONE_SLAB=new Block("COBBLESTONE_SLAB");
+  public static final Block CRACKED_STONE_BRICKS=new Block("CRACKED_STONE_BRICKS");
+  public static final Block GLASS=new Block("GLASS");
+  public static final Block GRAY_CONCRETE=new Block("GRAY_CONCRETE");
+  public static final Block IRON_BARS=new Block("IRON_BARS");
+  public static final Block LIGHTNING_ROD=new Block("LIGHTNING_ROD");
+  public static final Block LIGHT_BLUE_CONCRETE=new Block("LIGHT_BLUE_CONCRETE");
+  public static final Block LIGHT_GRAY_CONCRETE=new Block("LIGHT_GRAY_CONCRETE");
+  public static final Block OCHRE_FROGLIGHT=new Block("OCHRE_FROGLIGHT");
+  public static final Block ORANGE_TERRACOTTA=new Block("ORANGE_TERRACOTTA");
+  public static final Block PEARLESCENT_FROGLIGHT=new Block("PEARLESCENT_FROGLIGHT");
+  public static final Block POLISHED_ANDESITE=new Block("POLISHED_ANDESITE");
+  public static final Block POLISHED_ANDESITE_SLAB=new Block("POLISHED_ANDESITE_SLAB");
+  public static final Block POLISHED_BLACKSTONE=new Block("POLISHED_BLACKSTONE");
+  public static final Block POLISHED_DEEPSLATE=new Block("POLISHED_DEEPSLATE");
+  public static final Block RAW_IRON_BLOCK=new Block("RAW_IRON_BLOCK");
+  public static final Block REDSTONE_LAMP=new Block("REDSTONE_LAMP");
+  public static final Block SEA_LANTERN=new Block("SEA_LANTERN");
+  public static final Block SMOOTH_STONE=new Block("SMOOTH_STONE");
+  public static final Block SMOOTH_STONE_SLAB=new Block("SMOOTH_STONE_SLAB");
+  public static final Block SNOW=new Block("SNOW");
+  public static final Block SNOW_BLOCK=new Block("SNOW_BLOCK");
+  public static final Block STONE=new Block("STONE");
+  public static final Block STONE_BRICKS=new Block("STONE_BRICKS");
+  public static final Block STONE_BRICK_SLAB=new Block("STONE_BRICK_SLAB");
+  public static final Block WATER=new Block("WATER");
+  public static final Block WAXED_WEATHERED_CUT_COPPER=new Block("WAXED_WEATHERED_CUT_COPPER");
+  public static final Block WHITE_CONCRETE=new Block("WHITE_CONCRETE");
+}

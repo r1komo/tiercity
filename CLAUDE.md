@@ -1,0 +1,42 @@
+# tiercity — 작업 안내 (Claude Code용)
+
+Forge 1.20.1 월드 생성 모드. 소녀종말여행(Girls' Last Tour)의 층상 도시를 재현한다.
+사용자는 마인크래프트 모딩/빌드 지식이 없다. 설치, 빌드, 로그 확인은 단계별로 쉽게 안내한다.
+
+## 응답 규칙 (사용자 지정)
+- 항상 한국어로 답한다.
+- 코드를 보여줄 때 파일 전체가 아니라 바뀐 부분만, 나머지는 `// ... 기존 코드 ...`로 생략한다.
+- "설명해 줘"라는 요청이 없으면 코드 동작 설명은 생략한다.
+- 여러 파일이나 수백 줄 이상을 작성할 때는 먼저 파일 목록과 핵심 로직을 요약하고, "진행해" 승인을 받은 뒤 진행한다.
+
+## 빌드 / 배포
+- 로컬 빌드: `gradlew.bat build` (Windows) 또는 `./gradlew build`. JDK 17 필요(없으면 `winget install EclipseAdoptium.Temurin.17.JDK`).
+  결과 jar: `build/libs/tiercity-<버전>.jar` → 사용자의 마인크래프트 `mods` 폴더에 복사.
+- 테스트 실행: `gradlew.bat runClient` (개발용 클라이언트가 바로 뜸).
+- CI: `main`에 push하면 GitHub Actions(`.github/workflows`)가 빌드하고 `tiercity-jar` 아티팩트를 올린다.
+- 버전은 `build.gradle`과 `src/main/resources/META-INF/mods.toml` 두 곳을 함께 올린다. 커밋 메시지는 `v0.xx: 변경 요약`(한국어).
+- 커밋 작성자: r1komo.
+
+## 생성 로직 검증 하네스 (마인크래프트 없이)
+- `python tools/harness/run.py Phase1 FxCheck DiagChk` — 순수 생성 함수만 스텁(MC 클래스 최소 구현)과 함께 컴파일해 통계를 출력한다.
+- 공유 소스: CityLayout, DistrictLayout, Fixtures, Landmarks, StartComplex, TierCityConfig (run.py가 src에서 복사).
+- 새 `Blocks.XXX`를 쓰면 `tools/harness/stubs/net/minecraft/world/level/block/Blocks.java`에 필드를 추가해야 컴파일된다.
+- 주요 테스트: Phase1(건물·침범·성능), FxCheck(배관·전선이 벽에 붙는지), DiagChk(전봇대 높이·완목·연결 통계), Walk(시작 배관 공간에서 출구까지 걸어갈 수 있는지 BFS), PoleDbg, Seeds, Mem, Vox(+iso.py/render.py 렌더).
+- 변경 후 Phase1과 FxCheck의 침범/벽 미접촉 수치가 늘지 않았는지 확인한다.
+
+## 구조 요약
+- `LayeredCityChunkGenerator`: 커스텀 청크 생성기. 컬럼 단위 순수 함수(CityLayout, DistrictLayout, Landmarks, StartComplex)를 호출. ThreadLocal 캐시 사용.
+- 상수: LEVEL_BASE 224, LAYER_SPACING 160, 높이 768. k0 = 폐허층, k1 = 도시층(밝은 주거), 마지막 층 = 눈 덮인 최상층(검은 모노리스).
+- 시작: 0층 판 아래 400×400 배관 공간(StartComplex). 바닥 없음, 어두움(PipeFog, TierCityEffects). 배관을 갈아타며 오르면 정비 발판 → 나선 통로 → 지상 오두막. WindHint가 출구 방향을 "바람" 문구로 알려 줌.
+- 커스텀 블록은 정적 홀더(Landmarks.statue*, Fixtures.*)에 `TierCityMod.injectStatueBlocks()`로 주입. 방향 인덱스: 0 S, 1 N, 2 E, 3 W.
+- 전선: `pole_crossarm`/`wire_anchor`의 `WireBlockEntity`(`long[] Targets`)를 월드젠이 `setBlockEntityNbt`로 기록, 클라이언트 `WireRenderer`가 현수선 리본으로 그림. 대상이 허공이면 늘어진(끊어진) 전선.
+- 전봇대(v0.37): 높이 24~45, 완목은 꼭대기에 1~3개(2칸 간격). 완목 0은 같은 줄 다음 + 가끔 길 건너 뒤, 1은 길 건너 앞, 2는 길 건너 더 먼 앞. 끊어진 선 2층 8%, 1층 30%.
+- 클라이언트 연출: TierCityEffects(환경광 낮 0.3/밤 0.1, 판 아래 하늘 숨김), PipeFog, SkyWindowRenderer, 손전등(FlashlightItem + DynamicLights).
+
+## 로드맵 (사용자와 합의한 순서)
+1. 3층 시설층 기본: 공장 홀, 고가 배관 랙, 철로와 화물열차, 어두운 조명 (테스트는 config `layers=4`)
+2. 3층 랜드마크: 발전소 냉각탑, 사물함 묘지, 기차역 + `/tiercity locate`. 이후 박물관, 수조 시설, 잠수함, 코어 탑
+3. 자원·루트 → 4. 케텐크라트풍 탈것(DynamicLights 헤드라이트) → 5. 템플릿 구조물 → 6. 마무리 다듬기
+
+## 미확인 사항
+- v0.37의 끊어진 전선 끝이 건물 벽 속에 매달리는 경우가 있는지 아직 검사하지 않았다.
