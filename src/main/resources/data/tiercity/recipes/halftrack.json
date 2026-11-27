@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "B  ",
+    "IFI",
+    "CCC"
+  ],
+  "key": {
+    "B": { "item": "minecraft:iron_bars" },
+    "I": { "item": "minecraft:iron_ingot" },
+    "F": { "item": "minecraft:blast_furnace" },
+    "C": { "item": "minecraft:chain" }
+  },
+  "result": { "item": "tiercity:halftrack" }
+}

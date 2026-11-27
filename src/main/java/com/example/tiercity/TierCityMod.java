@@ -6,6 +6,8 @@ import net.minecraft.core.registries.Registries;
 import net.minecraft.world.item.CreativeModeTabs;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.food.FoodProperties;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.MobCategory;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraftforge.event.BuildCreativeModeTabContentsEvent;
 import net.minecraft.world.level.block.HorizontalDirectionalBlock;
@@ -44,6 +46,13 @@ public class TierCityMod {
             .food(new FoodProperties.Builder().nutrition(8).saturationMod(0.8F).build())));
     /** 연료통: 탈것(케텐크라트풍)의 연료. 시설층에서 많이 나온다. */
     public static final RegistryObject<Item> FUEL_CAN = ITEMS.register("fuel_can", () -> new Item(new Item.Properties().stacksTo(16)));
+
+    public static final DeferredRegister<EntityType<?>> ENTITIES = DeferredRegister.create(Registries.ENTITY_TYPE, MODID);
+    /** 케텐크라트풍 반궤도 차량. */
+    public static final RegistryObject<EntityType<HalftrackEntity>> HALFTRACK = ENTITIES.register("halftrack",
+            () -> EntityType.Builder.<HalftrackEntity>of(HalftrackEntity::new, MobCategory.MISC)
+                    .sized(1.5F, 1.2F).clientTrackingRange(10).build("halftrack"));
+    public static final RegistryObject<Item> HALFTRACK_ITEM = ITEMS.register("halftrack", () -> new HalftrackItem(new Item.Properties().stacksTo(1)));
 
     /**
      * 인공 하늘 패널: 아랫면이 화면에서 진짜 하늘로 그려진다(client/SkyWindowRenderer).
@@ -110,6 +119,7 @@ public class TierCityMod {
         if (event.getTabKey() == CreativeModeTabs.TOOLS_AND_UTILITIES) {
             event.accept(FLASHLIGHT);
             event.accept(FUEL_CAN);
+            event.accept(HALFTRACK_ITEM);
         }
         if (event.getTabKey() == CreativeModeTabs.FOOD_AND_DRINKS) event.accept(RATION);
     }
@@ -190,6 +200,7 @@ public class TierCityMod {
         BLOCKS.register(bus);
         ITEMS.register(bus);
         BLOCK_ENTITIES.register(bus);
+        ENTITIES.register(bus);
         bus.addListener(TierCityMod::addCreative);
         ModLoadingContext.get().registerConfig(ModConfig.Type.COMMON, TierCityConfig.SPEC);
     }

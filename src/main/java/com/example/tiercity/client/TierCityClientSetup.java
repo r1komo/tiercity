@@ -1,0 +1,23 @@
+package com.example.tiercity.client;
+
+import com.example.tiercity.TierCityMod;
+import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.client.event.EntityRenderersEvent;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.fml.common.Mod;
+
+/** 클라이언트 등록: 반궤도 차량 모델과 렌더러. */
+@Mod.EventBusSubscriber(modid = TierCityMod.MODID, bus = Mod.EventBusSubscriber.Bus.MOD, value = Dist.CLIENT)
+public final class TierCityClientSetup {
+    private TierCityClientSetup() {}
+
+    @SubscribeEvent
+    public static void layers(EntityRenderersEvent.RegisterLayerDefinitions event) {
+        event.registerLayerDefinition(HalftrackModel.LAYER, HalftrackModel::createLayer);
+    }
+
+    @SubscribeEvent
+    public static void renderers(EntityRenderersEvent.RegisterRenderers event) {
+        event.registerEntityRenderer(TierCityMod.HALFTRACK.get(), HalftrackRenderer::new);
+    }
+}
