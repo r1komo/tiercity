@@ -64,6 +64,59 @@ CAN = [  # 빈 깡통(아이템)
 ]
 
 
+def rifle_3d(models, tex, dump):
+    """기본 3D 소총(사용자가 Blockbench로 다시 만들 출발점). 총구가 북쪽(-z), 개머리판이 남쪽(+z).
+    텍스처 rifle_3d.png(16x16)는 색 견본 칸: 나무(0,0) 짙은 나무(4,0) 쇠(8,0) 짙은 쇠(12,0) 놋쇠(0,4)."""
+    import random
+    r = random.Random(5)
+    sw = {"wood": (0, 0, (122, 80, 46)), "dwood": (4, 0, (92, 58, 32)), "metal": (8, 0, (78, 80, 86)),
+          "dmetal": (12, 0, (40, 41, 45)), "brass": (0, 4, (196, 158, 70))}
+    px = [[(0, 0, 0, 0)] * 16 for _ in range(16)]
+    for _, (ux, uy, c) in sw.items():
+        for y in range(uy, uy + 4):
+            for x in range(ux, ux + 4):
+                n = r.uniform(-7, 7)
+                px[y][x] = tuple(max(0, min(255, int(v + n))) for v in c) + (255,)
+    write_png(os.path.join(tex, "item", "rifle_3d.png"), 16, 16, px)
+
+    def el(name, frm, to, mat):
+        ux, uy, _ = sw[mat]
+        uv = [ux + 0.5, uy + 0.5, ux + 3.5, uy + 3.5]
+        return {"name": name, "from": frm, "to": to,
+                "faces": {d: {"uv": uv, "texture": "#0"} for d in ("north", "south", "east", "west", "up", "down")}}
+
+    elements = [
+        el("barrel", [7.5, 9, -8], [8.5, 10, 10], "dmetal"),
+        el("front_sight", [7.75, 10, -7.5], [8.25, 10.75, -6.5], "dmetal"),
+        el("handguard", [7, 7.5, -2], [9, 9, 10], "wood"),
+        el("band", [6.9, 7.4, 2], [9.1, 10.1, 3], "metal"),
+        el("receiver", [7, 8, 10], [9, 10.5, 15], "metal"),
+        el("bolt_handle", [9, 9.5, 13], [10.5, 10.25, 13.75], "metal"),
+        el("bolt_knob", [10.5, 8.75, 12.9], [11.5, 9.75, 13.9], "metal"),
+        el("magazine", [7.5, 6.5, 11], [8.5, 8, 14], "dmetal"),
+        el("trigger_guard", [7.6, 6, 14], [8.4, 6.5, 16], "dmetal"),
+        el("trigger", [7.8, 6.5, 14.5], [8.2, 7.5, 15], "dmetal"),
+        el("wrist", [7.25, 7, 15], [8.75, 9.5, 18], "dwood"),
+        el("butt", [7, 5, 18], [9, 9.5, 23.5], "wood"),
+        el("butt_plate", [7, 5, 23.5], [9, 9.5, 24], "dmetal"),
+    ]
+    dump(os.path.join(models, "item", "rifle_3d.json"), {
+        "credit": "tiercity starter model - edit freely in Blockbench (Java Block/Item)",
+        "texture_size": [16, 16],
+        "textures": {"0": "tiercity:item/rifle_3d", "particle": "tiercity:item/rifle_3d"},
+        "elements": elements,
+        "display": {
+            "firstperson_righthand": {"rotation": [0, 0, 0], "translation": [2, 1, -2], "scale": [0.9, 0.9, 0.9]},
+            "firstperson_lefthand": {"rotation": [0, 0, 0], "translation": [2, 1, -2], "scale": [0.9, 0.9, 0.9]},
+            "thirdperson_righthand": {"rotation": [-80, 0, 0], "translation": [0, 4, 3], "scale": [0.8, 0.8, 0.8]},
+            "thirdperson_lefthand": {"rotation": [-80, 0, 0], "translation": [0, 4, 3], "scale": [0.8, 0.8, 0.8]},
+            "ground": {"rotation": [0, 0, 0], "translation": [0, 2, 0], "scale": [0.5, 0.5, 0.5]},
+            "fixed": {"rotation": [0, 90, 0], "translation": [0, 0, 0], "scale": [0.6, 0.6, 0.6]},
+            "head": {"rotation": [0, 0, 0], "translation": [0, 13, 7], "scale": [1, 1, 1]},
+        },
+    })
+
+
 def draw(rows):
     return [[C[ch] for ch in row] for row in rows]
 
@@ -88,9 +141,11 @@ def main():
     def dump(p, d):
         os.makedirs(os.path.dirname(p), exist_ok=True)
         with open(p, "w", encoding="utf-8") as f: json.dump(d, f, indent=1)
-    dump(os.path.join(models, "item", "rifle.json"), {"parent": "minecraft:item/handheld", "textures": {"layer0": "tiercity:item/rifle"},
-         "display": {"thirdperson_righthand": {"rotation": [0, -90, 40], "translation": [0, 3, 1], "scale": [1.1, 1.1, 0.6]},
-                     "firstperson_righthand": {"rotation": [0, -100, 20], "translation": [1.5, 3, 0], "scale": [1.1, 1.1, 0.6]}}})
+    # 인벤토리에서는 2D 그림, 손·땅·액자에서는 3D 모델(rifle_3d.json). 3D 모델은 Blockbench로 열어 고치면 된다
+    dump(os.path.join(models, "item", "rifle.json"), {"loader": "forge:separate_transforms", "base": {"parent": "tiercity:item/rifle_3d"},
+         "perspectives": {"gui": {"parent": "minecraft:item/generated", "textures": {"layer0": "tiercity:item/rifle"}}}})
+    if not os.path.exists(os.path.join(models, "item", "rifle_3d.json")) or "--3d" in sys.argv:
+        rifle_3d(models, tex, dump)
     dump(os.path.join(models, "item", "rifle_round.json"), {"parent": "minecraft:item/generated", "textures": {"layer0": "tiercity:item/rifle_round"}})
     dump(os.path.join(models, "item", "empty_can.json"), {"parent": "minecraft:item/generated", "textures": {"layer0": "tiercity:item/empty_can"}})
     s, t = "tiercity:block/empty_can_side", "tiercity:block/empty_can_top"

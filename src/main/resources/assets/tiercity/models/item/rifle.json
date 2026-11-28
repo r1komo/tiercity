@@ -1,42 +1,14 @@
 {
- "parent": "minecraft:item/handheld",
- "textures": {
-  "layer0": "tiercity:item/rifle"
+ "loader": "forge:separate_transforms",
+ "base": {
+  "parent": "tiercity:item/rifle_3d"
  },
- "display": {
-  "thirdperson_righthand": {
-   "rotation": [
-    0,
-    -90,
-    40
-   ],
-   "translation": [
-    0,
-    3,
-    1
-   ],
-   "scale": [
-    1.1,
-    1.1,
-    0.6
-   ]
-  },
-  "firstperson_righthand": {
-   "rotation": [
-    0,
-    -100,
-    20
-   ],
-   "translation": [
-    1.5,
-    3,
-    0
-   ],
-   "scale": [
-    1.1,
-    1.1,
-    0.6
-   ]
+ "perspectives": {
+  "gui": {
+   "parent": "minecraft:item/generated",
+   "textures": {
+    "layer0": "tiercity:item/rifle"
+   }
   }
  }
 }

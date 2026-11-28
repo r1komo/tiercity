@@ -43,15 +43,19 @@ public class RifleItem extends Item {
         super(p);
     }
 
-    @Override
-    public InteractionResultHolder<ItemStack> use(Level level, Player player, InteractionHand hand) {
-        ItemStack stack = player.getItemInHand(hand);
+    /** 클라이언트 쪽 사격(반동·연기). 판정은 서버가 TierCityNetwork.FireRifle을 받아서 한다. */
+    public static void clientFire(Player player, ItemStack stack) { fire(player.level(), player, stack); }
+
+    /** 한 발 쏜다(왼쪽 클릭). 클라이언트에서는 반동·연기만, 서버에서 판정. 쐈으면 true. */
+    static boolean fire(Level level, Player player, ItemStack stack) {
+        Item self = stack.getItem();
+        if (player.getCooldowns().isOnCooldown(self)) return false;
         if (!player.getAbilities().instabuild && !takeRound(player, true)) {
             level.playSound(null, player.getX(), player.getY(), player.getZ(), SoundEvents.DISPENSER_FAIL, SoundSource.PLAYERS, 0.6F, 1.6F);
-            player.getCooldowns().addCooldown(this, 8);
-            return InteractionResultHolder.fail(stack);
+            player.getCooldowns().addCooldown(self, 8);
+            return false;
         }
-        player.getCooldowns().addCooldown(this, COOLDOWN);
+        player.getCooldowns().addCooldown(self, COOLDOWN);
         Vec3 eye = player.getEyePosition();
         Vec3 look = player.getViewVector(1.0F);
         if (level.isClientSide) {
@@ -59,7 +63,7 @@ public class RifleItem extends Item {
             player.setXRot(player.getXRot() - 2.5F);
             Vec3 m = eye.add(look.scale(1.2D)).add(0, -0.15D, 0);
             for (int i = 0; i < 4; i++) level.addParticle(ParticleTypes.SMOKE, m.x, m.y, m.z, look.x * 0.05, 0.02, look.z * 0.05);
-            return InteractionResultHolder.success(stack);
+            return true;
         }
         if (!player.getAbilities().instabuild) takeRound(player, false);
         level.playSound(null, player.getX(), player.getY(), player.getZ(), SoundEvents.FIREWORK_ROCKET_BLAST, SoundSource.PLAYERS, 2.0F, 0.55F);
@@ -97,7 +101,26 @@ public class RifleItem extends Item {
                 level.playSound(null, pos, s.getSoundType().getHitSound(), SoundSource.BLOCKS, 0.8F, 1.3F);
             }
         }
-        return InteractionResultHolder.consume(stack);
+        return true;
+    }
+
+    /** 우클릭을 누르고 있는 동안 조준(망원경처럼 시야가 좁아짐, 클라이언트 RifleClient). */
+    @Override
+    public InteractionResultHolder<ItemStack> use(Level level, Player player, InteractionHand hand) {
+        player.startUsingItem(hand);
+        if (level.isClientSide) player.playSound(SoundEvents.SPYGLASS_USE, 0.5F, 0.8F);
+        return InteractionResultHolder.consume(player.getItemInHand(hand));
+    }
+
+    @Override
+    public net.minecraft.world.item.UseAnim getUseAnimation(ItemStack stack) { return net.minecraft.world.item.UseAnim.SPYGLASS; }
+
+    @Override
+    public int getUseDuration(ItemStack stack) { return 72000; }
+
+    @Override
+    public void releaseUsing(ItemStack stack, Level level, net.minecraft.world.entity.LivingEntity e, int left) {
+        if (level.isClientSide && e instanceof Player p) p.playSound(SoundEvents.SPYGLASS_STOP_USING, 0.5F, 0.8F);
     }
 
     static final String TAG_BOLT = "Bolt";

@@ -71,6 +71,12 @@ Forge 1.20.1 월드 생성 모드. 소녀종말여행(Girls' Last Tour)의 층�
 - 길가 전봇대 정돈: 길 한쪽 줄마다 높이(26~39)와 완목 수(2~3)를 정하고 전봇대마다 0~3칸만 흔들림. 완목 0·1은 같은 줄 다음 전봇대로 나란히, 2는 30%만 길 건너. 맨 아래 완목은 입구가 ±16칸 안인 골목의 길 쪽 끝 전봇대로 이어짐(`alleyPoleNear`, 배관·다리·건물에 걸리면 생략). 하네스 AlleyPoles의 street->alley(약 200/1400x1400).
 - 볼트액션 소총(`RifleItem`, 우클릭 즉시 판정 96칸, 피해 14, 1.2초 재장전, 소총탄 소모, 반동·연기·노리쇠 소리), 소총탄(구리+화약+쇳조각 → 6발), 빈 깡통(`CanBlock`, 세워 두고 쏘면 튕겨 날아가 아이템이 됨, 쇳조각 3 → 2개). 루트: 1·3층 통에서 소총 드물게, 탄은 1·2·3층, 깡통은 1·2층. 텍스처·모델은 `tools/textures/make_rifle.py`.
 
+## 소총 조작·모델(v0.47)
+- 조작: 우클릭을 누르고 있으면 조준(`RifleItem.use` → startUsingItem, UseAnim.SPYGLASS, 시야 0.55배 `client/RifleClient.onFov`), 왼쪽 클릭으로 사격.
+  조준 중에는 바닐라가 왼쪽 클릭을 버리므로 `RifleClient.onTick`(틱 시작)에서 클릭을 먼저 꺼내 반동·연기를 보이고 `TierCityNetwork.FireRifle`을 서버로 보냄 → 서버 `RifleItem.fire`가 판정. 소총을 든 채 왼쪽 버튼은 블록을 캐지 않음.
+- 모델: `models/item/rifle.json`은 separate_transforms(인벤토리 2D `textures/item/rifle.png`, 그 밖에는 3D `models/item/rifle_3d.json` + `textures/item/rifle_3d.png`).
+  rifle_3d는 사용자가 Blockbench(Java Block/Item)로 직접 다시 만든다. `make_rifle.py`는 rifle_3d.json이 없거나 `--3d`일 때만 기본 모델을 다시 씀(사용자 작업 덮어쓰기 방지).
+
 ## 게임 안 확인 목록(모든 요소 완성 후 사용자가 한꺼번에)
 - 3층: 공장 홀 안 크레인·등, 톱날 지붕 눈, 철로를 광산 수레로 달리기(오르막·둑), 열차, 기차역 승강장 높이, 랜드마크 7종(`/tiercity locate ...`), 잠수함 해치, 코어 탑 경사로.
 - 전리품 통이 열리고 층별 물건이 나오는지, 전투식량 먹기, 케텐크라트(놓기·타기·주유·전조등·턱 넘기·회수), 템플릿 구조물이 땅에 맞게 놓이는지.

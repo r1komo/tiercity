@@ -262,6 +262,7 @@ public class TierCityMod {
         BLOCK_ENTITIES.register(bus);
         ENTITIES.register(bus);
         bus.addListener(TierCityMod::addCreative);
+        TierCityNetwork.register();
         ModLoadingContext.get().registerConfig(ModConfig.Type.COMMON, TierCityConfig.SPEC);
     }
 }
