@@ -202,13 +202,25 @@ public class HalftrackEntity extends Entity {
                 turn = p.xxa;
             }
             boolean fuel = getFuel() > 0;
-            if (forward > 0 && fuel) this.speed += 0.014F;
-            else if (forward < 0) this.speed -= this.speed > 0.02F ? 0.03F : (fuel ? 0.008F : 0.0F);
-            this.speed *= this.onGround() ? 0.965F : 0.99F;
+            // 무한궤도: 가속은 빠르게 최고 속도에 붙고, 손을 떼면 엔진 브레이크로 1초 안에 선다(관성 약하게)
+            boolean ground = this.onGround();
+            if (forward > 0 && fuel) {
+                if (this.speed < 0) this.speed = Math.min(0.0F, this.speed + 0.06F);           // 후진 중이면 먼저 멈춤
+                else this.speed += (MAX_SPEED - this.speed) * 0.11F + 0.004F;
+            } else if (forward < 0) {
+                if (this.speed > 0) this.speed = Math.max(0.0F, this.speed - 0.07F);           // 브레이크
+                else if (fuel) this.speed += (-MAX_BACK - this.speed) * 0.15F - 0.002F;
+            } else if (ground) {
+                this.speed *= 0.8F;                                                          // 엔진 브레이크
+            } else {
+                this.speed *= 0.98F;
+            }
+            if (Math.abs(this.speed) < 0.004F && forward == 0) this.speed = 0.0F;
             this.speed = Mth.clamp(this.speed, -MAX_BACK, MAX_SPEED);
-            if (Math.abs(this.speed) > 0.01F) {
-                float rate = 2.6F + 2.0F * (1.0F - Math.abs(this.speed) / MAX_SPEED);   // 느릴 때 더 잘 돈다
-                this.deltaYaw = -turn * rate * Math.signum(this.speed);
+            if (turn != 0) {
+                // 궤도 차량이라 서 있어도 제자리에서 돈다. 빠를수록 조금 덜 돈다
+                float rate = 3.4F + 1.6F * (1.0F - Math.abs(this.speed) / MAX_SPEED);
+                this.deltaYaw = -turn * rate * (this.speed < -0.01F ? -1.0F : 1.0F);
                 this.setYRot(this.getYRot() + this.deltaYaw);
             }
             Vec3 dir = new Vec3(-Mth.sin(this.getYRot() * Mth.DEG_TO_RAD), 0.0D, Mth.cos(this.getYRot() * Mth.DEG_TO_RAD));

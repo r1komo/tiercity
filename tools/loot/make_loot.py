@@ -22,14 +22,17 @@ T = {
         item("minecraft:iron_nugget", 14, 2, 8), item("minecraft:paper", 10, 1, 4), item("minecraft:book", 4),
         item("minecraft:coal", 8, 1, 4), item("minecraft:string", 6, 1, 3), item("minecraft:glass_bottle", 6, 1, 2),
         item("minecraft:torch", 6, 2, 6), item("tiercity:fuel_can", 3), item("minecraft:bowl", 3),
-        item("minecraft:rotten_flesh", 4, 1, 2), item("minecraft:stick", 6, 2, 6)]),
+        item("minecraft:rotten_flesh", 4, 1, 2), item("minecraft:stick", 6, 2, 6),
+        item("tiercity:rifle_round", 5, 2, 6), item("tiercity:empty_can", 5, 1, 2)],
+        {"rolls": 1, "entries": [item("tiercity:rifle", 1), EMPTY | {"weight": 30}]}),
     # 2층 도시: 사람이 살던 흔적. 식량과 생활용품이 조금 더 많다
     "city": table((2, 5), [
         item("tiercity:ration", 14, 1, 3), item("minecraft:bread", 8, 1, 3), item("minecraft:potato", 6, 1, 3),
         item("minecraft:sugar", 4, 1, 3), item("minecraft:apple", 4, 1, 2), item("minecraft:paper", 8, 2, 6),
         item("minecraft:book", 6, 1, 2), item("minecraft:writable_book", 2), item("minecraft:candle", 4, 1, 3),
         item("minecraft:white_wool", 4, 1, 2), item("minecraft:glass_bottle", 6, 1, 3), item("minecraft:clock", 1),
-        item("minecraft:compass", 1), item("tiercity:fuel_can", 4), item("minecraft:iron_nugget", 6, 2, 6)],
+        item("minecraft:compass", 1), item("tiercity:fuel_can", 4), item("minecraft:iron_nugget", 6, 2, 6),
+        item("tiercity:rifle_round", 3, 2, 5), item("tiercity:empty_can", 6, 1, 3)],
         {"rolls": 1, "entries": [item("tiercity:flashlight", 1), EMPTY | {"weight": 24}]}),
     # 3층 시설: 연료와 부품이 많다(탈것용)
     "facility": table((2, 5), [
@@ -37,8 +40,8 @@ T = {
         item("minecraft:iron_nugget", 10, 3, 9), item("minecraft:copper_ingot", 6, 1, 4), item("minecraft:redstone", 6, 2, 6),
         item("minecraft:coal", 8, 2, 6), item("minecraft:chain", 4, 1, 3), item("minecraft:rail", 4, 2, 8),
         item("minecraft:minecart", 1), item("minecraft:bucket", 2), item("minecraft:glass_bottle", 4, 1, 3),
-        item("minecraft:dried_kelp", 4, 2, 5)],
-        {"rolls": 1, "entries": [item("tiercity:flashlight", 2), item("tiercity:halftrack", 1), EMPTY | {"weight": 40}]}),
+        item("minecraft:dried_kelp", 4, 2, 5), item("tiercity:rifle_round", 6, 3, 8)],
+        {"rolls": 1, "entries": [item("tiercity:flashlight", 2), item("tiercity:halftrack", 1), item("tiercity:rifle", 1), EMPTY | {"weight": 40}]}),
     # 맨 위층: 거의 아무것도 없다
     "summit": table((1, 2), [
         item("tiercity:ration", 4), item("minecraft:snowball", 6, 2, 8), item("minecraft:paper", 3, 1, 2),

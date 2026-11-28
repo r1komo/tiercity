@@ -69,5 +69,9 @@
   "block.tiercity.runway_light": "활주로등",
   "block.tiercity.floor_light": "바닥등",
   "block.tiercity.wall_sconce": "사원 벽등",
-  "block.tiercity.post_lantern": "기둥 등롱"
+  "block.tiercity.post_lantern": "기둥 등롱",
+  "item.tiercity.rifle": "볼트액션 소총",
+  "item.tiercity.rifle.hint": "우클릭: 소총탄 1발 사격(재장전 1.2초)",
+  "item.tiercity.rifle_round": "소총탄",
+  "block.tiercity.empty_can": "빈 깡통"
 }

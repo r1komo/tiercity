@@ -357,6 +357,7 @@ final class DistrictLayout {
     static final class Lot {
         int district, bx0, bz0, nbx, nbz;
         Building[] buildings = new Building[0];
+        Alley[] alleys;
         java.util.ArrayList<Landmarks.Piece>[] buckets;
 
         Landmarks.Piece find(int x, int z) {
@@ -472,6 +473,7 @@ final class DistrictLayout {
         pieces.addAll(c.alleys);
         lot.index(pieces, lx0 - 2, lz0 - 2, lx1 + 2, lz1 + 2);
         for (Alley al : c.alleys) furnishAlley(c, lot, al);
+        lot.alleys = c.alleys.toArray(new Alley[0]);
         return lot;
     }
 
@@ -1703,10 +1705,11 @@ final class DistrictLayout {
         dc.poleSide = side;
         dc.poleAxis = onNs ? 0 : 1;                        // 길이 z로 뻗으면 완목은 x 방향
         if (p0 == 2) { dc.poleH = 2 + CityLayout.rand(seed, x, z, 906, 12); return; }
-        // 높이 24~45, 완목은 꼭대기에 1~3개(2칸 간격)
-        int top = 24 + CityLayout.rand(seed, x, z, 912, 22);
-        double q = CityLayout.hash01(seed, x, z, 909);
-        int cnt = q < 0.25 ? 1 : q < 0.75 ? 2 : 3;
+        // 높이: 길 한쪽 줄마다 정해진 높이(26~39) + 전봇대마다 0~3칸. 완목 수도 줄마다 2~3개(가끔 하나 적음). 줄이 가지런해 보이게
+        int lineKey = lineIdx * 2 + (onNs ? 1 : 0);
+        int top = 26 + CityLayout.rand(seed, lineKey, side, 918 + k, 14) + CityLayout.rand(seed, x, z, 912, 4);
+        int cnt = 2 + CityLayout.rand(seed, lineKey, side, 919 + k, 2);
+        if (CityLayout.hash01(seed, x, z, 909) < 0.15) cnt--;
         int[] rel = new int[cnt];
         for (int i = 0; i < cnt; i++) rel[i] = top - 2 * i;
         dc.armRel = rel;
@@ -1732,13 +1735,18 @@ final class DistrictLayout {
             Decor same = findPole(p, seed, k, onNs, x, z, nextSame, side, false);
             Decor diag = findPole(p, seed, k, onNs, x, z, nextDiag, 1 - side, true);
             Decor far = findPole(p, seed, k, onNs, x, z, farDiag, 1 - side, true);
-            Decor back = CityLayout.hash01(seed, x, z, 914) < 0.35 ? findPole(p, seed, k, onNs, x, z, prevDiag, 1 - side, true) : null;
+            Decor back = CityLayout.hash01(seed, x, z, 914) < 0.1 ? findPole(p, seed, k, onNs, x, z, prevDiag, 1 - side, true) : null;
+            boolean cross = CityLayout.hash01(seed, x, z, 913) < 0.3;
+            int[] alley = alleyPoleNear(p, seed, k, onNs, x, z, side, dc.top + rel[cnt - 1]);
             dc.armTo = new int[dc.poleArms][];
             double broken = k == 0 ? 0.3 : 0.08;
             for (int i = 0; i < dc.poleArms; i++) {
-                // 완목마다 이을 곳: 0번 같은 줄 다음(+가끔 길 건너 뒤쪽), 1번 길 건너 앞, 2번 길 건너 더 먼 앞
-                Decor[] ts = i == 0 ? new Decor[]{same, back} : i == 1 ? new Decor[]{diag} : new Decor[]{far};
+                // 완목마다 이을 곳: 0·1번은 같은 줄 다음 전봇대(나란한 두 가닥, 가끔 0번이 길 건너 뒤쪽도),
+                // 2번은 가끔 길 건너 앞. 맨 아래 완목은 가까운 골목 전봇대로도 이어짐
+                Decor[] ts = i == 0 ? new Decor[]{same, back} : i == 1 ? new Decor[]{same} : new Decor[]{cross ? diag : null};
+                if (i == 2 && !cross && far != null && CityLayout.hash01(seed, x, z, 915) < 0.15) ts = new Decor[]{far};
                 java.util.ArrayList<Integer> out = new java.util.ArrayList<>();
+                if (alley != null && i == dc.poleArms - 1) { out.add(alley[0]); out.add(alley[1]); out.add(alley[2]); }
                 for (Decor t : ts) {
                     if (t == null || t.armRel == null) continue;
                     if (CityLayout.hash01(seed, x * 31 + i, z + (t == back ? 7 : 0), 907 + k) < broken) {
@@ -1770,6 +1778,57 @@ final class DistrictLayout {
         } finally {
             guard[0] = false;
         }
+    }
+
+    /**
+     * 연석 전봇대 (x, z) 바로 안쪽 구획에서, 입구가 이 전봇대 근처(±16칸)인 골목(길과 수직)의 길 쪽 끝 전봇대를 찾는다.
+     * 찾으면 {x, 맨 위 완목 y, z}, 없거나 멀거나(24칸 초과) 가는 길에 배관·다리·건물이 걸리면 null.
+     */
+    private static int[] alleyPoleNear(CityLayout.Params p, long seed, int k, boolean onNs, int x, int z, int side, int sy) {
+        int inward = side == 0 ? -1 : 1;
+        int qx = onNs ? x + inward * 8 : x, qz = onNs ? z : z + inward * 8;
+        int[] u = warp(p, seed, k, qx, qz);
+        int ix = cellX(seed, k, u[0]), jz = cellZ(seed, k, u[1]);
+        int[] best = null;
+        int bestD = 25;
+        for (int d = 0; d >= -1; d--) {                                       // 합쳐진 구획은 서쪽 구획이 짓는다
+            Lot lot = lot(p, seed, k, ix + d, jz);
+            if (lot.alleys == null) continue;
+            for (Alley al : lot.alleys) {
+                if (al.axis != (onNs ? 1 : 0)) continue;                     // 길과 수직인 골목만
+                int g0 = onNs ? al.z0 : al.x0, g1 = onNs ? al.z1 : al.x1, along = onNs ? z : x;
+                if (along < g0 - 16 || along > g1 + 16) continue;            // 골목 입구 근처(건물에 걸리는지는 아래에서 봄)
+                Fx near = null;
+                int nd = Integer.MAX_VALUE;
+                for (Fx f : al.fx) {
+                    if (f.type != 5 || f.r <= 0) continue;
+                    int dd = onNs ? Math.abs(f.x0 - x) : Math.abs(f.z0 - z);
+                    if (dd < nd) { nd = dd; near = f; }
+                }
+                if (near == null || nd >= bestD) continue;
+                // 가는 길(직선)에 골목 설치물이 걸리는지
+                boolean clash = false;
+                int ty = near.y;
+                int steps = Math.max(Math.abs(near.x0 - x), Math.abs(near.z0 - z));
+                for (int s = 1; s < steps && !clash; s++) {
+                    double t = s / (double) steps;
+                    int px = (int) Math.round(x + (near.x0 - x) * t), pz = (int) Math.round(z + (near.z0 - z) * t);
+                    int py = (int) Math.round(sy + (ty - sy) * t);
+                    for (Fx o : al.fx) {
+                        if (o.type == 5) continue;
+                        for (int y = py - 2; y <= py + 1 && !clash; y++) if (fxBlock(seed, o, k, px, y, pz, near.y - 40) != null) clash = true;
+                    }
+                    Landmarks.Piece pc = pieceAt(p, seed, k, px, pz);                     // 건물 벽·지붕을 스치는지
+                    if (pc instanceof Building b) {
+                        for (int y = py - 2; y <= py + 1 && !clash; y++) if (b.block(seed, px, y, pz, b.base - 1) != null) clash = true;
+                    }
+                }
+                if (clash) continue;
+                bestD = nd;
+                best = new int[]{near.x0, near.y, near.z0};
+            }
+        }
+        return best;
     }
 
     /** along 위치의 side쪽 연석에서 서 있는 전봇대를 찾는다(휘어진 길이면 옆으로 조금 어긋날 수 있음). */

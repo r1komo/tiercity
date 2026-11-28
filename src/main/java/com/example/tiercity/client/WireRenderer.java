@@ -129,11 +129,12 @@ public class WireRenderer implements BlockEntityRenderer<WireBlockEntity> {
     private static void dangle(Dangle d, double time, List<Vec3> pts) {
         pts.clear();
         Vec3 side = new Vec3(-d.dir.z, 0, d.dir.x);
-        double drop = Math.max(0.6, d.len - d.reach * 0.6);
+        double drop = Math.max(0.6, d.len - d.reach);
         double endY = Math.max(d.groundY + 0.06, d.a.y - drop);
         double rest = Math.max(0, (d.groundY + 0.06) - (d.a.y - drop));   // 땅에 닿고 남은 길이
         boolean grounded = rest > 0.05;
-        Vec3 p1 = d.a.add(d.dir.scale(d.reach)).add(0, -0.15 * d.len, 0);
+        // 연결점에서 살짝 꺾인 뒤 곧장 아래로(무게로 축 늘어짐)
+        Vec3 p1 = d.a.add(d.dir.scale(d.reach)).add(0, -Math.min(1.0, 0.08 * d.len), 0);
         Vec3 p2 = new Vec3(d.a.x + d.dir.x * d.reach * 0.8, endY, d.a.z + d.dir.z * d.reach * 0.8);
         // 바람: 느린 흔들림 두 개를 겹침(전선마다 위상이 다름). 땅에 닿은 끝은 덜 흔들림
         double w = Math.sin(time * 0.045 + d.phase) * 0.7 + Math.sin(time * 0.11 + d.phase * 1.7) * 0.3;
@@ -145,7 +146,10 @@ public class WireRenderer implements BlockEntityRenderer<WireBlockEntity> {
             p = p.add(side.scale(w * d.amp * k)).add(d.dir.scale(w2 * d.amp * 0.4 * k));
             pts.add(p);
         }
-        if (grounded) pts.add(new Vec3(p2.x + d.dir.x * rest * 0.8, d.groundY + 0.04, p2.z + d.dir.z * rest * 0.8));
+        if (grounded) {
+            double lie = Math.min(rest, 3.0) * 0.8;                            // 땅에 누운 끝(길어도 몇 칸만)
+            pts.add(new Vec3(p2.x + d.dir.x * lie, d.groundY + 0.04, p2.z + d.dir.z * lie));
+        }
     }
 
     /** 점들을 잇는 가는 끈(십자 두 면). */
@@ -218,12 +222,12 @@ public class WireRenderer implements BlockEntityRenderer<WireBlockEntity> {
         Vec3 h = new Vec3(end.x - a.x, 0, end.z - a.z);
         double hl = h.length();
         d.dir = hl < 1e-3 ? new Vec3(1, 0, 0) : h.scale(1 / hl);
-        d.len = Math.max(1.5, a.distanceTo(end) * 1.15);
-        d.reach = Math.min(Math.min(hl, 0.35 * d.len), 3.0);
+        // 끊긴 선은 연결점에서 곧장 땅 쪽으로 축 늘어진다(옆으로는 거의 뻗지 않음)
+        d.reach = Math.min(hl, 0.45);
         long hsh = Double.doubleToLongBits(a.x * 12.9 + a.y * 0.71 + a.z * 7.7 + end.x * 3.3);
         hsh ^= hsh >>> 33; hsh *= 0xff51afd7ed558ccdL; hsh ^= hsh >>> 33;
-        d.phase = ((hsh >>> 11) * 0x1.0p-53) * Math.PI * 2;
-        d.amp = Math.min(0.45, 0.08 + 0.025 * d.len);
+        double rnd = (hsh >>> 11) * 0x1.0p-53;
+        d.phase = rnd * Math.PI * 2;
         // 끝 아래 땅(충돌 모양이 있는 첫 블록의 윗면)
         int ex = (int) Math.floor(a.x + d.dir.x * d.reach * 0.8), ez = (int) Math.floor(a.z + d.dir.z * d.reach * 0.8);
         d.groundY = -1e9;
@@ -235,6 +239,10 @@ public class WireRenderer implements BlockEntityRenderer<WireBlockEntity> {
             net.minecraft.world.phys.shapes.VoxelShape sh = s.getCollisionShape(level, p);
             if (!sh.isEmpty()) { d.groundY = y + sh.max(Direction.Axis.Y); break; }
         }
+        // 길이: 땅까지 높이의 55~125%(짧으면 공중에 매달리고, 길면 끝이 땅에 닿아 눕는다). 땅이 없으면 원래 끊긴 길이
+        double hgt = d.groundY > -1e8 ? a.y - d.groundY : a.distanceTo(end) * 1.15;
+        d.len = Math.max(1.5, hgt * (0.55 + 0.7 * rnd));
+        d.amp = Math.min(0.35, 0.05 + 0.015 * d.len);
         return d;
     }
 

@@ -187,6 +187,50 @@
               }
             }
           ]
+        },
+        {
+          "type": "minecraft:item",
+          "name": "tiercity:rifle_round",
+          "weight": 5,
+          "functions": [
+            {
+              "function": "minecraft:set_count",
+              "count": {
+                "type": "minecraft:uniform",
+                "min": 2,
+                "max": 6
+              }
+            }
+          ]
+        },
+        {
+          "type": "minecraft:item",
+          "name": "tiercity:empty_can",
+          "weight": 5,
+          "functions": [
+            {
+              "function": "minecraft:set_count",
+              "count": {
+                "type": "minecraft:uniform",
+                "min": 1,
+                "max": 2
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rolls": 1,
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "tiercity:rifle",
+          "weight": 1
+        },
+        {
+          "type": "minecraft:empty",
+          "weight": 30
         }
       ]
     }

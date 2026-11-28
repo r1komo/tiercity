@@ -978,7 +978,8 @@ final class FacilityLayout {
         long key = CityLayout.hash(seed ^ ((long) p.hashCode() * 0xD6E8FEB86659FD93L), i, j, 7004 + 31 * k);
         FacSite s = cache.get(key);
         if (s == null) {
-            s = buildSite(p, seed, k, i, j);
+            Integer f = forced(p, seed, k).get(cellKey(i, j));
+            s = buildSite(p, seed, k, i, j, f == null ? -1 : f);
             if (cache.size() > 512) cache.clear();
             cache.put(key, s == null ? NO_SITE : s);
         }
@@ -1003,13 +1004,60 @@ final class FacilityLayout {
         return false;
     }
 
-    private static FacSite buildSite(CityLayout.Params p, long seed, int k, int i, int j) {
+    private static long cellKey(int i, int j) { return ((long) i << 32) ^ (j & 0xffffffffL); }
+
+    /**
+     * 판이 작아도 7종이 모두 하나 이상 있도록, 판 가운데에서 가까운 칸부터 종류별로 하나씩 '반드시 이 종류'로 정해 둔다
+     * (큰 것부터: 발전소, 사물함, 잠수함 독, 박물관, 수조, 코어 탑, 기차역). 세계(시드·설정)마다 한 번 계산.
+     */
+    private static final java.util.HashMap<Long, java.util.Map<Long, Integer>> FORCED = new java.util.HashMap<>();
+    private static final ThreadLocal<boolean[]> FORCING = ThreadLocal.withInitial(() -> new boolean[1]);
+
+    static java.util.Map<Long, Integer> forced(CityLayout.Params p, long seed, int k) {
+        long key = CityLayout.hash(seed ^ ((long) p.hashCode() * 0xD6E8FEB86659FD93L), k, 0, 7005);
+        synchronized (FORCED) {
+            java.util.Map<Long, Integer> m = FORCED.get(key);
+            if (m != null) return m;
+        }
+        boolean[] g = FORCING.get();
+        if (g[0]) return java.util.Collections.emptyMap();
+        g[0] = true;
+        java.util.Map<Long, Integer> m = new java.util.HashMap<>();
+        try {
+            int R = (int) (p.layerRadius(k) / CELL) + 2;
+            java.util.ArrayList<int[]> cells = new java.util.ArrayList<>();
+            for (int i = -R; i <= R; i++) for (int j = -R; j <= R; j++) cells.add(new int[]{i, j});
+            cells.sort(java.util.Comparator.comparingDouble(c -> Math.hypot(c[0] * CELL + CELL / 2.0, c[1] * CELL + CELL / 2.0)));
+            for (int t : new int[]{POWER, LOCKERS, DOCK, MUSEUM, AQUARIUM, CORE, STATION}) {
+                for (int[] c : cells) {
+                    long ck = cellKey(c[0], c[1]);
+                    if (m.containsKey(ck)) continue;
+                    if (buildSite(p, seed, k, c[0], c[1], t) != null) { m.put(ck, t); break; }
+                }
+            }
+        } finally {
+            g[0] = false;
+        }
+        synchronized (FORCED) {
+            if (FORCED.size() > 8) FORCED.clear();
+            FORCED.putIfAbsent(key, m);
+            return FORCED.get(key);
+        }
+    }
+
+    /** force가 0 이상이면 그 종류로 짓는다(안 맞으면 null). */
+    private static FacSite buildSite(CityLayout.Params p, long seed, int k, int i, int j, int force) {
         double r = CityLayout.hash01(seed, i, j, 9580 + k);
+        if (force >= 0) {
+            double[] rs = {0, 0.06, 0.17, 0.29, 0.40, 0.48, 0.57, 0.67};
+            r = rs[force];
+        }
         int mx = i * CELL + CELL / 2, mz = j * CELL + CELL / 2;
         FacSite s = null;
         // 칸마다: 발전소 12%, 사물함 묘지 10%, 기차역 14%(근처에 철로 큰길이 없으면 잠수함 독/코어 탑), 박물관 8%, 수조 8%, 잠수함 독 10%, 코어 탑 10%
         if (r >= 0.22 && r < 0.36) {
             s = station(p, seed, k, i, j, mx, mz);
+            if (s == null && force >= 0) return null;
             if (s == null) r = 0.52 + 0.2 * CityLayout.hash01(seed, i, j, 9586);
         }
         if (s != null) {

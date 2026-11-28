@@ -69,5 +69,9 @@
   "block.tiercity.runway_light": "Runway Light",
   "block.tiercity.floor_light": "Floor Light",
   "block.tiercity.wall_sconce": "Temple Sconce",
-  "block.tiercity.post_lantern": "Post Lantern"
+  "block.tiercity.post_lantern": "Post Lantern",
+  "item.tiercity.rifle": "Bolt-Action Rifle",
+  "item.tiercity.rifle.hint": "Right-click: fire one round (1.2 s to work the bolt)",
+  "item.tiercity.rifle_round": "Rifle Round",
+  "block.tiercity.empty_can": "Empty Can"
 }

@@ -182,6 +182,21 @@
               }
             }
           ]
+        },
+        {
+          "type": "minecraft:item",
+          "name": "tiercity:rifle_round",
+          "weight": 6,
+          "functions": [
+            {
+              "function": "minecraft:set_count",
+              "count": {
+                "type": "minecraft:uniform",
+                "min": 3,
+                "max": 8
+              }
+            }
+          ]
         }
       ]
     },
@@ -196,6 +211,11 @@
         {
           "type": "minecraft:item",
           "name": "tiercity:halftrack",
+          "weight": 1
+        },
+        {
+          "type": "minecraft:item",
+          "name": "tiercity:rifle",
           "weight": 1
         },
         {

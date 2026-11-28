@@ -47,6 +47,14 @@ public class TierCityMod {
     /** 연료통: 탈것(케텐크라트풍)의 연료. 시설층에서 많이 나온다. */
     public static final RegistryObject<Item> FUEL_CAN = ITEMS.register("fuel_can", () -> new Item(new Item.Properties().stacksTo(16)));
 
+    /** 볼트액션 소총과 소총탄. */
+    public static final RegistryObject<Item> RIFLE = ITEMS.register("rifle", () -> new RifleItem(new Item.Properties().stacksTo(1)));
+    public static final RegistryObject<Item> RIFLE_ROUND = ITEMS.register("rifle_round", () -> new Item(new Item.Properties().stacksTo(64)));
+    /** 빈 깡통(과녁 블록). */
+    public static final RegistryObject<Block> EMPTY_CAN = BLOCKS.register("empty_can", () -> new CanBlock(BlockBehaviour.Properties.of()
+            .mapColor(MapColor.METAL).instabreak().noOcclusion().sound(SoundType.LANTERN).pushReaction(net.minecraft.world.level.material.PushReaction.DESTROY)));
+    public static final RegistryObject<Item> EMPTY_CAN_ITEM = ITEMS.register("empty_can", () -> new net.minecraft.world.item.BlockItem(EMPTY_CAN.get(), new Item.Properties()));
+
     public static final DeferredRegister<EntityType<?>> ENTITIES = DeferredRegister.create(Registries.ENTITY_TYPE, MODID);
     /** 케텐크라트풍 반궤도 차량. */
     public static final RegistryObject<EntityType<HalftrackEntity>> HALFTRACK = ENTITIES.register("halftrack",
@@ -141,6 +149,11 @@ public class TierCityMod {
             event.accept(FLASHLIGHT);
             event.accept(FUEL_CAN);
             event.accept(HALFTRACK_ITEM);
+            event.accept(EMPTY_CAN_ITEM);
+        }
+        if (event.getTabKey() == CreativeModeTabs.COMBAT) {
+            event.accept(RIFLE);
+            event.accept(RIFLE_ROUND);
         }
         if (event.getTabKey() == CreativeModeTabs.FOOD_AND_DRINKS) event.accept(RATION);
     }

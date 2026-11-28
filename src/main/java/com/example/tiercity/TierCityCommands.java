@@ -82,7 +82,7 @@ public final class TierCityCommands {
             if (facility) {
                 // 원인 확인용: 둘러본 칸 수와 종류별 개수(1 발전소 2 사물함 3 역 4 박물관 5 수조 6 잠수함 7 코어)
                 String diag = "scanned=" + scanned + " sites=" + anySite + " byType=" + java.util.Arrays.toString(byType)
-                        + " layers=" + params.layers() + " seed=" + seed;
+                        + " layers=" + params.layers() + " radius=" + params.radius() + " r3=" + Math.round(params.layerRadius(2)) + " seed=" + seed;
                 source.sendFailure(Component.literal(diag));
                 com.mojang.logging.LogUtils.getLogger().warn("tiercity locate {} failed: {}", key, diag);
             }
