@@ -1,5 +1,6 @@
 package com.example.tiercity;
 
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 
@@ -73,6 +74,48 @@ final class Fixtures {
     static volatile BlockState[] railUp = null;
 
     static BlockState railUp(int dir) { BlockState[] a = railUp; return a != null ? a[dir] : Blocks.RAIL.defaultBlockState(); }
+
+    // ---------------- 조명 전용 블록(LampBlocks). [0] 꺼짐, [1] 켜짐 ----------------
+    static volatile BlockState[] streetLamp = null, floodLight = null, pendantLamp = null, wallLight = null, ceilingLight = null;
+    static volatile BlockState headlight = null, underwaterLight = null, coreLight = null, runwayLight = null,
+            floorLight = null, wallSconce = null, postLantern = null;
+    private static volatile java.util.Set<BlockState> LAMPS = lampSet(null, Blocks.PEARLESCENT_FROGLIGHT.defaultBlockState(),
+            Blocks.OCHRE_FROGLIGHT.defaultBlockState(), Blocks.REDSTONE_LAMP.defaultBlockState(), Blocks.SEA_LANTERN.defaultBlockState());
+
+    private static java.util.Set<BlockState> lampSet(java.util.Set<BlockState> old, BlockState... add) {
+        java.util.Set<BlockState> s = java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>());
+        if (old != null) s.addAll(old);
+        for (BlockState b : add) if (b != null) s.add(b);
+        return s;
+    }
+
+    private static BlockState pick(BlockState[] a, boolean lit, Block on, Block off) {
+        return a != null ? a[lit ? 1 : 0] : (lit ? on : off).defaultBlockState();
+    }
+
+    /** 가로등 머리(기둥 위). */
+    static BlockState streetLamp(boolean lit) { return pick(streetLamp, lit, Blocks.PEARLESCENT_FROGLIGHT, Blocks.REDSTONE_LAMP); }
+    /** 시설층 투광등(조명탑, 부두 기둥 위). */
+    static BlockState floodLight(boolean lit) { return pick(floodLight, lit, Blocks.PEARLESCENT_FROGLIGHT, Blocks.REDSTONE_LAMP); }
+    /** 사슬 아래 매달린 공장등. */
+    static BlockState pendantLamp(boolean lit) { return pick(pendantLamp, lit, Blocks.OCHRE_FROGLIGHT, Blocks.REDSTONE_LAMP); }
+    /** 건물 외벽에 박힌 벽등. */
+    static BlockState wallLight(boolean lit) { return pick(wallLight, lit, Blocks.PEARLESCENT_FROGLIGHT, Blocks.REDSTONE_LAMP); }
+    /** 방 천장 형광등(불 켜진 창 안쪽). */
+    static BlockState ceilingLight(boolean lit) { return pick(ceilingLight, lit, Blocks.OCHRE_FROGLIGHT, Blocks.REDSTONE_LAMP); }
+    static BlockState headlight() { BlockState s = headlight; return s != null ? s : Blocks.REDSTONE_LAMP.defaultBlockState(); }
+    static BlockState underwaterLight() { BlockState s = underwaterLight; return s != null ? s : Blocks.SEA_LANTERN.defaultBlockState(); }
+    static BlockState coreLight() { BlockState s = coreLight; return s != null ? s : Blocks.SEA_LANTERN.defaultBlockState(); }
+    static BlockState runwayLight() { BlockState s = runwayLight; return s != null ? s : Blocks.PEARLESCENT_FROGLIGHT.defaultBlockState(); }
+    static BlockState floorLight() { BlockState s = floorLight; return s != null ? s : Blocks.SEA_LANTERN.defaultBlockState(); }
+    static BlockState wallSconce() { BlockState s = wallSconce; return s != null ? s : Blocks.OCHRE_FROGLIGHT.defaultBlockState(); }
+    static BlockState postLantern() { BlockState s = postLantern; return s != null ? s : Blocks.PEARLESCENT_FROGLIGHT.defaultBlockState(); }
+
+    /** 조명 블록 상태를 등록(눈을 얹지 않는 판정용). */
+    static synchronized void registerLamps(BlockState... states) { LAMPS = lampSet(LAMPS, states); }
+
+    /** 조명 블록인지(눈이 쌓이지 않음). */
+    static boolean isLamp(BlockState b) { return b != null && LAMPS.contains(b); }
 
     /** 전선 높이(블록 단위 실수) → {블록 y, 처짐 단계}. 처짐 단계 s의 전선은 블록 안 14-3s 픽셀 높이. */
     static int[] wireAt(double yAbs) {

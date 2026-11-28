@@ -1,0 +1,10 @@
+{
+ "variants": {
+  "lit=true": {
+   "model": "tiercity:block/street_lamp_on"
+  },
+  "lit=false": {
+   "model": "tiercity:block/street_lamp_off"
+  }
+ }
+}

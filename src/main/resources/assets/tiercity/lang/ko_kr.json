@@ -57,5 +57,17 @@
   "tiercity.wind.back_left": "왼쪽 뒤",
   "tiercity.wind.left": "왼쪽",
   "tiercity.wind.front_left": "왼쪽 앞",
-  "tiercity.wind.above": "위쪽 어딘가"
+  "tiercity.wind.above": "위쪽 어딘가",
+  "block.tiercity.street_lamp": "가로등",
+  "block.tiercity.flood_light": "투광등",
+  "block.tiercity.pendant_lamp": "공장 등",
+  "block.tiercity.wall_light": "벽등",
+  "block.tiercity.ceiling_light": "천장 형광등",
+  "block.tiercity.headlight": "기관차 전조등",
+  "block.tiercity.underwater_light": "수중등",
+  "block.tiercity.core_light": "코어",
+  "block.tiercity.runway_light": "활주로등",
+  "block.tiercity.floor_light": "바닥등",
+  "block.tiercity.wall_sconce": "사원 벽등",
+  "block.tiercity.post_lantern": "기둥 등롱"
 }

@@ -36,7 +36,6 @@ final class Landmarks {
     private static final BlockState JOINT = Blocks.POLISHED_ANDESITE.defaultBlockState();
     private static final BlockState RUNWAY = Blocks.GRAY_CONCRETE.defaultBlockState();
     private static final BlockState MARK = Blocks.LIGHT_GRAY_CONCRETE.defaultBlockState();
-    static final BlockState RUNWAY_LIGHT = Blocks.PEARLESCENT_FROGLIGHT.defaultBlockState();
     private static final BlockState HANGAR = Blocks.LIGHT_GRAY_CONCRETE.defaultBlockState();
     private static final BlockState HANGAR_FRAME = Blocks.POLISHED_ANDESITE.defaultBlockState();
     static final BlockState GLASS = Blocks.GLASS.defaultBlockState();
@@ -51,11 +50,7 @@ final class Landmarks {
     static volatile BlockState[][] koiStates = null;
     /** 물에 잠긴 쇠창살(금속 수초). 생성기가 넣어 줌. */
     static volatile BlockState metalPlant = null;
-    private static final BlockState POND_LIGHT = Blocks.SEA_LANTERN.defaultBlockState();
-    private static final BlockState FLOOR_LIGHT = Blocks.SEA_LANTERN.defaultBlockState();
-    private static final BlockState SCONCE = Blocks.OCHRE_FROGLIGHT.defaultBlockState();
     private static final BlockState POST = Blocks.ANDESITE_WALL.defaultBlockState();
-    private static final BlockState POST_LAMP = Blocks.PEARLESCENT_FROGLIGHT.defaultBlockState();
     private static final BlockState POST_CAP = Blocks.SMOOTH_STONE_SLAB.defaultBlockState();
 
     /** 판 위에 놓이는 사각형 구조물(건물, 석상, 골목). 겹치지 않게 배치된다. */
@@ -315,7 +310,7 @@ final class Landmarks {
     /** 가로등 기둥(받침 위 rel 1부터): 기둥 n칸, 등, 갓. */
     private static BlockState post(int rel, int n) {
         if (rel >= 1 && rel <= n) return POST;
-        if (rel == n + 1) return POST_LAMP;
+        if (rel == n + 1) return Fixtures.postLantern();
         if (rel == n + 2) return POST_CAP;
         return null;
     }
@@ -345,7 +340,7 @@ final class Landmarks {
         if (au >= 8 && au <= 26 && v >= 2 && v <= 28 && y >= t3 - 2 && y <= t3) {
             if (y == t3) return GLASS;
             double hp = CityLayout.hash01(seed, x, z, 940);
-            if (hp < 0.025 && y == t3 - 2) return POND_LIGHT;
+            if (hp < 0.025 && y == t3 - 2) return Fixtures.underwaterLight();
             if (hp > 0.95 && y == t3 - 2) {                                     // 금속 수초(바닥에서 한 칸)
                 BlockState mp = metalPlant;
                 return mp != null ? mp : Blocks.IRON_BARS.defaultBlockState();
@@ -358,7 +353,7 @@ final class Landmarks {
         int tierTop = m <= 56 ? t3 : m <= 76 ? t2 : m <= 96 ? t1 : Integer.MIN_VALUE;
         if (tierTop != Integer.MIN_VALUE && y <= tierTop) {
             if (y == tierTop) {
-                if (m <= 31 && au == 3 && v >= 4 && v <= 30 && Math.floorMod(v, 4) == 0) return FLOOR_LIGHT;   // 참배로 바닥 등
+                if (m <= 31 && au == 3 && v >= 4 && v <= 30 && Math.floorMod(v, 4) == 0) return Fixtures.floorLight();   // 참배로 바닥 등
                 return TOP;
             }
             return CityLayout.hash01(seed, x * 13 + y, z, 920) < 0.08 ? BRICK_CRACK : BRICK;
@@ -470,7 +465,7 @@ final class Landmarks {
             if (frontWall && au <= 7 && rel <= 16) return null;                       // 정문
             int along = sideV ? u : v;
             if (rel >= 18 && rel <= 27 && Math.floorMod(along, 10) == 5) return null;    // 높은 창
-            if (m == 32 && rel == 10 && Math.floorMod(along, 10) == 0) return SCONCE;    // 벽등
+            if (m == 32 && rel == 10 && Math.floorMod(along, 10) == 0) return Fixtures.wallSconce();    // 벽등
             if (rel > hallH - 8 && CityLayout.noise(seed, x, z, 14.0, 926) > 0.72) return null;
             return CityLayout.hash01(seed, x * 11 + y, z, 927) < 0.08 ? BRICK_CRACK : BRICK;
         }
@@ -508,7 +503,7 @@ final class Landmarks {
         if (y == b) {
             if (v >= -62 && v <= -28 && Math.abs(u) <= 232) {       // 활주로
                 if (v == -62 || v == -28) {
-                    if (Math.floorMod(u, 24) == 0 && CityLayout.hash01(seed, s.id + u, v, 930) < 0.55) return RUNWAY_LIGHT;
+                    if (Math.floorMod(u, 24) == 0 && CityLayout.hash01(seed, s.id + u, v, 930) < 0.55) return Fixtures.runwayLight();
                     return MARK;
                 }
                 if (v == -45 && Math.floorMod(u, 20) < 10 && Math.abs(u) < 200) return MARK;           // 중앙선

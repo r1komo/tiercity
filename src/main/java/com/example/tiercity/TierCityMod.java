@@ -92,6 +92,27 @@ public class TierCityMod {
     public static final RegistryObject<Block> PIPE_ELBOW_H = BLOCKS.register("pipe_elbow_h", () -> new FixtureBlocks.Elbow(fixtureProps(MapColor.METAL).noOcclusion(), true));
     public static final RegistryObject<Block> WIRE_ANCHOR = BLOCKS.register("wire_anchor", () -> new FixtureBlocks.Anchor(fixtureProps(MapColor.STONE).noOcclusion()));
 
+    /** 조명 전용 블록(LampBlocks). */
+    public static final RegistryObject<Block> STREET_LAMP = BLOCKS.register("street_lamp", () -> new LampBlocks.Switchable(lampProps(15, true).noOcclusion(), LampBlocks.STREET));
+    public static final RegistryObject<Block> FLOOD_LIGHT = BLOCKS.register("flood_light", () -> new LampBlocks.Switchable(lampProps(15, true).noOcclusion(), LampBlocks.FLOOD));
+    public static final RegistryObject<Block> PENDANT_LAMP = BLOCKS.register("pendant_lamp", () -> new LampBlocks.Switchable(lampProps(14, true).noOcclusion(), LampBlocks.PENDANT));
+    public static final RegistryObject<Block> WALL_LIGHT = BLOCKS.register("wall_light", () -> new LampBlocks.Switchable(lampProps(12, true), null));
+    public static final RegistryObject<Block> CEILING_LIGHT = BLOCKS.register("ceiling_light", () -> new LampBlocks.Switchable(lampProps(14, true).noOcclusion(), LampBlocks.CEILING));
+    public static final RegistryObject<Block> HEADLIGHT = BLOCKS.register("headlight", () -> new LampBlocks.Fixed(lampProps(0, false), null));
+    public static final RegistryObject<Block> UNDERWATER_LIGHT = BLOCKS.register("underwater_light", () -> new LampBlocks.Fixed(lampProps(14, false), null));
+    public static final RegistryObject<Block> CORE_LIGHT = BLOCKS.register("core_light", () -> new LampBlocks.Fixed(lampProps(15, false), null));
+    public static final RegistryObject<Block> RUNWAY_LIGHT = BLOCKS.register("runway_light", () -> new LampBlocks.Fixed(lampProps(10, false), null));
+    public static final RegistryObject<Block> FLOOR_LIGHT = BLOCKS.register("floor_light", () -> new LampBlocks.Fixed(lampProps(12, false), null));
+    public static final RegistryObject<Block> WALL_SCONCE = BLOCKS.register("wall_sconce", () -> new LampBlocks.Fixed(lampProps(12, false), null));
+    public static final RegistryObject<Block> POST_LANTERN = BLOCKS.register("post_lantern", () -> new LampBlocks.Fixed(lampProps(14, false).noOcclusion(), LampBlocks.POST));
+
+    /** 켜고 끄는 등은 LIT일 때만 빛난다. 모양이 꽉 찬 블록이 아니면 noOcclusion은 따로 붙인다. */
+    private static BlockBehaviour.Properties lampProps(int level, boolean switchable) {
+        BlockBehaviour.Properties p = BlockBehaviour.Properties.of().mapColor(MapColor.METAL).strength(1.0F, 6.0F).sound(SoundType.GLASS);
+        if (switchable) return p.lightLevel(s -> s.getValue(LampBlocks.LIT) ? level : 0);
+        return p.lightLevel(s -> level);
+    }
+
     public static final DeferredRegister<BlockEntityType<?>> BLOCK_ENTITIES = DeferredRegister.create(Registries.BLOCK_ENTITY_TYPE, MODID);
     /** 전선 연결점(완목, 벽 연결점). */
     @SuppressWarnings("ConstantConditions")
@@ -185,8 +206,29 @@ public class TierCityMod {
                 Blocks.RAIL.defaultBlockState().setValue(RailBlock.SHAPE, RailShape.ASCENDING_WEST),
                 Blocks.RAIL.defaultBlockState().setValue(RailBlock.SHAPE, RailShape.ASCENDING_SOUTH),
                 Blocks.RAIL.defaultBlockState().setValue(RailBlock.SHAPE, RailShape.ASCENDING_NORTH)};
+        // 조명
+        Fixtures.streetLamp = lit(STREET_LAMP.get());
+        Fixtures.floodLight = lit(FLOOD_LIGHT.get());
+        Fixtures.pendantLamp = lit(PENDANT_LAMP.get());
+        Fixtures.wallLight = lit(WALL_LIGHT.get());
+        Fixtures.ceilingLight = lit(CEILING_LIGHT.get());
+        Fixtures.headlight = HEADLIGHT.get().defaultBlockState();
+        Fixtures.underwaterLight = UNDERWATER_LIGHT.get().defaultBlockState();
+        Fixtures.coreLight = CORE_LIGHT.get().defaultBlockState();
+        Fixtures.runwayLight = RUNWAY_LIGHT.get().defaultBlockState();
+        Fixtures.floorLight = FLOOR_LIGHT.get().defaultBlockState();
+        Fixtures.wallSconce = WALL_SCONCE.get().defaultBlockState();
+        Fixtures.postLantern = POST_LANTERN.get().defaultBlockState();
+        for (BlockState[] a : new BlockState[][]{Fixtures.streetLamp, Fixtures.floodLight, Fixtures.pendantLamp, Fixtures.wallLight, Fixtures.ceilingLight}) Fixtures.registerLamps(a);
+        Fixtures.registerLamps(Fixtures.headlight, Fixtures.underwaterLight, Fixtures.coreLight, Fixtures.runwayLight, Fixtures.floorLight,
+                Fixtures.wallSconce, Fixtures.postLantern);
         Landmarks.metalPlant = Blocks.IRON_BARS.defaultBlockState().setValue(BlockStateProperties.WATERLOGGED, true);
         Landmarks.statueFace = faced(STATUE_FACE.get(), dirs);
+    }
+
+    /** [0] 꺼짐, [1] 켜짐. */
+    private static BlockState[] lit(Block b) {
+        return new BlockState[]{b.defaultBlockState().setValue(LampBlocks.LIT, false), b.defaultBlockState().setValue(LampBlocks.LIT, true)};
     }
 
     private static BlockState[] faced(Block b, Direction[] dirs) {

@@ -1,0 +1,10 @@
+{
+ "variants": {
+  "lit=true": {
+   "model": "tiercity:block/flood_light_on"
+  },
+  "lit=false": {
+   "model": "tiercity:block/flood_light_off"
+  }
+ }
+}

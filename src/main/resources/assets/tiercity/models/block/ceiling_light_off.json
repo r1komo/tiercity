@@ -1,0 +1,79 @@
+{
+ "parent": "minecraft:block/block",
+ "ambientocclusion": false,
+ "textures": {
+  "f": "tiercity:block/ceiling_light_frame",
+  "l": "tiercity:block/ceiling_light_off",
+  "particle": "tiercity:block/ceiling_light_frame"
+ },
+ "elements": [
+  {
+   "from": [
+    2,
+    14,
+    4
+   ],
+   "to": [
+    14,
+    16,
+    12
+   ],
+   "faces": {
+    "north": {
+     "texture": "#f",
+     "uv": [
+      2,
+      0,
+      14,
+      2
+     ]
+    },
+    "south": {
+     "texture": "#f",
+     "uv": [
+      2,
+      0,
+      14,
+      2
+     ]
+    },
+    "east": {
+     "texture": "#f",
+     "uv": [
+      4,
+      0,
+      12,
+      2
+     ]
+    },
+    "west": {
+     "texture": "#f",
+     "uv": [
+      4,
+      0,
+      12,
+      2
+     ]
+    },
+    "up": {
+     "texture": "#f",
+     "uv": [
+      2,
+      4,
+      14,
+      12
+     ]
+    },
+    "down": {
+     "texture": "#l",
+     "uv": [
+      2,
+      4,
+      14,
+      12
+     ]
+    }
+   }
+  }
+ ]
+}

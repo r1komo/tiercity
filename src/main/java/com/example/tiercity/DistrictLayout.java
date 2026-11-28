@@ -44,8 +44,6 @@ final class DistrictLayout {
     private static final BlockState RUBBLE_C = Blocks.CRACKED_STONE_BRICKS.defaultBlockState();
     private static final BlockState RUBBLE_D = Blocks.STONE.defaultBlockState();
     private static final BlockState POLE = Blocks.ANDESITE_WALL.defaultBlockState();
-    private static final BlockState LAMP_OFF = Blocks.REDSTONE_LAMP.defaultBlockState();
-    private static final BlockState LAMP_ON = Blocks.PEARLESCENT_FROGLIGHT.defaultBlockState();
     private static final BlockState LAMP_CAP = Blocks.SMOOTH_STONE_SLAB.defaultBlockState();
     private static final BlockState SNOW = Blocks.SNOW.defaultBlockState();
     private static final BlockState SNOW_BLOCK = Blocks.SNOW_BLOCK.defaultBlockState();
@@ -56,11 +54,9 @@ final class DistrictLayout {
     private static final BlockState B_FOUND = Blocks.LIGHT_GRAY_CONCRETE.defaultBlockState();
     private static final BlockState B_REBAR = Blocks.RAW_IRON_BLOCK.defaultBlockState();
     private static final BlockState WINDOW = Blocks.GLASS.defaultBlockState();
-    private static final BlockState WINDOW_LIT = Blocks.OCHRE_FROGLIGHT.defaultBlockState();
     private static final BlockState A_WALL = Blocks.LIGHT_GRAY_CONCRETE.defaultBlockState();
     private static final BlockState A_FRAME = Blocks.POLISHED_ANDESITE.defaultBlockState();
     private static final BlockState STEP_SLAB = Blocks.STONE_BRICK_SLAB.defaultBlockState();
-    private static final BlockState RUNWAY_LIGHT = Blocks.PEARLESCENT_FROGLIGHT.defaultBlockState();
 
     // ---------------- 결과 ----------------
     /** 표면 재질: 0 판 그대로, 1 아스팔트, 2 연석, 3 차선 도색, 4 눈 더미, 5 파인 자국 바닥(돌무더기). */
@@ -307,9 +303,13 @@ final class DistrictLayout {
         }
     }
 
-    /** 골목 위 설치물: 0 배관(축 방향 원통), 1 다리, 2 가로등, 3 벽을 타고 내려오는 배수관, 4 골목을 건너는 전선. */
+    /**
+     * 골목 위 설치물: 0 배관(축 방향 원통), 1 다리, 2 가로등, 3 벽을 타고 내려오는 배수관, 4 골목을 건너는 전선,
+     * 5 골목 전봇대(y = 맨 위 완목 높이, r = 완목 수, axis = 완목 방향, to = 완목마다 이어진 곳 {x, y, z}).
+     */
     static final class Fx {
         int type, axis, x0, z0, x1, z1, y, r, mat, light;
+        int[][] to;
         int wall = -1;                      // 벽에 붙은 배관: 벽 방향(0 남, 1 북, 2 동, 3 서)
 
         boolean covers(int x, int z) {
@@ -322,7 +322,7 @@ final class DistrictLayout {
             return x >= x0 && x <= x1 && z >= z0 && z <= z1;
         }
 
-        int top() { return type == 0 ? y + r + 1 : type == 1 || type == 3 || type == 4 ? y + 1 : Integer.MIN_VALUE; }
+        int top() { return type == 0 ? y + r + 1 : type == 1 || type == 3 || type == 4 || type == 5 ? y + 1 : Integer.MIN_VALUE; }
     }
 
     /** 부지 사이의 골목(쪼갠 틈). axis 0: 틈이 x 방향으로 벌어짐(골목은 z 방향으로 뻗음). */
@@ -475,18 +475,20 @@ final class DistrictLayout {
         return lot;
     }
 
+    /** 건물 사이 틈(골목) 폭. 붙은 건물 없이 대부분 3칸 이상(넓은 골목엔 전봇대와 가로등이 선다). */
     private static int gapWidth(Ctx c, int depth) {
-        if (depth == 0) return c.city ? 6 + c.rng.nextInt(3) : 8 + c.rng.nextInt(4);
+        if (depth == 0) return c.city ? 8 + c.rng.nextInt(4) : 10 + c.rng.nextInt(4);
         double r = c.rng.nextDouble();
         if (c.city) {
-            if (r < 0.38) return 0;
-            if (r < 0.73) return 2 + c.rng.nextInt(2);
-            return 4 + c.rng.nextInt(3);
+            if (r < 0.12) return 2;
+            if (r < 0.50) return 3 + c.rng.nextInt(2);
+            if (r < 0.82) return 5 + c.rng.nextInt(3);
+            return 8 + c.rng.nextInt(3);
         }
-        if (r < 0.25) return 0;
-        if (r < 0.55) return 2 + c.rng.nextInt(2);
-        if (r < 0.85) return 4 + c.rng.nextInt(3);
-        return 7 + c.rng.nextInt(3);
+        if (r < 0.10) return 2;
+        if (r < 0.42) return 3 + c.rng.nextInt(3);
+        if (r < 0.78) return 6 + c.rng.nextInt(3);
+        return 9 + c.rng.nextInt(3);
     }
 
     private static void split(Ctx c, int x0, int z0, int x1, int z1, int depth) {
@@ -559,8 +561,9 @@ final class DistrictLayout {
 
         int dist = district(p, seed, c.k, (x0 + x1) / 2, (z0 + z1) / 2);
         double chance;
-        if (c.city) chance = dist == DENSE ? 0.95 : dist == SPARSE ? 0.8 : 0.3;
-        else chance = c.mega ? 1.0 : dist == DENSE ? 0.95 : dist == SPARSE ? 0.72 : 0.25;
+        // 공터는 드물게(성긴 구역에서만 가끔): 빈 부지는 2층에서 석상 무리가 된다
+        if (c.city) chance = dist == DENSE ? 1.0 : dist == SPARSE ? 0.96 : 0.82;
+        else chance = c.mega ? 1.0 : dist == DENSE ? 1.0 : dist == SPARSE ? 0.92 : 0.75;
         if (r.nextDouble() >= chance * p.buildingDensity()) {
             if (c.city) statueGroup(c, r, x0, z0, x1, z1, pieces);
             return;
@@ -919,7 +922,105 @@ final class DistrictLayout {
                 if (f.light != L_NONE) out.add(f);
             }
         }
+        alleyPoles(c, lot, al, r, out, ax, a0, a1, g0, g1, len);
         al.fx = out.toArray(new Fx[0]);
+    }
+
+    /**
+     * 넓은 골목 가운데 줄에 전봇대(시험): 16~21칸 간격, 높이는 양옆 건물보다 낮게, 완목 1~2개.
+     * 이웃 전봇대의 같은 완목끼리 골목을 따라 전선으로 잇는다(가끔 끊어져 늘어짐). 배관·다리·전선과 겹치는 자리는 피한다.
+     */
+    private static void alleyPoles(Ctx c, Lot lot, Alley al, java.util.SplittableRandom r, java.util.List<Fx> out,
+                                   boolean ax, int a0, int a1, int g0, int g1, int len) {
+        if (al.gap < 5 || len < 24) return;
+        int mid = (g0 + g1) / 2;
+        java.util.ArrayList<Fx> poles = new java.util.ArrayList<>();
+        int step = 16 + r.nextInt(6);
+        for (int a = a0 + 4 + r.nextInt(6); a <= a1 - 4; a += step) {
+            if (r.nextDouble() < (c.city ? 0.15 : 0.3)) continue;                 // 빠진 자리
+            boolean near = false;
+            for (Fx o : out) if (o.type == 2 && Math.abs((ax ? o.z0 : o.x0) - a) <= 2) near = true;
+            if (near) continue;
+            int px = ax ? mid : a, pz = ax ? a : mid;
+            int lim = c.base + 26;
+            for (int[] e : new int[][]{{g0 - 1}, {g1 + 1}}) {
+                Building W = sideBuilding(lot, ax, e[0], a);
+                if (W != null) lim = Math.min(lim, colTopAt(c.seed, W, ax, e[0], a) - 1);
+            }
+            int top = c.base + 12 + r.nextInt(12);
+            boolean stub = c.k == 0 && r.nextDouble() < 0.25;                    // 1층: 부러진 기둥
+            if (stub) top = c.base + 2 + r.nextInt(6);
+            top = Math.min(top, lim);
+            if (top < c.base + (stub ? 2 : 10)) continue;
+            boolean clash = false;
+            for (Fx o : out) {
+                if (o.type == 2) continue;
+                for (int y = c.base; y <= top + 1 && !clash; y++) if (fxBlock(c.seed, o, c.k, px, y, pz, c.base - 1) != null) clash = true;
+            }
+            if (clash) continue;
+            Fx f = new Fx();
+            f.type = 5; f.x0 = f.x1 = px; f.z0 = f.z1 = pz; f.y = top;
+            f.axis = ax ? 0 : 1;                                                  // 골목이 z로 뻗으면 완목은 x 방향
+            f.r = stub ? 0 : 1 + (r.nextDouble() < 0.5 ? 1 : 0);
+            poles.add(f);
+        }
+        double broken = c.k == 0 ? 0.3 : 0.08;
+        for (int i = 0; i < poles.size(); i++) {
+            Fx f = poles.get(i);
+            f.to = new int[Math.max(0, f.r)][];
+            Fx n = i + 1 < poles.size() ? poles.get(i + 1) : null;
+            for (int j = 0; j < f.r; j++) {
+                int ya = f.y - 2 * j;
+                int fa = ax ? f.z0 : f.x0;
+                if (n != null && n.r > 0) {
+                    int yb = n.y - 2 * Math.min(j, n.r - 1), na = ax ? n.z0 : n.x0;   // 완목 수가 다르면 다음 전봇대의 가장 낮은 완목으로
+                    if (r.nextDouble() >= broken) {
+                        if (wireClear(c, out, ax, mid, fa, na, ya, yb)) f.to[j] = new int[]{n.x0, yb, n.z0};
+                        continue;
+                    }
+                } else if (r.nextDouble() >= 0.15) {
+                    continue;                                                     // 줄 끝: 가끔만 끊긴 선이 늘어짐
+                }
+                // 끊어진 전선: 다음 전봇대 쪽(없으면 아무 쪽)으로 조금 뻗다 늘어짐. 끝이 다른 설치물에 묻히면 줄이거나 생략
+                int dirA = n != null ? 1 : (r.nextBoolean() ? 1 : -1);
+                int len0 = 3 + r.nextInt(5), drop0 = 4 + r.nextInt(8);
+                for (int l = len0; l >= 2; l--) {
+                    int ea = fa + dirA * l, ey = ya - Math.max(2, drop0 * l / len0);
+                    if (ea < a0 || ea > a1 || ey <= c.base + 1) continue;
+                    int ex = ax ? mid : ea, ez = ax ? ea : mid;
+                    boolean hit = false;
+                    for (Fx o : out) if (o.type != 5 && fxHit(c, o, ex, ey, ez)) hit = true;
+                    if (hit || !wireClear(c, out, ax, mid, fa, ea, ya, ey)) continue;
+                    f.to[j] = new int[]{ex, ey, ez};
+                    break;
+                }
+            }
+        }
+        out.addAll(poles);
+    }
+
+    /** 설치물이 이 칸을 차지하는지. 가로등은 골목 바닥 높이를 모르므로 기둥 칸 전체(머리 높이 + 여유까지)로 본다. */
+    private static boolean fxHit(Ctx c, Fx o, int x, int y, int z) {
+        if (o.type == 2) return x == o.x0 && z == o.z0 && y <= c.base + POLE_H + 3;
+        return fxBlock(c.seed, o, c.k, x, y, z, c.base - 1) != null;
+    }
+
+    /** 골목 가운데 줄을 따라 along a→b, 높이 ya→yb로 늘어진 전선이 배관·다리·전선에 걸리지 않는지. */
+    private static boolean wireClear(Ctx c, java.util.List<Fx> out, boolean ax, int mid, int a, int b, int ya, int yb) {
+        int lo = Math.min(a, b), hi = Math.max(a, b);
+        double sag = 0.04 * (hi - lo) * 1.4 + 0.3;
+        for (int t = lo + 1; t < hi; t++) {
+            double s = (t - a) / (double) (b - a);
+            double wy = ya + (yb - ya) * s - sag * 4 * s * (1 - s);
+            int x = ax ? mid : t, z = ax ? t : mid;
+            for (Fx o : out) {
+                if (o.type == 5) continue;
+                for (int y = (int) Math.floor(wy) - 1; y <= (int) Math.ceil(wy) + 1; y++) {
+                    if (fxHit(c, o, x, y, z)) return false;
+                }
+            }
+        }
+        return true;
     }
 
     private static int[][] append(int[][] a, int[] e) {
@@ -1004,13 +1105,18 @@ final class DistrictLayout {
                 if (g == n) return Fixtures.anchor(f.axis == 0 ? 2 : 0);
                 return null;
             }
+            case 5: {
+                if (x != f.x0 || z != f.z0 || y <= deckTop || y > f.y) return null;
+                int d = f.y - y;
+                if (d < 2 * f.r && (d & 1) == 0) return Fixtures.crossarm(f.axis);
+                return Fixtures.pole();
+            }
             default: {
                 if (x != f.x0 || z != f.z0 || y <= deckTop) return null;
                 int rel = y - deckTop;
                 if (f.light == L_STUB) return rel <= f.r ? POLE : null;
                 if (rel <= POLE_H) return POLE;
-                if (rel == POLE_H + 1) return f.light == L_ON ? LAMP_ON : LAMP_OFF;
-                if (rel == POLE_H + 2) return LAMP_CAP;
+                if (rel == POLE_H + 1) return Fixtures.streetLamp(f.light == L_ON);
                 return null;
             }
         }
@@ -1128,9 +1234,10 @@ final class DistrictLayout {
                     if (Math.floorMod(along, 8) != 0) { dir = s; loggiaInner = true; }
                 }
             }
-            if (dir < 0) return null;
+            if (dir < 0) return ry == b.fh - 1 && sc > 5 && litBehind(seed, b, x, z, f) ? Fixtures.ceilingLight(true) : null;
         } else {
-            // 내부는 비어 있음(1층 바닥에 가끔 전리품 통, 계단실 둘레 제외)
+            // 내부는 비어 있음(1층 바닥에 가끔 전리품 통, 계단실 둘레 제외). 불 켜진 창 바로 안쪽 천장에 형광등
+            if (ry == b.fh - 1 && sc > 5 && litBehind(seed, b, x, z, f)) return Fixtures.ceilingLight(true);
             return f == 0 && ry == 1 && sc > 5 && lootSpot(seed, x, z, 0.0015) ? Fixtures.barrel() : null;
         }
         boolean corner = Integer.bitCount(miss) >= 2 && (miss & 3) != 0 && (miss & 12) != 0;
@@ -1145,14 +1252,32 @@ final class DistrictLayout {
         boolean entrance = f == 0 && Math.floorMod(along, 24) >= 9 && Math.floorMod(along, 24) <= 13
                 && CityLayout.hash01(seed, b.id + dir, Math.floorDiv(along, 24), 973) < 0.7;
         if (entrance && ry <= 3) return null;                             // 1층 출입구
-        if (f == 0 && ry == 4 && Math.floorMod(along, 12) == 2) return LAMP_ON;   // 벽등
+        if (f == 0 && ry == 4 && Math.floorMod(along, 12) == 2) return Fixtures.wallLight(true);   // 벽등
         if (ry >= 2 && ry <= 3) {
+            if (litBay(seed, b, dir, f, along)) return WINDOW;                   // 불 켜진 방의 창은 온전함
             double r = CityLayout.hash01(seed, x * 3 + f, z, 971);
-            if (r < 0.07) return WINDOW_LIT;
             if (r < 0.12 + 0.4 * b.dmg) return null;                      // 깨진 창
             return WINDOW;
         }
         return A_WALL;
+    }
+
+    /** 불 켜진 방: 벽 방향 dir, 층 f, 창 칸(창틀 기둥 사이 3칸) 하나 단위로 약 10%. */
+    static boolean litBay(long seed, Building b, int dir, int f, int along) {
+        return CityLayout.hash01(seed, b.id + dir * 7919 + f * 131, Math.floorDiv(along, 4), 974) < 0.10;
+    }
+
+    /** 이 내부 칸 바로 옆이 불 켜진 창 칸의 가운데 벽이면 true(천장 형광등 자리). */
+    private static boolean litBehind(long seed, Building b, int x, int z, int f) {
+        int[][] dd = {{-1, 0}, {1, 0}, {0, -1}, {0, 1}};
+        for (int s = 0; s < 4; s++) {
+            int nx = x + dd[s][0], nz = z + dd[s][1];
+            if (!b.cov(nx, nz, f) || b.missing(nx, nz, f) != (1 << s)) continue;
+            if (f >= 1 && (b.balconySides & (1 << s)) != 0) continue;          // 발코니 쪽은 창이 아님
+            int along = s <= 1 ? nz : nx;
+            if (Math.floorMod(along, 4) == 2 && litBay(seed, b, s, f, along)) return true;
+        }
+        return false;
     }
 
     /** 전리품 통 자리: 4칸 격자의 한 칸에서만(통끼리 붙지 않게) 확률 chance*16. */
@@ -1220,7 +1345,7 @@ final class DistrictLayout {
         if (CityLayout.hash01(seed, b.id + dir * 7919 + (along / b.cs) * 31, f, 865) >= b.wallKeep) return null;   // 벗겨진 외벽
         if (f == 0 && ry >= 1 && CityLayout.hash01(seed, b.id + dir, along / b.cs, 866) < 0.35) return null;   // 입구
         if (f == 0 && ry == 4 && bay == b.cw + 1 && CityLayout.hash01(seed, b.id + dir * 3, along / b.cs, 868) < 0.6) {
-            return CityLayout.hash01(seed, x, z, 869) < 0.3 ? null : LAMP_OFF;   // 꺼진 벽등
+            return CityLayout.hash01(seed, x, z, 869) < 0.3 ? null : Fixtures.wallLight(false);   // 꺼진 벽등
         }
         if (ry >= 2 && ry <= b.fh - 2 && bay >= b.cw + 1 && bay <= b.cs - 2) return null;   // 창
         return CityLayout.hash01(seed, x * 31 + y, z, 867) < 0.12 ? B_WALL_WORN : B_WALL;
@@ -1683,6 +1808,9 @@ final class DistrictLayout {
         if (dc.st instanceof AlleyCol ac) {
             for (Fx f : ac.fx) {
                 if (f.type == 4 && x == f.x0 && z == f.z0) out.add(new int[]{f.y, f.x1, f.y, f.z1});
+                if (f.type == 5 && x == f.x0 && z == f.z0 && f.to != null) {
+                    for (int j = 0; j < f.to.length; j++) if (f.to[j] != null) out.add(new int[]{f.y - 2 * j, f.to[j][0], f.to[j][1], f.to[j][2]});
+                }
             }
         }
         return out;
@@ -1710,8 +1838,8 @@ final class DistrictLayout {
     private static boolean structSnowBlocked(long seed, Landmarks.Struct st, int x, int y, int z, int deckTop) {
         if (y <= deckTop) return false;
         BlockState b = st.block(seed, x, y, z, deckTop);
-        return b == null || b == STEP_SLAB || b == WINDOW || b == WINDOW_LIT || b == RUNWAY_LIGHT || b == LAMP_CAP || b == RAIL
-                || b == Landmarks.PLANE_BODY || b == Landmarks.PLANE_WING || b == Landmarks.GLASS || b == LAMP_ON || b == LAMP_OFF || Landmarks.noSnow(b)
+        return b == null || b == STEP_SLAB || b == WINDOW || Fixtures.isLamp(b) || b == LAMP_CAP || b == Fixtures.pole() || b == Fixtures.crossarm(0) || b == Fixtures.crossarm(1) || b == RAIL
+                || b == Landmarks.PLANE_BODY || b == Landmarks.PLANE_WING || b == Landmarks.GLASS || Landmarks.noSnow(b)
                 || FacilityLayout.noSnow(b);
     }
 
@@ -1758,8 +1886,7 @@ final class DistrictLayout {
             int rel = y - dc.top;
             if (dc.light == L_STUB) return rel <= dc.lightH ? POLE : null;
             if (rel <= POLE_H) return POLE;
-            if (rel == POLE_H + 1) return dc.light == L_ON ? LAMP_ON : LAMP_OFF;
-            if (rel == POLE_H + 2) return LAMP_CAP;
+            if (rel == POLE_H + 1) return Fixtures.streetLamp(dc.light == L_ON);
         }
         return null;
     }

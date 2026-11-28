@@ -3,7 +3,10 @@ package com.example.tiercity;
 import com.mojang.brigadier.CommandDispatcher;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
+import net.minecraft.ChatFormatting;
+import net.minecraft.network.chat.ClickEvent;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.HoverEvent;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.event.RegisterCommandsEvent;
@@ -49,15 +52,20 @@ public final class TierCityCommands {
         int cj = Math.floorDiv((int) Math.floor(pos.z), Landmarks.CELL);
         int bx = 0, by = 0, bz = 0;
         double bestD = Double.MAX_VALUE;
-        for (int r = 0; r <= 24; r++) {
+        int scanned = 0, anySite = 0;
+        int[] byType = new int[8];
+        for (int r = 0; r <= 40; r++) {
             for (int i = ci - r; i <= ci + r; i++) {
                 for (int j = cj - r; j <= cj + r; j++) {
                     if (Math.max(Math.abs(i - ci), Math.abs(j - cj)) != r) continue;
                     int sx, sy, sz;
+                    scanned++;
                     if (facility) {
                         FacilityLayout.FacSite s = FacilityLayout.site(params, seed, 2, i, j);
+                        if (s != null) { anySite++; if (s.type >= 0 && s.type < byType.length) byType[s.type]++; }
                         if (s == null || s.type != type) continue;
-                        sx = s.cx; sy = s.base + 1; sz = s.cz;
+                        // 구조물 바깥 서쪽 가장자리 앞(블록 속에 갇히지 않게)
+                        sx = s.x0 - 3; sy = s.base + 1; sz = s.cz;
                     } else {
                         Landmarks.Site s = Landmarks.site(params, seed, 1, i, j);
                         if (s == null || s.type != type) continue;
@@ -71,10 +79,21 @@ public final class TierCityCommands {
         }
         if (bestD == Double.MAX_VALUE) {
             source.sendFailure(Component.translatable("message.tiercity.site_not_found", name));
+            if (facility) {
+                // 원인 확인용: 둘러본 칸 수와 종류별 개수(1 발전소 2 사물함 3 역 4 박물관 5 수조 6 잠수함 7 코어)
+                String diag = "scanned=" + scanned + " sites=" + anySite + " byType=" + java.util.Arrays.toString(byType)
+                        + " layers=" + params.layers() + " seed=" + seed;
+                source.sendFailure(Component.literal(diag));
+                com.mojang.logging.LogUtils.getLogger().warn("tiercity locate {} failed: {}", key, diag);
+            }
             return 0;
         }
         final int fx = bx, fy = by, fz = bz, dist = (int) Math.round(bestD);
-        source.sendSuccess(() -> Component.translatable("message.tiercity.site_found", name, fx, fy, fz, dist), false);
+        String tp = "/tp @s " + fx + " " + fy + " " + fz;
+        source.sendSuccess(() -> Component.translatable("message.tiercity.site_found", name, fx, fy, fz, dist)
+                .withStyle(st -> st.withColor(ChatFormatting.GREEN)
+                        .withClickEvent(new ClickEvent(ClickEvent.Action.SUGGEST_COMMAND, tp))
+                        .withHoverEvent(new HoverEvent(HoverEvent.Action.SHOW_TEXT, Component.literal(tp)))), false);
         return 1;
     }
 }

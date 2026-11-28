@@ -1,0 +1,8 @@
+{
+ "parent": "minecraft:block/cube_bottom_top",
+ "textures": {
+  "top": "tiercity:block/floor_light_top",
+  "side": "tiercity:block/floor_light_side",
+  "bottom": "tiercity:block/floor_light_side"
+ }
+}

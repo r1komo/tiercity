@@ -75,6 +75,18 @@ public class WireRenderer implements BlockEntityRenderer<WireBlockEntity> {
         long[] lightAt;         // 사각형마다 밝기를 읽을 칸
         boolean complete;
         long[] targets;
+        List<Dangle> dangles = new ArrayList<>();   // 끊어져 늘어진 전선(매 프레임 바람에 흔들리게 다시 그림)
+    }
+
+    /**
+     * 끊어진 전선 한 가닥: 연결점 a에서 끊긴 쪽(dir)으로 조금 뻗다가 무게로 거의 수직으로 늘어진다.
+     * 끝이 땅에 닿으면 남은 길이는 땅 위에 눕는다. 공중에 뜬 부분은 바람에 천천히 흔들린다.
+     */
+    private static final class Dangle {
+        Vec3 a, dir;            // 연결점, 끊긴 쪽 수평 방향(단위)
+        double len, reach;      // 전선 길이, 수평으로 뻗는 거리
+        double groundY;         // 끝 아래 땅 높이(없으면 아주 낮음)
+        double phase, amp;
     }
 
     private static final java.util.WeakHashMap<WireBlockEntity, Geo> CACHE = new java.util.WeakHashMap<>();
@@ -101,6 +113,62 @@ public class WireRenderer implements BlockEntityRenderer<WireBlockEntity> {
             vtx(vc, m, n, v[o + 6], v[o + 7], v[o + 8], 1, 1, li);
             vtx(vc, m, n, v[o + 9], v[o + 10], v[o + 11], 0, 1, li);
         }
+        if (!g.dangles.isEmpty()) {
+            double time = (level.getGameTime() % 24000L) + partialTick;
+            List<Vec3> pts = new ArrayList<>(DSEGS + 2);
+            for (Dangle d : g.dangles) {
+                dangle(d, time, pts);
+                tube(vc, m, n, level, be.getBlockPos(), pts);
+            }
+        }
+    }
+
+    private static final int DSEGS = 14;
+
+    /** 늘어진 전선의 점들: 이차 베지어(연결점 → 끊긴 쪽으로 뻗은 점 → 아래로 늘어진 끝) + 바람 흔들림 + 땅에 누운 부분. */
+    private static void dangle(Dangle d, double time, List<Vec3> pts) {
+        pts.clear();
+        Vec3 side = new Vec3(-d.dir.z, 0, d.dir.x);
+        double drop = Math.max(0.6, d.len - d.reach * 0.6);
+        double endY = Math.max(d.groundY + 0.06, d.a.y - drop);
+        double rest = Math.max(0, (d.groundY + 0.06) - (d.a.y - drop));   // 땅에 닿고 남은 길이
+        boolean grounded = rest > 0.05;
+        Vec3 p1 = d.a.add(d.dir.scale(d.reach)).add(0, -0.15 * d.len, 0);
+        Vec3 p2 = new Vec3(d.a.x + d.dir.x * d.reach * 0.8, endY, d.a.z + d.dir.z * d.reach * 0.8);
+        // 바람: 느린 흔들림 두 개를 겹침(전선마다 위상이 다름). 땅에 닿은 끝은 덜 흔들림
+        double w = Math.sin(time * 0.045 + d.phase) * 0.7 + Math.sin(time * 0.11 + d.phase * 1.7) * 0.3;
+        double w2 = Math.sin(time * 0.06 + d.phase * 0.5);
+        for (int i = 0; i <= DSEGS; i++) {
+            double t = i / (double) DSEGS, u = 1 - t;
+            Vec3 p = d.a.scale(u * u).add(p1.scale(2 * u * t)).add(p2.scale(t * t));
+            double k = grounded ? Math.sin(Math.PI * t) * 0.5 : t * t;
+            p = p.add(side.scale(w * d.amp * k)).add(d.dir.scale(w2 * d.amp * 0.4 * k));
+            pts.add(p);
+        }
+        if (grounded) pts.add(new Vec3(p2.x + d.dir.x * rest * 0.8, d.groundY + 0.04, p2.z + d.dir.z * rest * 0.8));
+    }
+
+    /** 점들을 잇는 가는 끈(십자 두 면). */
+    private static void tube(VertexConsumer vc, Matrix4f m, Matrix3f n, Level level, BlockPos o, List<Vec3> pts) {
+        for (int i = 1; i < pts.size(); i++) {
+            Vec3 a = pts.get(i - 1), b = pts.get(i);
+            Vec3 d = b.subtract(a);
+            if (d.lengthSqr() < 1e-8) continue;
+            d = d.normalize();
+            Vec3 s = d.cross(new Vec3(0, 1, 0));
+            if (s.lengthSqr() < 1e-6) s = new Vec3(1, 0, 0);
+            s = s.normalize().scale(W);
+            Vec3 u = s.cross(d).normalize().scale(W);
+            int li = LevelRenderer.getLightColor(level, MPOS.set(BlockPos.containing(a.add(b).scale(0.5))));
+            float[] q1 = q(o, a.add(s), a.subtract(s), b.subtract(s), b.add(s));
+            float[] q2 = q(o, a.add(u), a.subtract(u), b.subtract(u), b.add(u));
+            for (float[] f : new float[][]{q1, q2}) {
+                vtx(vc, m, n, f[0], f[1], f[2], 0, 0, li);
+                vtx(vc, m, n, f[3], f[4], f[5], 1, 0, li);
+                vtx(vc, m, n, f[6], f[7], f[8], 1, 1, li);
+                vtx(vc, m, n, f[9], f[10], f[11], 0, 1, li);
+            }
+        }
     }
 
     private static Geo build(Level level, WireBlockEntity be) {
@@ -114,8 +182,19 @@ public class WireRenderer implements BlockEntityRenderer<WireBlockEntity> {
         for (long t : be.targets()) {
             BlockPos tp = BlockPos.of(t);
             List<Vec3> theirs;
-            if (level.isLoaded(tp)) theirs = points(level.getBlockState(tp), tp);
-            else { theirs = List.of(Vec3.atCenterOf(tp)); g.complete = false; }
+            if (level.isLoaded(tp)) {
+                BlockState ts = level.getBlockState(tp);
+                if (!(ts.getBlock() instanceof FixtureBlocks.Crossarm) && !(ts.getBlock() instanceof FixtureBlocks.Anchor)) {
+                    // 상대가 연결점이 아님 = 끊어진 전선: 가닥마다 아래로 늘어뜨린다
+                    for (Vec3 a : mine) {
+                        Dangle d = dangleFor(level, a, Vec3.atCenterOf(tp));
+                        if (d == null) g.complete = false;
+                        else g.dangles.add(d);
+                    }
+                    continue;
+                }
+                theirs = points(ts, tp);
+            } else { theirs = List.of(Vec3.atCenterOf(tp)); g.complete = false; }
             Vec3 span = Vec3.atCenterOf(tp).subtract(Vec3.atCenterOf(pos));
             Vec3 side = new Vec3(-span.z, 0, span.x);
             mine.sort((a, b) -> Double.compare(a.dot(side), b.dot(side)));
@@ -130,6 +209,33 @@ public class WireRenderer implements BlockEntityRenderer<WireBlockEntity> {
             g.lightAt[i] = lights.get(i);
         }
         return g;
+    }
+
+    /** 끊어진 전선 모양. 끝 아래 땅을 아직 못 읽으면(청크 없음) null. */
+    private static Dangle dangleFor(Level level, Vec3 a, Vec3 end) {
+        Dangle d = new Dangle();
+        d.a = a;
+        Vec3 h = new Vec3(end.x - a.x, 0, end.z - a.z);
+        double hl = h.length();
+        d.dir = hl < 1e-3 ? new Vec3(1, 0, 0) : h.scale(1 / hl);
+        d.len = Math.max(1.5, a.distanceTo(end) * 1.15);
+        d.reach = Math.min(Math.min(hl, 0.35 * d.len), 3.0);
+        long hsh = Double.doubleToLongBits(a.x * 12.9 + a.y * 0.71 + a.z * 7.7 + end.x * 3.3);
+        hsh ^= hsh >>> 33; hsh *= 0xff51afd7ed558ccdL; hsh ^= hsh >>> 33;
+        d.phase = ((hsh >>> 11) * 0x1.0p-53) * Math.PI * 2;
+        d.amp = Math.min(0.45, 0.08 + 0.025 * d.len);
+        // 끝 아래 땅(충돌 모양이 있는 첫 블록의 윗면)
+        int ex = (int) Math.floor(a.x + d.dir.x * d.reach * 0.8), ez = (int) Math.floor(a.z + d.dir.z * d.reach * 0.8);
+        d.groundY = -1e9;
+        for (int y = (int) Math.floor(a.y) - 1; y >= (int) Math.floor(a.y) - 64; y--) {
+            BlockPos p = new BlockPos(ex, y, ez);
+            if (!level.isLoaded(p)) return null;
+            BlockState s = level.getBlockState(p);
+            if (s.getBlock() instanceof FixtureBlocks.Wire) continue;
+            net.minecraft.world.phys.shapes.VoxelShape sh = s.getCollisionShape(level, p);
+            if (!sh.isEmpty()) { d.groundY = y + sh.max(Direction.Axis.Y); break; }
+        }
+        return d;
     }
 
     private static void cable(List<float[]> quads, List<Long> lights, BlockPos origin, Vec3 a, Vec3 b) {

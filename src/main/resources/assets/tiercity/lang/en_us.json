@@ -57,5 +57,17 @@
   "tiercity.wind.back_left": "behind to the left",
   "tiercity.wind.left": "the left",
   "tiercity.wind.front_left": "ahead to the left",
-  "tiercity.wind.above": "somewhere above"
+  "tiercity.wind.above": "somewhere above",
+  "block.tiercity.street_lamp": "Street Lamp",
+  "block.tiercity.flood_light": "Floodlight",
+  "block.tiercity.pendant_lamp": "Factory Pendant Lamp",
+  "block.tiercity.wall_light": "Wall Light",
+  "block.tiercity.ceiling_light": "Ceiling Light",
+  "block.tiercity.headlight": "Locomotive Headlight",
+  "block.tiercity.underwater_light": "Underwater Light",
+  "block.tiercity.core_light": "Core",
+  "block.tiercity.runway_light": "Runway Light",
+  "block.tiercity.floor_light": "Floor Light",
+  "block.tiercity.wall_sconce": "Temple Sconce",
+  "block.tiercity.post_lantern": "Post Lantern"
 }

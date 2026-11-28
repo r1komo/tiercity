@@ -39,8 +39,6 @@ final class FacilityLayout {
     private static final BlockState GRILL = Blocks.IRON_BARS.defaultBlockState();
     private static final BlockState DARK = Blocks.BLACK_CONCRETE.defaultBlockState();
     private static final BlockState CHAIN = Blocks.CHAIN.defaultBlockState();
-    private static final BlockState LAMP_ON = Blocks.OCHRE_FROGLIGHT.defaultBlockState();
-    private static final BlockState LAMP_OFF = Blocks.REDSTONE_LAMP.defaultBlockState();
     private static final BlockState LAMP_CAP = Blocks.SMOOTH_STONE_SLAB.defaultBlockState();
     private static final BlockState TANK = Blocks.LIGHT_GRAY_CONCRETE.defaultBlockState();
     private static final BlockState TANK_BAND = Blocks.POLISHED_ANDESITE.defaultBlockState();
@@ -67,7 +65,7 @@ final class FacilityLayout {
 
     /** 눈을 얹지 않는 블록(철로, 사슬, 등, 가는 배관). */
     static boolean noSnow(BlockState b) {
-        return b == CHAIN || b == LAMP_ON || b == LAMP_OFF || b == GRILL || b == POST || b == LAMP_CAP || b == Blocks.WATER.defaultBlockState()
+        return b == CHAIN || Fixtures.isLamp(b) || b == GRILL || b == POST || b == LAMP_CAP || b == Blocks.WATER.defaultBlockState()
                 || b == Fixtures.rail(0) || b == Fixtures.rail(1)
                 || b == Fixtures.pipeL(0) || b == Fixtures.pipeL(2) || b == Fixtures.pipeM(0) || b == Fixtures.pipeM(2)
                 || b == Fixtures.pipeS(0) || b == Fixtures.pipeS(2);
@@ -358,7 +356,7 @@ final class FacilityLayout {
             }
             if (Math.floorMod(a, 16) == 8 && Math.floorMod(b, 12) == 6 && b < W - 3) {             // 매달린 등
                 if (rel == H - 1) return CHAIN;
-                if (rel == H - 2) return CityLayout.hash01(seed, x, z, 9504 + (id & 1023)) < 0.25 * (1 - dmg) ? LAMP_ON : LAMP_OFF;
+                if (rel == H - 2) return pendant(CityLayout.hash01(seed, x, z, 9504 + (id & 1023)) < 0.25 * (1 - dmg));
             }
             if (b >= 4 && b <= W - 5 && a >= 4 && a <= L - 5 && rel <= 6) {                         // 기계 줄
                 int ca = Math.floorDiv(a, 8), cb = (b - 4) / 7, pa = Math.floorMod(a, 8), pb = (b - 4) % 7;
@@ -580,7 +578,7 @@ final class FacilityLayout {
             int rel = y - base;
             if (b == 0 && Math.floorMod(a, 32) == 16) {                                // 조명탑(대부분 꺼짐)
                 if (rel <= 11) return POST;
-                if (rel == 12) return CityLayout.hash01(seed, id, a, 9514) < 0.3 ? LAMP_ON : LAMP_OFF;
+                if (rel == 12) return Fixtures.floodLight(CityLayout.hash01(seed, id, a, 9514) < 0.3);
                 if (rel == 13) return LAMP_CAP;
                 return null;
             }
@@ -648,7 +646,7 @@ final class FacilityLayout {
             case LOCO:
                 if (p <= 4) {
                     if (rel > 4) return null;
-                    return p == 0 && cl == 0 && rel == 4 ? LAMP_OFF : LOCO_BODY;          // 앞 덮개와 전조등
+                    return p == 0 && cl == 0 && rel == 4 ? Fixtures.headlight() : LOCO_BODY;          // 앞 덮개와 전조등
                 }
                 if (rel == 7) return STEEL;
                 if (rel > 7 || !edge) return null;
@@ -839,7 +837,7 @@ final class FacilityLayout {
             if (au <= 5 || av <= 5) {                                                   // 통로와 가로등
                 if ((au == 5 || av == 5) && Math.floorMod(au == 5 ? v : u, 12) == 6 && au + av > 12) {
                     if (rel <= 5) return POST;
-                    if (rel == 6) return CityLayout.hash01(seed, x, z, 9551) < 0.3 ? LAMP_ON : LAMP_OFF;
+                    if (rel == 6) return Fixtures.streetLamp(CityLayout.hash01(seed, x, z, 9551) < 0.3);
                     if (rel == 7) return LAMP_CAP;
                 }
                 return null;
@@ -875,7 +873,7 @@ final class FacilityLayout {
                 if (al == 10 && Math.floorMod(a, 12) == 0 && rel >= 1 && rel < 12) return STEEL;
                 if (al == 9 && Math.floorMod(a, 12) == 6) {
                     if (rel == 11) return CHAIN;
-                    if (rel == 10) return CityLayout.hash01(seed, x, z, 9561) < 0.35 ? LAMP_ON : LAMP_OFF;
+                    if (rel == 10) return pendant(CityLayout.hash01(seed, x, z, 9561) < 0.35);
                 }
                 if (al >= 7 && al <= 12 && aa <= len - 6 && Math.floorMod(a, 12) >= 2 && Math.floorMod(a, 12) <= 4
                         && (al == 8 || al == 12) && rel == 1) return BENCH;                   // 승강장 벤치
@@ -917,7 +915,7 @@ final class FacilityLayout {
             if (lat == -41 && aa >= 6 && aa <= 20 && rel <= 2) return rel == 2 ? MACH_TOP : MACH;   // 매표 창구
             if (Math.floorMod(lat, 8) == 4 && Math.floorMod(a, 10) == 5) {                     // 매달린 등
                 if (rel == H - 1) return CHAIN;
-                if (rel == H - 2) return CityLayout.hash01(seed, x, z, 9563) < 0.3 ? LAMP_ON : LAMP_OFF;
+                if (rel == H - 2) return pendant(CityLayout.hash01(seed, x, z, 9563) < 0.3);
             }
             return null;
         }
@@ -971,6 +969,9 @@ final class FacilityLayout {
     private static final ThreadLocal<java.util.HashMap<Long, FacSite>> SITE_CACHE = ThreadLocal.withInitial(java.util.HashMap::new);
     private static final FacSite NO_SITE = new FacSite();
 
+    /** 매달린 등(사슬 아래). */
+    private static BlockState pendant(boolean lit) { return Fixtures.pendantLamp(lit); }
+
     static FacSite site(CityLayout.Params p, long seed, int k, int i, int j) {
         if (!facilityLayer(p, k)) return null;
         java.util.HashMap<Long, FacSite> cache = SITE_CACHE.get();
@@ -1005,24 +1006,28 @@ final class FacilityLayout {
     private static FacSite buildSite(CityLayout.Params p, long seed, int k, int i, int j) {
         double r = CityLayout.hash01(seed, i, j, 9580 + k);
         int mx = i * CELL + CELL / 2, mz = j * CELL + CELL / 2;
-        FacSite s;
-        if (r < 0.14) {
+        FacSite s = null;
+        // 칸마다: 발전소 12%, 사물함 묘지 10%, 기차역 14%(근처에 철로 큰길이 없으면 잠수함 독/코어 탑), 박물관 8%, 수조 8%, 잠수함 독 10%, 코어 탑 10%
+        if (r >= 0.22 && r < 0.36) {
+            s = station(p, seed, k, i, j, mx, mz);
+            if (s == null) r = 0.52 + 0.2 * CityLayout.hash01(seed, i, j, 9586);
+        }
+        if (s != null) {
+            // 기차역
+        } else if (r < 0.12) {
             s = new FacSite();
             s.type = POWER;
             boolean wide = CityLayout.hash01(seed, i, j, 9581) < 0.5;
             int hx = wide ? 150 : 110, hz = wide ? 110 : 150;
             s.cx = mx; s.cz = mz; s.x0 = mx - hx; s.x1 = mx + hx; s.z0 = mz - hz; s.z1 = mz + hz;
-        } else if (r < 0.26) {
+        } else if (r < 0.22) {
             s = new FacSite();
             s.type = LOCKERS;
             int h = 70 + CityLayout.rand(seed, i, j, 9582, 40);
             s.cx = mx; s.cz = mz; s.x0 = mx - h; s.x1 = mx + h; s.z0 = mz - h; s.z1 = mz + h;
-        } else if (r < 0.40) {
-            s = station(p, seed, k, i, j, mx, mz);
-            if (s == null) return null;
-        } else if (r < 0.66) {
+        } else if (r >= 0.36 && r < 0.72) {
             s = new FacSite();
-            s.type = r < 0.48 ? MUSEUM : r < 0.56 ? AQUARIUM : r < 0.63 ? DOCK : CORE;
+            s.type = r < 0.44 ? MUSEUM : r < 0.52 ? AQUARIUM : r < 0.62 ? DOCK : CORE;
             s.ux = CityLayout.hash01(seed, i, j, 9585) < 0.5;
             int hu, hv;
             switch (s.type) {
@@ -1146,7 +1151,6 @@ final class FacilityLayout {
     private static final BlockState CALC = Blocks.CALCITE.defaultBlockState();
     private static final BlockState BONE = Blocks.BONE_BLOCK.defaultBlockState();
     private static final BlockState SAND = Blocks.SAND.defaultBlockState();
-    private static final BlockState SEA = Blocks.SEA_LANTERN.defaultBlockState();
     private static final BlockState RAMP_SLAB = Blocks.POLISHED_ANDESITE_SLAB.defaultBlockState();
     private static final BlockState[] EXHIBITS = {
             Blocks.BONE_BLOCK.defaultBlockState(), Blocks.CALCITE.defaultBlockState(), Blocks.POLISHED_BLACKSTONE.defaultBlockState(),
@@ -1197,9 +1201,10 @@ final class FacilityLayout {
             }
             return WHITE;
         }
-        if (Math.floorMod(u, 10) == 5 && Math.floorMod(v, 10) == 5 && au > 16) {             // 매달린 등
+        if (Math.floorMod(u, 10) == 5 && Math.floorMod(v, 10) == 5 && au > 16                // 매달린 등(지붕이 뚫린 자리는 없음)
+                && CityLayout.noise(seed, x, z, 9.0, 9602 + (s.id & 255)) <= 0.85) {
             if (r == H - 1) return CHAIN;
-            if (r == H - 2) return CityLayout.hash01(seed, x, z, 9604) < 0.3 ? LAMP_ON : LAMP_OFF;
+            if (r == H - 2) return pendant(CityLayout.hash01(seed, x, z, 9604) < 0.3);
         }
         if (au == 22) return av <= 3 && r <= 8 ? null : (r < H ? WHITE : null);          // 전시실 칸막이
         if (au < 22) return skeleton(u, v, r);
@@ -1255,7 +1260,7 @@ final class FacilityLayout {
             if (rel <= 12) {
                 if (edge) return rel == 1 ? STEEL : GLASS;
                 if (rel == 1) return SAND;
-                if (rel == 2 && Math.abs(du) == 8 && Math.abs(dv) == 7) return SEA;             // 수중등
+                if (rel == 2 && Math.abs(du) == 8 && Math.abs(dv) == 7) return Fixtures.underwaterLight();   // 수중등
                 double h = CityLayout.hash01(seed, x * 7 + rel, z, 9612);
                 if (rel == 2 && h > 0.96) {
                     BlockState mp = Landmarks.metalPlant;
@@ -1273,9 +1278,10 @@ final class FacilityLayout {
         }
         if (rel == 16 && (v == -2 || v == 2) && au <= 52) return Fixtures.pipeL(s.ux ? 0 : 2);   // 천장 배관
         if (rel == 15 && v == 0 && Math.floorMod(u, 8) == 0) return STEEL;
-        if (Math.floorMod(u, 12) == 0 && v == 0) {                                           // 매달린 등(대부분 꺼짐)
+        if (Math.floorMod(u, 12) == 0 && v == 0                                              // 매달린 등(대부분 꺼짐, 지붕이 뚫린 자리는 없음)
+                && CityLayout.noise(seed, x, z, 8.0, 9611 + (s.id & 255)) <= 0.82) {
             if (rel == H - 1) return CHAIN;
-            if (rel == H - 2) return CityLayout.hash01(seed, x, z, 9615) < 0.2 ? LAMP_ON : LAMP_OFF;
+            if (rel == H - 2) return pendant(CityLayout.hash01(seed, x, z, 9615) < 0.2);
         }
         return null;
     }
@@ -1306,7 +1312,7 @@ final class FacilityLayout {
         if (rel == 11 && av == 22 && Math.floorMod(u, 8) == 0) return POST;                  // 계선주
         if (av == 28 && Math.floorMod(u, 16) == 8) {
             if (rel <= 16) return POST;
-            if (rel == 17) return CityLayout.hash01(seed, x, z, 9621) < 0.3 ? LAMP_ON : LAMP_OFF;
+            if (rel == 17) return Fixtures.floodLight(CityLayout.hash01(seed, x, z, 9621) < 0.3);
             if (rel == 18) return LAMP_CAP;
         }
         return null;
@@ -1341,7 +1347,7 @@ final class FacilityLayout {
         if (rel > s.coreH) return null;
         double phi = Math.atan2(dz, dx);
         if (phi < 0) phi += 2 * Math.PI;
-        if (d <= 4.5) return Math.floorMod(rel, 6) == 0 ? STEEL : SEA;                       // 빛나는 코어
+        if (d <= 4.5) return Math.floorMod(rel, 6) == 0 ? STEEL : Fixtures.coreLight();                       // 빛나는 코어
         if (d >= 15.5 && d <= 18.5) {                                                         // 벽
             if (rel <= 8 && Math.abs(dz) <= 2 && dx > 0) return null;                          // 출입구
             if (Math.floorMod(rel, 12) == 0) return STEEL;

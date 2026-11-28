@@ -1,0 +1,7 @@
+{
+ "parent": "minecraft:block/cube_column",
+ "textures": {
+  "side": "tiercity:block/wall_light_side_on",
+  "end": "tiercity:block/wall_light_top"
+ }
+}

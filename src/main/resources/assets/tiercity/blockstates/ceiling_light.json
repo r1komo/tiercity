@@ -1,0 +1,10 @@
+{
+ "variants": {
+  "lit=true": {
+   "model": "tiercity:block/ceiling_light_on"
+  },
+  "lit=false": {
+   "model": "tiercity:block/ceiling_light_off"
+  }
+ }
+}
