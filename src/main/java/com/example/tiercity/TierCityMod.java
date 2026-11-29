@@ -41,7 +41,7 @@ public class TierCityMod {
     public static final RegistryObject<Item> FLASHLIGHT = ITEMS.register("flashlight", () -> new FlashlightItem(new Item.Properties().stacksTo(1)));
     /** 전투식량: 폐허에서 줍는 주식(든든함). */
     public static final RegistryObject<Item> RATION = ITEMS.register("ration", () -> new Item(new Item.Properties()
-            .food(new FoodProperties.Builder().nutrition(8).saturationMod(0.8F).build())));
+            .food(new FoodProperties.Builder().nutrition(12).saturationMod(0.6F).build())));
     /** 연료통: 탈것(케텐크라트풍)의 연료. 시설층에서 많이 나온다. */
     public static final RegistryObject<Item> FUEL_CAN = ITEMS.register("fuel_can", () -> new Item(new Item.Properties().stacksTo(16)));
 
@@ -60,6 +60,23 @@ public class TierCityMod {
                     .sized(1.5F, 1.2F).clientTrackingRange(10).build("halftrack"));
     public static final RegistryObject<Item> HALFTRACK_ITEM = ITEMS.register("halftrack", () -> new HalftrackItem(new Item.Properties().stacksTo(1)));
     /** 오래된 카메라와 인화한 사진. */
+    /** 개량어(원작의 양식 생선): 날것 2칸, 구우면 4.5칸. 물에 사는 엔티티, 양동이, 생성 알. */
+    public static final RegistryObject<EntityType<ImprovedFish>> FISH = ENTITIES.register("improved_fish",
+            () -> EntityType.Builder.<ImprovedFish>of(ImprovedFish::new, MobCategory.WATER_AMBIENT).sized(0.5F, 0.35F).clientTrackingRange(4)
+                    .build(MODID + ":improved_fish"));
+    public static final RegistryObject<Item> RAW_FISH = ITEMS.register("improved_fish", () -> new Item(new Item.Properties()
+            .food(new FoodProperties.Builder().nutrition(4).saturationMod(0.1F).build())));
+    public static final RegistryObject<Item> COOKED_FISH = ITEMS.register("cooked_improved_fish", () -> new Item(new Item.Properties()
+            .food(new FoodProperties.Builder().nutrition(9).saturationMod(0.6F).build())));
+    public static final RegistryObject<Item> FISH_BUCKET = ITEMS.register("improved_fish_bucket", () -> new net.minecraft.world.item.MobBucketItem(
+            FISH, () -> net.minecraft.world.level.material.Fluids.WATER, () -> net.minecraft.sounds.SoundEvents.BUCKET_EMPTY_FISH,
+            new Item.Properties().stacksTo(1)));
+    public static final RegistryObject<Item> FISH_EGG = ITEMS.register("improved_fish_spawn_egg",
+            () -> new net.minecraftforge.common.ForgeSpawnEggItem(FISH, 0x8E9FA6, 0x3B5866, new Item.Properties()));
+    /** 따뜻한 수프: 그릇 + 전투식량이나 개량어 + 물 양동이. */
+    public static final RegistryObject<Item> SOUP = ITEMS.register("warm_soup", () -> new net.minecraft.world.item.BowlFoodItem(new Item.Properties()
+            .stacksTo(1).food(new FoodProperties.Builder().nutrition(10).saturationMod(0.8F).build())));
+
     public static final RegistryObject<Item> CAMERA = ITEMS.register("camera", () -> new CameraItem(new Item.Properties().stacksTo(1)));
     public static final RegistryObject<Item> PHOTO = ITEMS.register("photo", () -> new PhotoItem(new Item.Properties().stacksTo(1)));
     public static final org.slf4j.Logger LOGGER = com.mojang.logging.LogUtils.getLogger();
@@ -138,6 +155,29 @@ public class TierCityMod {
     public static final RegistryObject<Block> KOI_WHITE = BLOCKS.register("koi_white", () -> new KoiBlock(koiProps()));
     public static final RegistryObject<Block> KOI_KOHAKU = BLOCKS.register("koi_kohaku", () -> new KoiBlock(koiProps()));
 
+    // ---------------- 잠수함 가구 ----------------
+    public static final RegistryObject<Block> BUNK_BED = BLOCKS.register("bunk_bed", () -> new FurnitureBlocks.Bunk(furnProps(SoundType.METAL),
+            FurnitureBlocks.shapes(new double[]{0, 0, 1, 16, 8, 14.5}, new double[]{0, 0, 14.5, 16, 16, 16}),
+            FurnitureBlocks.shapes(new double[]{0, 3, 1, 16, 9, 14.5}, new double[]{0, 0, 14.5, 16, 12, 16})));
+    public static final RegistryObject<Block> CABINET = BLOCKS.register("cabinet", () -> new FurnitureBlocks.Locker(furnProps(SoundType.METAL),
+            FurnitureBlocks.shapes(new double[]{1, 0, 2.5, 15, 16, 16})));
+    public static final RegistryObject<Block> AMMO_CRATE = BLOCKS.register("ammo_crate", () -> new FurnitureBlocks.Locker(furnProps(SoundType.WOOD),
+            FurnitureBlocks.shapes(new double[]{0.5, 0, 1.5, 15.5, 10, 14.5})));
+    public static final RegistryObject<Block> MESS_TABLE = BLOCKS.register("mess_table", () -> new FurnitureBlocks.Facing(furnProps(SoundType.METAL),
+            FurnitureBlocks.shapes(new double[]{0, 13, 0, 16, 15, 16}, new double[]{6, 0, 6, 10, 13, 10})));
+    public static final RegistryObject<Block> CHAIR = BLOCKS.register("chair", () -> new FurnitureBlocks.Facing(furnProps(SoundType.METAL),
+            FurnitureBlocks.shapes(new double[]{3, 0, 3, 13, 10, 13}, new double[]{3, 10, 11.5, 13, 17, 13})));
+    public static final RegistryObject<Block> CONSOLE = BLOCKS.register("console", () -> new FurnitureBlocks.Facing(furnProps(SoundType.METAL)
+            .lightLevel(st -> 4), FurnitureBlocks.shapes(new double[]{0, 0, 4, 16, 12, 16}, new double[]{0, 12, 12, 16, 16, 16})));
+
+    private static BlockBehaviour.Properties furnProps(SoundType snd) {
+        return BlockBehaviour.Properties.of().mapColor(MapColor.METAL).strength(2.0F, 6.0F).sound(snd).noOcclusion();
+    }
+
+    @SuppressWarnings("ConstantConditions")
+    public static final RegistryObject<BlockEntityType<FurnitureBlocks.LockerBlockEntity>> LOCKER_BE = BLOCK_ENTITIES.register("locker",
+            () -> BlockEntityType.Builder.of(FurnitureBlocks.LockerBlockEntity::new, CABINET.get(), AMMO_CRATE.get()).build(null));
+
     private static BlockBehaviour.Properties koiProps() {
         return BlockBehaviour.Properties.of().mapColor(MapColor.COLOR_ORANGE).strength(0.5F).sound(SoundType.METAL).noOcclusion();
     }
@@ -147,7 +187,10 @@ public class TierCityMod {
             STATUE_EYE_LEFT, STATUE_EYE_RIGHT, STATUE_MOUTH_LEFT, STATUE_MOUTH_RIGHT, STATUE_HEAD, STATUE_HEAD_RIGHT, STATUE_NECK, STATUE_NECK_BACK,
             UTILITY_POLE, POLE_CROSSARM, WIRE_ANCHOR, POWER_LINE, PIPE_SMALL, PIPE_MEDIUM, PIPE_LARGE, PIPE_CLAMP_V, PIPE_CLAMP_H, PIPE_ELBOW_V, PIPE_ELBOW_H,
             STREET_LAMP, FLOOD_LIGHT, PENDANT_LAMP, WALL_LIGHT, CEILING_LIGHT, HEADLIGHT, UNDERWATER_LIGHT, CORE_LIGHT, RUNWAY_LIGHT,
-            FLOOR_LIGHT, WALL_SCONCE, POST_LANTERN, KOI_ORANGE, KOI_WHITE, KOI_KOHAKU);
+            FLOOR_LIGHT, WALL_SCONCE, POST_LANTERN, KOI_ORANGE, KOI_WHITE, KOI_KOHAKU,
+            CABINET, AMMO_CRATE, MESS_TABLE, CHAIR, CONSOLE);
+    public static final RegistryObject<Item> BUNK_BED_ITEM = ITEMS.register("bunk_bed",
+            () -> new net.minecraft.world.item.DoubleHighBlockItem(BUNK_BED.get(), new Item.Properties()));
 
     @SafeVarargs
     private static java.util.List<RegistryObject<Item>> blockItems(RegistryObject<Block>... blocks) {
@@ -249,6 +292,19 @@ public class TierCityMod {
         Fixtures.registerLamps(Fixtures.headlight, Fixtures.underwaterLight, Fixtures.coreLight, Fixtures.runwayLight, Fixtures.floorLight,
                 Fixtures.wallSconce, Fixtures.postLantern);
         Landmarks.metalPlant = Blocks.IRON_BARS.defaultBlockState().setValue(BlockStateProperties.WATERLOGGED, true);
+        // 잠수함 가구(방향 0 남, 1 북, 2 동, 3 서 = 정면이 보는 쪽)
+        BlockState[][] bunk = new BlockState[2][4];
+        for (int i = 0; i < 4; i++) {
+            bunk[0][i] = BUNK_BED.get().defaultBlockState().setValue(HorizontalDirectionalBlock.FACING, dirs[i]);
+            bunk[1][i] = bunk[0][i].setValue(FurnitureBlocks.Bunk.HALF, net.minecraft.world.level.block.state.properties.DoubleBlockHalf.UPPER);
+        }
+        Fixtures.bunk = bunk;
+        Fixtures.cabinet = faced(CABINET.get(), dirs);
+        Fixtures.ammoCrate = faced(AMMO_CRATE.get(), dirs);
+        Fixtures.messTable = MESS_TABLE.get().defaultBlockState();
+        Fixtures.chair = faced(CHAIR.get(), dirs);
+        Fixtures.console = faced(CONSOLE.get(), dirs);
+        Fixtures.ladder = faced(Blocks.LADDER, dirs);
         Landmarks.statueFace = faced(STATUE_FACE.get(), dirs);
     }
 

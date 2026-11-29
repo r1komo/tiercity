@@ -1,0 +1,19 @@
+{
+ "variants": {
+  "facing=north": {
+   "model": "tiercity:block/mess_table"
+  },
+  "facing=east": {
+   "model": "tiercity:block/mess_table",
+   "y": 90
+  },
+  "facing=south": {
+   "model": "tiercity:block/mess_table",
+   "y": 180
+  },
+  "facing=west": {
+   "model": "tiercity:block/mess_table",
+   "y": 270
+  }
+ }
+}

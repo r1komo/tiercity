@@ -58,6 +58,9 @@ final class Landmarks {
         int x0, z0, x1, z1;
 
         boolean contains(int x, int z) { return x >= x0 && x <= x1 && z >= z0 && z <= z1; }
+
+        /** 둘레 비탈(DistrictLayout.apronTop)이 맞출 바닥 높이. 없으면 MIN_VALUE. */
+        int apronY() { return Integer.MIN_VALUE; }
     }
 
     // ---------------- 석상 블록(모드 블록, 생성기가 넣어 줌; 비어 있으면 시험용 대체 블록) ----------------
@@ -270,6 +273,16 @@ final class Landmarks {
         s.frontY = fl != null ? fl.maxY() : s.base - 1;
         s.ceil = covered ? CityLayout.layerBottom(k + 1) - 12 : CityLayout.MIN_Y + CityLayout.HEIGHT - 1;
         return s;
+    }
+
+    /** 사원/공군 기지 둘레 d칸(1..D)의 비탈 윗면(기초 바닥보다 d칸 낮음). 없으면 MIN_VALUE. */
+    static int apron(CityLayout.Params p, long seed, int k, int x, int z, int D) {
+        if (!cityLayer(p, k)) return Integer.MIN_VALUE;
+        Site s = site(p, seed, k, Math.floorDiv(x, CELL), Math.floorDiv(z, CELL));
+        if (s == null) return Integer.MIN_VALUE;
+        int[] uv = s.local(x, z);
+        int d = Math.max(Math.abs(uv[0]) - s.hu, Math.abs(uv[1]) - s.hv);
+        return d <= 0 || d > D ? Integer.MIN_VALUE : s.base - 1 - d;
     }
 
     /** 사원/공군 기지가 이 사각형과 겹치는지(구획에 건물을 지을 때 피하기 위함). */

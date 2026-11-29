@@ -31,7 +31,7 @@ import java.util.HashSet;
 import java.util.Set;
 
 /**
- * 3인칭 카메라: 손에 든 모습 대신 평소에는 가슴에 멘 모습, 뷰파인더 중에는 얼굴에 댄 모습으로 그린다(팔 자세는 CameraHand).
+ * 3인칭 카메라: 손에 든 모습 대신 평소에는 배 앞에 두 손으로 받쳐 든 모습, 뷰파인더 중에는 눈앞에 댄 모습으로 그린다(팔 자세는 CameraHand).
  * 다른 플레이어의 뷰파인더 상태는 서버를 거쳐 받는다(TierCityNetwork.CameraPose).
  */
 public class CameraLayer extends RenderLayer<AbstractClientPlayer, PlayerModel<AbstractClientPlayer>> {
@@ -62,13 +62,13 @@ public class CameraLayer extends RenderLayer<AbstractClientPlayer, PlayerModel<A
         ps.pushPose();
         if (raised(p)) {
             getParentModel().head.translateAndRotate(ps);
-            ps.translate(0.0F, -0.27F, -0.33F);                 // 눈앞
-            ps.scale(0.42F, 0.42F, 0.42F);
+            ps.translate(0.0F, -0.27F, -0.39F);                 // 눈앞(손 끝이 양옆에 닿는 자리)
+            ps.scale(0.44F, 0.44F, 0.44F);
         } else {
             getParentModel().body.translateAndRotate(ps);
-            ps.translate(0.0F, 0.4F, -0.19F);                   // 가슴 앞(끈으로 멘 자리)
-            ps.mulPose(Axis.XP.rotationDegrees(-8.0F));
-            ps.scale(0.36F, 0.36F, 0.36F);
+            ps.translate(0.0F, 0.45F, -0.47F);                  // 배 앞, 두 손 사이(HOLD 자세의 손 끝)
+            ps.mulPose(Axis.XP.rotationDegrees(-12.0F));        // 뒷면이 살짝 위를 보게
+            ps.scale(0.44F, 0.44F, 0.44F);
         }
         ps.mulPose(Axis.XP.rotationDegrees(180.0F));            // 모델 공간(y 아래) → 카메라 위가 위, 렌즈가 앞
         Minecraft.getInstance().getItemRenderer().renderStatic(p, s, ItemDisplayContext.NONE, false, ps, buffers, p.level(),

@@ -42,7 +42,7 @@ public final class CameraClient {
 
     private static boolean on, shoot, useWasDown, flashOn;
     private static float zoom = 1.0F, raise, raiseO;
-    private static int flash, cooldown;
+    private static int flash, cooldown, vfTicks;
 
     static ItemStack camera(Player p) {
         for (InteractionHand h : InteractionHand.values()) if (p.getItemInHand(h).getItem() instanceof CameraItem) return p.getItemInHand(h);
@@ -66,14 +66,22 @@ public final class CameraClient {
 
     @SubscribeEvent
     public static void onTick(TickEvent.ClientTickEvent e) {
-        if (e.phase != TickEvent.Phase.END) return;
         Minecraft mc = Minecraft.getInstance();
+        if (e.phase == TickEvent.Phase.START) {
+            // 가운데 버튼(블록 고르기 키) = 플래시. 바닐라는 바라보는 블록이 없으면 이 키를 이벤트 없이 버리므로 먼저 꺼내 쓴다
+            while (on && mc.player != null && mc.screen == null && mc.options.keyPickItem.consumeClick()) {
+                flashOn = !flashOn;
+                mc.player.playSound(SoundEvents.UI_BUTTON_CLICK.value(), 0.3F, flashOn ? 2.0F : 1.4F);
+            }
+            return;
+        }
         useWasDown = mc.options.keyUse.isDown();
         if (flash > 0) flash--;
         if (cooldown > 0) cooldown--;
         if (on && (mc.player == null || camera(mc.player).isEmpty())) setOn(false);
         raiseO = raise;
         raise = on ? Math.min(1.0F, raise + 0.2F) : Math.max(0.0F, raise - 0.25F);
+        vfTicks = viewfinder() ? vfTicks + 1 : 0;
     }
 
     @SubscribeEvent
@@ -102,9 +110,7 @@ public final class CameraClient {
             useWasDown = true;
             mc.setScreen(new PhotoScreen(PhotoItem.id(held)));
         } else if (e.isPickBlock() && on) {
-            e.setCanceled(true);
-            flashOn = !flashOn;
-            p.playSound(SoundEvents.UI_BUTTON_CLICK.value(), 0.3F, flashOn ? 2.0F : 1.4F);
+            e.setCanceled(true);                          // (보통은 onTick에서 먼저 꺼내 씀)
         } else if (e.isAttack() && on) {
             e.setCanceled(true);
             e.setSwingHand(false);
@@ -250,7 +256,13 @@ public final class CameraClient {
     @SubscribeEvent
     public static void onGuiPost(RenderGuiEvent.Post e) {
         boolean vf = viewfinder();
-        if (!vf && flash == 0) return;
+        float pt = e.getPartialTick();
+        // 눈에 대는 순간: 올리는 끝 무렵 화면이 어두워졌다가 뷰파인더가 밝아짐
+        float r = raise(pt), dark = 0.0F;
+        if (on && !vf && r > 0.55F) dark = (r - 0.55F) / 0.45F;
+        else if (vf && vfTicks < 3) dark = 1.0F - (vfTicks + pt) / 3.0F;
+        dark = Math.max(0.0F, Math.min(1.0F, dark * dark * (3.0F - 2.0F * dark)));
+        if (!vf && flash == 0 && dark <= 0.0F) return;
         GuiGraphics g = e.getGuiGraphics();
         int w = g.guiWidth(), h = g.guiHeight();
         if (vf) {
@@ -278,6 +290,7 @@ public final class CameraClient {
             segText(g, date, x1 - m - L / 2 - 4, y1 - m - 14, WHITE);
             g.drawString(mc.font, String.format("x%.1f", zoom), x0 + m + L / 2 + 4, y1 - m - 13, WHITE, false);
         }
+        if (dark > 0.0F) g.fill(0, 0, w, h, ((int) (dark * 255.0F)) << 24);
         if (flash > 0) g.fill(0, 0, w, h, (Math.min(255, flash * (flashOn ? 50 : 70))) << 24 | 0xFFFFFF);
     }
 
@@ -286,5 +299,6 @@ public final class CameraClient {
         on = false;
         shoot = false;
         raise = raiseO = 0.0F;
+        vfTicks = 0;
     }
 }

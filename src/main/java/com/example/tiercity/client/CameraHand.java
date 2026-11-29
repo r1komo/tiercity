@@ -20,16 +20,27 @@ import org.joml.Vector3f;
 /**
  * 카메라 들기.
  * 1인칭: 평소에는 오른쪽 아래에서 렌즈를 앞으로 향해 들고(뒷면 화면이 보임), 뷰파인더를 켜면 0.25초에 걸쳐 눈앞으로 올린 뒤 화면이 뷰파인더로 바뀐다.
- * 3인칭: 평소에는 팔을 내리고 카메라는 가슴에 멘 모습, 뷰파인더 중에는 두 손으로 얼굴에 댄 자세(그림은 CameraLayer).
+ * 3인칭: 평소에는 두 손으로 배 앞에 받쳐 든 모습, 뷰파인더 중에는 두 손으로 눈앞에 댄 자세(그림은 CameraLayer).
  */
 public final class CameraHand implements IClientItemExtensions {
-    /** 두 팔을 얼굴 앞으로 모은 자세(머리 방향을 따라감). */
+    /** 두 손으로 눈앞에 댄 자세(손이 얼굴 앞 카메라 양옆에 닿게, 머리 방향을 따라감). */
     static final HumanoidModel.ArmPose RAISED = HumanoidModel.ArmPose.create("TIERCITY_CAMERA", true, (model, entity, arm) -> {
-        model.rightArm.xRot = model.head.xRot - 1.75F;
-        model.rightArm.yRot = model.head.yRot - 0.55F;
+        float pitch = Math.max(-0.9F, Math.min(0.9F, model.head.xRot));
+        model.rightArm.xRot = pitch - 2.3F;
+        model.rightArm.yRot = model.head.yRot - 0.36F;
         model.rightArm.zRot = 0.0F;
-        model.leftArm.xRot = model.head.xRot - 1.75F;
-        model.leftArm.yRot = model.head.yRot + 0.55F;
+        model.leftArm.xRot = pitch - 2.3F;
+        model.leftArm.yRot = model.head.yRot + 0.36F;
+        model.leftArm.zRot = 0.0F;
+    });
+
+    /** 평소: 두 손으로 배 앞에 받쳐 든 자세(팔꿈치를 살짝 굽혀 앞으로). */
+    static final HumanoidModel.ArmPose HOLD = HumanoidModel.ArmPose.create("TIERCITY_CAMERA_HOLD", true, (model, entity, arm) -> {
+        model.rightArm.xRot = -0.95F;
+        model.rightArm.yRot = -0.3F;
+        model.rightArm.zRot = 0.0F;
+        model.leftArm.xRot = -0.95F;
+        model.leftArm.yRot = 0.3F;
         model.leftArm.zRot = 0.0F;
     });
 
@@ -39,7 +50,7 @@ public final class CameraHand implements IClientItemExtensions {
     @Override
     public HumanoidModel.ArmPose getArmPose(LivingEntity e, InteractionHand hand, ItemStack stack) {
         if (hand != InteractionHand.MAIN_HAND || !(e instanceof Player)) return null;
-        return CameraLayer.raised(e) ? RAISED : HumanoidModel.ArmPose.EMPTY;
+        return CameraLayer.raised(e) ? RAISED : HOLD;
     }
 
     @Override
@@ -66,9 +77,12 @@ public final class CameraHand implements IClientItemExtensions {
                 .translate(-CENTER.x, -CENTER.y, -CENTER.z);
     }
 
-    /** 뷰파인더: 눈앞 가까이(뒷면이 시야를 거의 채움). */
+    /**
+     * 뷰파인더: 화면 가운데 눈높이(뒷면이 화면 절반쯤). 너무 가까이 가져오면 원근 때문에 늘어나 보이므로 이 거리에서 멈추고,
+     * 나머지는 CameraClient가 화면을 어둡게 했다가 뷰파인더로 바꿔 '눈에 댄' 느낌을 낸다.
+     */
     private static Matrix4f up() {
-        return new Matrix4f().translate(0.0F, -0.03F, -0.2F).rotateY((float) Math.PI).scale(0.5F)
+        return new Matrix4f().translate(0.0F, -0.07F, -0.48F).rotateY((float) Math.PI).scale(0.42F)
                 .translate(-CENTER.x, -CENTER.y, -CENTER.z);
     }
 

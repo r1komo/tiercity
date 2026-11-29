@@ -10,7 +10,7 @@
   },
   "spawners": {
     "monster": [], "creature": [], "ambient": [], "axolotls": [],
-    "underground_water_creature": [], "water_creature": [], "water_ambient": [], "misc": []
+    "underground_water_creature": [], "water_creature": [], "water_ambient": [{ "type": "tiercity:improved_fish", "weight": 10, "minCount": 2, "maxCount": 4 }], "misc": []
   },
   "spawn_costs": {},
   "carvers": {},

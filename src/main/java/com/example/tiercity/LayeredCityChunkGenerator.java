@@ -98,6 +98,7 @@ public class LayeredCityChunkGenerator extends ChunkGenerator {
                             if (s != null && !s.isAir()) {
                                 chunk.setBlockState(pos.set(wx, y, wz), s, false);
                                 if (s.is(Blocks.BARREL)) lootBarrel(chunk, params, seed, k, wx, y, wz);
+                                else if (Fixtures.isLocker(s)) lootLocker(chunk, seed, wx, y, wz);
                             }
                         }
                     }
@@ -168,6 +169,18 @@ public class LayeredCityChunkGenerator extends ChunkGenerator {
         chunk.setBlockEntityNbt(tag);
     }
 
+    /** 잠수함 보관함(캐비닛, 탄약 상자): 탄약과 전투식량이 많은 잠수함 루트. */
+    private static void lootLocker(ChunkAccess chunk, long seed, int x, int y, int z) {
+        CompoundTag tag = new CompoundTag();
+        tag.putString("id", TierCityMod.MODID + ":locker");
+        tag.putInt("x", x);
+        tag.putInt("y", y);
+        tag.putInt("z", z);
+        tag.putString("LootTable", TierCityMod.MODID + ":chests/submarine");
+        tag.putLong("LootTableSeed", CityLayout.hash(seed, x * 31 + y, z, 7404));
+        chunk.setBlockEntityNbt(tag);
+    }
+
     /** 장식 단계: 템플릿 구조물(.nbt)을 빈 땅에 놓는다. */
     @Override
     public void applyBiomeDecoration(WorldGenLevel level, ChunkAccess chunk, StructureManager structures) {
@@ -180,7 +193,33 @@ public class LayeredCityChunkGenerator extends ChunkGenerator {
 
     @Override public void buildSurface(WorldGenRegion region, StructureManager structures, RandomState random, ChunkAccess chunk) { }
 
-    @Override public void spawnOriginalMobs(WorldGenRegion region) { }
+    /** 수조 시설의 수조와 잠수함 독 물에 개량어를 놓는다(청크마다 몇 마리, 사라지지 않음). */
+    @Override
+    public void spawnOriginalMobs(WorldGenRegion region) {
+        net.minecraft.world.level.ChunkPos cp = region.getCenter();
+        CityLayout.Params p = TierCityConfig.params();
+        long seed = layoutSeed(region.getLevel().getChunkSource().randomState());
+        int cx = cp.getMiddleBlockX(), cz = cp.getMiddleBlockZ();
+        for (int k = 0; k < p.layers(); k++) {
+            if (!FacilityLayout.facilityLayer(p, k)) continue;
+            FacilityLayout.FacSite s = FacilityLayout.siteAt(p, seed, k, cx, cz);
+            if (s == null || (s.type != FacilityLayout.AQUARIUM && s.type != FacilityLayout.DOCK)) continue;
+            net.minecraft.util.RandomSource r = net.minecraft.util.RandomSource.create(CityLayout.hash(seed, cp.x, cp.z, 7405));
+            int tries = s.type == FacilityLayout.AQUARIUM ? 10 : 3, put = 0, max = s.type == FacilityLayout.AQUARIUM ? 5 : 2;
+            BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
+            for (int t = 0; t < tries && put < max; t++) {
+                pos.set(cp.getMinBlockX() + r.nextInt(16), s.base + 2 + r.nextInt(8), cp.getMinBlockZ() + r.nextInt(16));
+                if (!region.getFluidState(pos).is(net.minecraft.tags.FluidTags.WATER) || !region.getFluidState(pos.above()).is(net.minecraft.tags.FluidTags.WATER)) continue;
+                ImprovedFish f = TierCityMod.FISH.get().create(region.getLevel());
+                if (f == null) continue;
+                f.moveTo(pos.getX() + 0.5, pos.getY() + 0.2, pos.getZ() + 0.5, r.nextFloat() * 360.0F, 0.0F);
+                f.setPersistenceRequired();
+                f.finalizeSpawn(region, region.getCurrentDifficultyAt(pos), net.minecraft.world.entity.MobSpawnType.CHUNK_GENERATION, null, null);
+                region.addFreshEntityWithPassengers(f);
+                put++;
+            }
+        }
+    }
 
     @Override public int getGenDepth() { return CityLayout.HEIGHT; }
 

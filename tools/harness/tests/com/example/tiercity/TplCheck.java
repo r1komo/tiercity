@@ -11,10 +11,10 @@ public class TplCheck {
       CityLayout.Column c=CityLayout.column(P,seed,s.x(),s.z());
       if(CityLayout.block(seed,c,s.x(),s.y()-1,s.z()).isAir()) bad++;
     }
-    Set<String> viaChunks=new HashSet<>();
-    for(int cx=-6*176;cx<6*176;cx+=16) for(int cz=-6*176;cz<6*176;cz+=16)
-      for(TemplateSites.Spot s:TemplateSites.spotsNear(P,seed,cx,cz)) viaChunks.add(s.toString());
+    Set<String> viaChunks=new HashSet<>(); Set<String> roads=new HashSet<>(); int[] rb={0};
+    for(int cx=-6*TemplateSites.CELL;cx<6*TemplateSites.CELL;cx+=16) for(int cz=-6*TemplateSites.CELL;cz<6*TemplateSites.CELL;cz+=16)
+      for(TemplateSites.Spot s:TemplateSites.spotsNear(P,seed,cx,cz)){ if(s.road()){ roads.add(s.toString()); var cc=CityLayout.column(P,seed,s.x(),s.z()); if(CityLayout.block(seed,cc,s.x(),s.y()-1,s.z()).isAir()) rb[0]++; } else viaChunks.add(s.toString()); }
     System.out.printf("자리: 1층 %d, 2층 %d, 3층 %d, 4층 %d / 발밑이 공기 %d / 청크 조회와 일치 %b (%d vs %d)%n",
-      cnt[0],cnt[1],cnt[2],cnt[3],bad,direct.equals(viaChunks),direct.size(),viaChunks.size());
+      cnt[0],cnt[1],cnt[2],cnt[3],bad,direct.equals(viaChunks),direct.size(),viaChunks.size()); System.out.println("road wrecks "+roads.size()+" floating "+rb[0]);
   }
 }

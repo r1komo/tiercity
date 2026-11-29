@@ -14,10 +14,12 @@ public final class TierCityClientSetup {
     @SubscribeEvent
     public static void layers(EntityRenderersEvent.RegisterLayerDefinitions event) {
         event.registerLayerDefinition(HalftrackModel.LAYER, HalftrackModel::createLayer);
+        event.registerLayerDefinition(ImprovedFishRenderer.LAYER, ImprovedFishRenderer::createLayer);
     }
 
     @SubscribeEvent
     public static void renderers(EntityRenderersEvent.RegisterRenderers event) {
         event.registerEntityRenderer(TierCityMod.HALFTRACK.get(), HalftrackRenderer::new);
+        event.registerEntityRenderer(TierCityMod.FISH.get(), ImprovedFishRenderer::new);
     }
 }

@@ -1,0 +1,19 @@
+{
+ "variants": {
+  "facing=north": {
+   "model": "tiercity:block/chair"
+  },
+  "facing=east": {
+   "model": "tiercity:block/chair",
+   "y": 90
+  },
+  "facing=south": {
+   "model": "tiercity:block/chair",
+   "y": 180
+  },
+  "facing=west": {
+   "model": "tiercity:block/chair",
+   "y": 270
+  }
+ }
+}

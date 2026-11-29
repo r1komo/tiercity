@@ -22,6 +22,7 @@ import java.util.stream.Collectors;
 
 /**
  * 템플릿 구조물 배치: data/tiercity/structures/{ruins|city|facility|summit}/*.nbt 를 그 층의 빈 땅(TemplateSites)에 놓는다.
+ * 큰길 위 차량 잔해는 {층}_road 폴더(길 방향으로 돌려 차선에 놓음).
  * 청크마다 그 청크 안에 들어오는 부분만 놓는다(청크 경계를 넘는 템플릿도 이어진다). 공기는 무시(주변 땅을 깎지 않음).
  * 모드팩이나 데이터팩으로 .nbt 를 더 넣으면 자동으로 섞여 나온다(구조물 블록으로 저장한 것 그대로).
  */
@@ -54,7 +55,7 @@ final class TemplatePlacer {
         BoundingBox box = new BoundingBox(cp.getMinBlockX(), level.getMinBuildHeight(), cp.getMinBlockZ(),
                 cp.getMaxBlockX(), level.getMaxBuildHeight() - 1, cp.getMaxBlockZ());
         for (TemplateSites.Spot s : spots) {
-            List<ResourceLocation> list = templates(mgr, LayeredCityChunkGenerator.lootTable(p, s.k()));
+            List<ResourceLocation> list = templates(mgr, LayeredCityChunkGenerator.lootTable(p, s.k()) + (s.road() ? "_road" : ""));
             if (list.isEmpty()) continue;
             StructureTemplate t = mgr.getOrCreate(list.get(s.pick() % list.size()));
             Vec3i size = t.getSize();

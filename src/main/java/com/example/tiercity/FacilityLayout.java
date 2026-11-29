@@ -315,6 +315,9 @@ final class FacilityLayout {
      * 안에는 천장 크레인(주행 보, 거더, 갈고리), 매달린 등(대부분 꺼짐), 기계 줄. 긴 벽과 짧은 벽 가운데에 출입구.
      */
     static final class Hall extends Landmarks.Piece {
+        @Override
+        int apronY() { return base; }
+
         static final int TOOTH = 12, TOOTH_H = 4;
         int base, H, axis, id, crane, hookB;
         double dmg;
@@ -411,6 +414,9 @@ final class FacilityLayout {
 
     /** 굴뚝: 네모난 받침 위로 위로 갈수록 가늘어지는 속 빈 원통, 꼭대기는 그을음으로 검다. */
     static final class Stack extends Landmarks.Piece {
+        @Override
+        int apronY() { return base; }
+
         int cx, cz, h, base;
 
         @Override
@@ -448,6 +454,9 @@ final class FacilityLayout {
 
     /** 원통형 저장 탱크: 띠 무늬 벽, 낮은 돔 지붕, 한쪽에 드나드는 문, 군데군데 녹슬어 뚫린 자리. */
     static final class Tank extends Landmarks.Piece {
+        @Override
+        int apronY() { return base; }
+
         int cx, cz, r, h, base, door, id;
 
         @Override
@@ -533,7 +542,11 @@ final class FacilityLayout {
 
     // ---------------- 화물 야적장, 화물열차 ----------------
     static final int CAR = 10;   // 차량 9칸 + 연결기 1칸
-    static final int LOCO = 0, BOXCAR = 1, TANKCAR = 2, GONDOLA = 3, FLATCAR = 4;
+    static final int LOCO = 0, BOXCAR = 1, TANKCAR = 2, GONDOLA = 3, FLATCAR = 4, TENDER = 5;
+    private static final BlockState BOILER = Blocks.POLISHED_BLACKSTONE.defaultBlockState();
+    private static final BlockState SMOKEBOX = Blocks.BLACK_CONCRETE.defaultBlockState();
+    private static final BlockState BRASS = Blocks.WAXED_CUT_COPPER.defaultBlockState();
+    private static final BlockState BUFFER = Blocks.RED_TERRACOTTA.defaultBlockState();
 
     private static void yard(Ctx c, int x0, int z0, int x1, int z1) {
         int w = x1 - x0 + 1, d = z1 - z0 + 1;
@@ -563,6 +576,9 @@ final class FacilityLayout {
 
     /** 화물 야적장: 자갈 바닥에 나란한 철로 여러 줄과 멈춰 선 화차들, 가장자리에 조명탑. */
     static final class Yard extends Landmarks.Piece {
+        @Override
+        int apronY() { return base; }
+
         int base, id, axis, nt;
 
         @Override
@@ -631,27 +647,25 @@ final class FacilityLayout {
 
     /**
      * 화차 한 칸의 블록. s = trainSlot 결과, cl = 선로 중심에서의 가로 거리(-1..1), rel = 선로 높이(1)부터.
-     * 기관차(앞 덮개 + 운전실), 유개 화차(문이 열린 것도 있음), 탱크 화차, 무개 화차(석탄/돌 실음), 평판 화차(컨테이너).
+     * 증기 기관차(+ 석탄차), 유개 화차(문이 열린 것도 있음), 탱크 화차, 무개 화차(석탄/돌 실음), 평판 화차(컨테이너).
      */
     static BlockState carBlock(long seed, int key, int[] s, int cl, int rel) {
         int p = s[2];
         if (p == CAR - 1) return rel == 2 && cl == 0 && s[1] < s[3] - 1 ? STEEL : null;   // 연결기
+        boolean loco0 = CityLayout.hash01(seed, key, s[0], 9531) < 0.75;
+        if (s[1] == 0 && loco0) return locomotive(p, cl, rel);
         if (rel == 1) return cl != 0 && (p == 1 || p == 2 || p == 6 || p == 7) ? WHEEL : null;
         if (rel == 2) return STEEL;
-        int type = s[1] == 0 && CityLayout.hash01(seed, key, s[0], 9531) < 0.75 ? LOCO
+        int type = s[1] == 1 && loco0 && s[3] > 1 ? TENDER
                 : 1 + CityLayout.rand(seed, key * 31 + s[0], s[1], 9530, 4);
         int var = CityLayout.rand(seed, key * 17 + s[0], s[1], 9532, 4);
         boolean edge = cl != 0 || p == 0 || p == CAR - 2;
         switch (type) {
-            case LOCO:
-                if (p <= 4) {
-                    if (rel > 4) return null;
-                    return p == 0 && cl == 0 && rel == 4 ? Fixtures.headlight() : LOCO_BODY;          // 앞 덮개와 전조등
-                }
-                if (rel == 7) return STEEL;
-                if (rel > 7 || !edge) return null;
-                if (rel == 5 && ((cl != 0 && p >= 6 && p <= 7) || (p == 5 && cl == 0))) return GLASS;
-                return LOCO_BODY;
+            case TENDER:                                                                   // 석탄차: 낮은 벽 안에 석탄 더미
+                if (rel > 5) return null;
+                if (edge) return rel == 5 ? (cl != 0 && p % 2 == 0 ? STEEL : null) : LOCO_BODY;
+                if (rel == 3) return LOAD;
+                return rel == 4 && cl == 0 && p >= 2 && p <= 6 ? LOAD : null;
             case BOXCAR:
                 if (rel == 6) return CAR_ROOF;
                 if (rel > 6) return null;
@@ -672,6 +686,50 @@ final class FacilityLayout {
                 if (rel <= 5 && var < 2 && p >= 1 && p <= 7) return BOX_COLORS[CityLayout.rand(seed, key + s[1], s[0], 9533, BOX_COLORS.length)];
                 return null;
         }
+    }
+
+    /**
+     * 증기 기관차(앞 p 0 → 뒤 p 8, 폭 3): 앞 배장기(철창)와 붉은 완충 보, 전조등, 검은 연실과 둥근 보일러(청동 띠),
+     * 굴뚝·증기 돔, 큰 동륜 세 쌍(2칸 높이)과 앞뒤 작은 바퀴, 지붕이 보일러 위까지 나온 운전실(앞·옆·뒤 창, 옆 출입구).
+     */
+    private static BlockState locomotive(int p, int cl, int rel) {
+        boolean side = cl != 0;
+        if (rel == 1) {
+            if (p == 0) return GRILL;                                                      // 배장기
+            if (side && (p == 1 || p == 3 || p == 4 || p == 5 || p == 7)) return WHEEL;
+            return null;
+        }
+        if (rel == 2) {
+            if (p == 0) return BUFFER;
+            if (side && p >= 3 && p <= 5) return WHEEL;                                   // 큰 동륜
+            return STEEL;
+        }
+        if (p == 0) return cl == 0 && rel == 3 ? STEEL : cl == 0 && rel == 4 ? Fixtures.headlight() : null;
+        if (p <= 5) {                                                                      // 보일러
+            if (rel == 3 || rel == 4) {
+                if (p == 1) return cl == 0 && rel == 4 ? BRASS : SMOKEBOX;
+                return p == 3 && side ? BRASS : BOILER;
+            }
+            if (rel == 5) {
+                if (side) return null;
+                return p == 1 ? SMOKEBOX : p == 3 ? BRASS : BOILER;
+            }
+            if (cl == 0 && p == 2 && (rel == 6 || rel == 7)) return rel == 7 ? SMOKEBOX : BOILER;   // 굴뚝
+            if (cl == 0 && p == 4 && rel == 6) return BRASS;                                         // 증기 돔
+            if (p == 5 && rel == 7) return CAR_ROOF;                                                 // 운전실 지붕 차양
+            return null;
+        }
+        // 운전실(p 6..8)
+        if (rel == 7) return CAR_ROOF;
+        if (rel > 7) return null;
+        if (p == 6) {                                                                      // 앞벽: 가운데는 보일러 뒤판
+            if (cl == 0) return rel <= 4 ? BOILER : rel == 5 ? GLASS : LOCO_BODY;
+            return rel == 5 ? GLASS : LOCO_BODY;
+        }
+        if (p == 8) return rel == 5 && cl == 0 ? GLASS : LOCO_BODY;                       // 뒷벽
+        if (!side) return null;                                                            // 안(서 있을 수 있음)
+        if (p == 7 && (rel == 3 || rel == 4)) return null;                                // 옆 출입구
+        return rel == 5 ? GLASS : LOCO_BODY;
     }
 
     // ---------------- 큰길 위 철로 ----------------
@@ -993,6 +1051,15 @@ final class FacilityLayout {
         return s != null && s.contains(x, z) ? s : null;
     }
 
+    /** 시설층 랜드마크(기차역 제외) 둘레 d칸(1..D)의 비탈 윗면. 없으면 MIN_VALUE. */
+    static int apron(CityLayout.Params p, long seed, int k, int x, int z, int D) {
+        if (!facilityLayer(p, k)) return Integer.MIN_VALUE;
+        FacSite s = site(p, seed, k, Math.floorDiv(x, CELL), Math.floorDiv(z, CELL));
+        if (s == null || s.type == STATION) return Integer.MIN_VALUE;
+        int d = Math.max(Math.max(s.x0 - x, x - s.x1), Math.max(s.z0 - z, z - s.z1));
+        return d <= 0 || d > D ? Integer.MIN_VALUE : s.base - d;
+    }
+
     static boolean overlapsSite(CityLayout.Params p, long seed, int k, int x0, int z0, int x1, int z1, int margin) {
         if (!facilityLayer(p, k)) return false;
         for (int i = Math.floorDiv(x0 - margin, CELL); i <= Math.floorDiv(x1 + margin, CELL); i++) {
@@ -1205,9 +1272,18 @@ final class FacilityLayout {
             Blocks.ORANGE_TERRACOTTA.defaultBlockState(), Blocks.CYAN_TERRACOTTA.defaultBlockState(), Blocks.OCHRE_FROGLIGHT.defaultBlockState(),
             Blocks.WAXED_WEATHERED_CUT_COPPER.defaultBlockState(), Blocks.COAL_BLOCK.defaultBlockState()};
 
+    private static final BlockState COPPER = Blocks.WAXED_OXIDIZED_COPPER.defaultBlockState();
+    private static final BlockState POT = Blocks.DECORATED_POT.defaultBlockState();
+    private static final BlockState CRYSTAL = Blocks.AMETHYST_CLUSTER.defaultBlockState();
+    private static final BlockState SKULL = Blocks.SKELETON_SKULL.defaultBlockState();
+    private static final BlockState PLAQUE = Blocks.BLACK_CONCRETE.defaultBlockState();
+    private static final BlockState GILT = Blocks.GOLD_BLOCK.defaultBlockState();
+
     /**
-     * 박물관: 3단 기단 위 흰 석조 건물, 정면(v+)에 기둥 열과 박공지붕 현관과 넓은 계단.
-     * 가운데 홀(천창 아래)에 뼈 블록으로 된 커다란 공룡 골격, 양쪽 전시실에 유리 덮개 진열대가 줄지어 있다.
+     * 박물관: 3단 기단 위 흰 석조 건물, 정면(v+)에 기둥 열과 박공지붕 현관과 넓은 계단, 정문 위 검은 이름판.
+     * 지붕 둘레에 난간, 가운데 홀 위에 청동 갈빗대 유리 돔(꼭대기 첨탑, 아래로 매단 등).
+     * 가운데 홀: 뼈 블록 공룡 골격(둘레 차단 기둥, 앞뒤 긴 의자), 기둥 회랑, 앞뒤 2층 회랑과 계단, 천장에 매단 고래 골격.
+     * 양쪽 전시실: 유리 덮개 진열대·흉상·항아리·광물 진열대가 줄지어 있고, 벽에는 설명판과 벽등.
      */
     private static BlockState museum(long seed, FacSite s, int x, int y, int z) {
         int u = s.lu(x, z), v = s.lv(x, z), rel = y - s.base;
@@ -1234,14 +1310,34 @@ final class FacilityLayout {
         }
         int H = 22;
         boolean wall = au == 52 || av == 36;
-        if (r > H + 1) return null;
-        if (r == H + 1) return wall ? MACH_TOP : null;
+        if (r > H) {
+            int dr = r - H;
+            if (wall) {                                                                   // 처마 돌림띠와 지붕 난간
+                if (dr == 1 || dr == 3) return MACH_TOP;
+                if (dr == 2) return Math.floorMod(av == 36 ? u : v, 2) == 0 ? POST : null;
+                return null;
+            }
+            // 가운데 돔: 반지름 12, 십자·대각선 청동 갈빗대, 나머지 유리. 꼭대기에 첨탑
+            double dd = Math.sqrt(u * u + v * v + dr * dr);
+            if (dd >= 11.0 && dd < 12.0) return (u == 0 || v == 0 || au == av) ? COPPER : GLASS;
+            if (u == 0 && v == 0) {
+                if (dr == 12) return COPPER;
+                if (dr == 13) return POST;
+                if (dr == 14) return Blocks.LIGHTNING_ROD.defaultBlockState();
+                if (dr >= 3 && dr <= 10) return CHAIN;                                    // 돔에서 내려오는 등줄
+            }
+            return null;
+        }
         if (r == H) {
-            if (au <= 14 && av <= 10) return CityLayout.hash01(seed, x, z, 9601) < 0.2 ? null : GLASS;   // 천창
-            return CityLayout.noise(seed, x, z, 9.0, 9602 + (s.id & 255)) > 0.85 ? null : FLOOR_B;
+            if (u * u + v * v < 121) {                                                    // 돔 아래는 뚫림(등줄만)
+                return u == 0 && v == 0 ? CHAIN : null;
+            }
+            return CityLayout.noise(seed, x, z, 9.0, 9602 + (s.id & 255)) > 0.85 && u * u + v * v > 196 ? null : FLOOR_B;
         }
         if (wall) {
             if (v == 36 && au <= 4 && r <= 9) return null;                                // 정문
+            if (v == 36 && au <= 7 && r >= 11 && r <= 12) return r == 12 && (au == 2 || au == 5) ? GILT : PLAQUE;   // 이름판
+            if (v == 36 && au <= 8 && (r == 10 || r == 13)) return MACH_TOP;
             int along = av == 36 ? u : v;
             if (Math.floorMod(along, 8) == 0) return CALC;
             if (r >= 8 && r <= 17 && Math.floorMod(along, 8) >= 3 && Math.floorMod(along, 8) <= 5) {
@@ -1255,13 +1351,75 @@ final class FacilityLayout {
             if (r == H - 2) return pendant(CityLayout.hash01(seed, x, z, 9604) < 0.3);
         }
         if (au == 22) return av <= 3 && r <= 8 ? null : (r < H ? WHITE : null);          // 전시실 칸막이
-        if (au < 22) return skeleton(u, v, r);
-        // 전시실 진열대(유리 덮개)
-        if (au >= 27 && au <= 49 && av <= 30 && Math.floorMod(u, 6) == 1 && Math.floorMod(v, 8) == 4) {
-            if (r == 1) return FLOOR_B;
-            if (r == 2) return EXHIBITS[CityLayout.rand(seed, s.id + u, v, 9605, EXHIBITS.length)];
-            if (r == 3) return GLASS;
+        if (au < 22) {
+            if (u == 0 && v == 0 && r == H - 1) return CHAIN;
+            if (u == 0 && v == 0 && r == H - 2) return pendant(true);                     // 돔 아래 큰 등
+            BlockState hb = museumHall(u, v, r, H);
+            return hb != null ? hb : skeleton(u, v, r);
         }
+        // 전시실: 진열대 종류(유리 덮개 2, 흉상, 항아리, 광물)
+        if (au >= 27 && au <= 49 && av <= 30 && Math.floorMod(u, 6) == 1 && Math.floorMod(v, 8) == 4) {
+            int kind = CityLayout.rand(seed, s.id + u * 7, v, 9606, 5);
+            if (r == 1) return FLOOR_B;
+            switch (kind) {
+                case 2: return r == 2 ? MACH_TOP : r == 3 ? CALC : r == 4 ? SKULL : null;   // 흉상(머리뼈 받침)
+                case 3: return r == 2 ? POT : null;                                          // 옛 항아리
+                case 4: return r == 2 ? CRYSTAL : r == 3 ? GLASS : null;                     // 광물
+                default:
+                    if (r == 2) return EXHIBITS[CityLayout.rand(seed, s.id + u, v, 9605, EXHIBITS.length)];
+                    return r == 3 ? GLASS : null;
+            }
+        }
+        // 벽 설명판(검은 판)과 그 위 벽등
+        boolean sideWall = au == 51 && av <= 33 && Math.floorMod(v, 8) == 0;
+        boolean endWall = av == 35 && au >= 26 && au <= 50 && Math.floorMod(u, 8) == 0;
+        if (sideWall || endWall) {
+            if (r == 4 || r == 5) return PLAQUE;
+            if (r == 7) return Fixtures.wallSconce();
+        }
+        return null;
+    }
+
+    /**
+     * 가운데 홀 구조물(골격 말고): 기둥 회랑(v ±9), 앞뒤 2층 회랑(|v| 27~35, 높이 10)과 난간, u 16~20의 계단(반 블록씩),
+     * 골격 둘레 차단 기둥, 긴 의자, 뒤쪽 천장에 사슬로 매단 고래 골격.
+     */
+    private static BlockState museumHall(int u, int v, int r, int H) {
+        int au = Math.abs(u), av = Math.abs(v);
+        // 매단 고래 골격(뒤쪽 v -20 줄, 높이 15 중심)
+        int wv = v + 20, aw = Math.abs(wv);
+        if (aw <= 4 && u >= -19 && u <= 18) {
+            if (wv == 0 && (u == -10 || u == 0 || u == 9) && r >= 16 && r < H) return CHAIN;
+            if (wv == 0 && r == 15 && u >= -16 && u <= 12) return BONE;                  // 등뼈
+            if (Math.floorMod(u, 3) == 0 && u >= -9 && u <= 6 && aw >= 1 && aw <= 3) {      // 갈비뼈(아래로 굽음)
+                if (r == 15 - aw || (aw == 3 && r >= 11 && r <= 12)) return BONE;
+            }
+            if (u >= 13 && u <= 17 && aw <= 1 && (r == 14 || r == 15)) return BONE;        // 머리
+            if (u >= 13 && u <= 18 && wv == 0 && r == 12) return BONE;                    // 아래턱
+            if (u == -18 && aw <= 3 && r == 15) return BONE;                              // 꼬리지느러미
+            if (u == -17 && wv == 0 && r == 15) return BONE;
+        }
+        // 계단(앞뒤 모두): |v| 7에서 26까지 두 칸에 한 칸씩 올라 2층 회랑(10)에 닿는다
+        if (u >= 16 && u <= 20 && av >= 7 && av <= 26) {
+            int full = (av - 6) / 2;
+            boolean half = (av - 6) % 2 == 1;
+            if (r <= full) return STONE_B;
+            if (half && r == full + 1) return RAMP_SLAB;
+            return null;
+        }
+        // 2층 회랑과 난간
+        if (av >= 27 && av <= 35 && r == 10) return FLOOR_B;
+        if (av == 27 && r == 11) return POST;
+        if (av >= 27 && av <= 35 && r == 9 && (au == 8 || au == 0)) return MACH_TOP;      // 회랑 받침 보
+        if (av == 27 && (au == 8 || au == 0) && r < 9) return CALC;                       // 회랑 기둥
+        // 기둥 회랑
+        if (av == 9 && (au == 6 || au == 13)) {
+            if (r == 1 || r == H - 1) return MACH_TOP;
+            if (r < H) return CALC;
+        }
+        // 골격 둘레 차단 기둥, 앞뒤 긴 의자
+        if (r == 1 && av == 7 && au <= 15 && Math.floorMod(u, 3) == 0) return POST;
+        if (r == 1 && av == 13 && au <= 11 && Math.floorMod(u, 4) != 0) return RAMP_SLAB;
         return null;
     }
 
@@ -1350,7 +1508,7 @@ final class FacilityLayout {
             int sub = submarine(u, v, rel);
             if (sub == 1) return MONO;
             if (sub == 2) return WHEEL;
-            if (sub == 3) return null;                                                       // 잠수함 안(공기)
+            if (sub == 3) return subInterior(seed, s, x, z, u, v, rel);                     // 잠수함 안(가구, 공기)
             if (sub == 4) return STEEL;                                                      // 선실 바닥
             return rel <= 8 ? WATER : null;
         }
@@ -1362,6 +1520,83 @@ final class FacilityLayout {
             if (rel <= 16) return POST;
             if (rel == 17) return Fixtures.floodLight(CityLayout.hash01(seed, x, z, 9621) < 0.3);
             if (rel == 18) return LAMP_CAP;
+        }
+        return null;
+    }
+
+    /** 지역 방향(0 +v, 1 -v, 2 +u, 3 -u)을 월드 방향 번호(0 남, 1 북, 2 동, 3 서)로. */
+    private static int fdir(FacSite s, int local) {
+        switch (local) {
+            case 0: return s.ux ? 0 : 2;
+            case 1: return s.ux ? 1 : 3;
+            case 2: return s.ux ? 2 : 0;
+            default: return s.ux ? 3 : 1;
+        }
+    }
+
+    /**
+     * 잠수함 안: 바닥(rel 3) 위 통로(v 0)를 따라 뒤에서부터 기관실(엔진 두 대), 침실(양쪽 벽에 2층 침대, 사이사이 캐비닛),
+     * 해치 아래 사다리, 식당(식탁과 의자), 함교 아래 조종실(조종 패널·의자·잠망경), 창고(캐비닛 두 단과 탄약 상자), 앞 어뢰실.
+     * 천장에는 배관 두 줄과 형광등(대부분 꺼짐). 캐비닛과 탄약 상자는 잠수함 루트(탄약·전투식량 많음).
+     */
+    private static BlockState subInterior(long seed, FacSite s, int x, int z, int u, int v, int rel) {
+        int av = Math.abs(v);
+        int toAisle = fdir(s, v > 0 ? 1 : 0), fromAisle = fdir(s, v > 0 ? 0 : 1);
+        // 해치 사다리(위로 나감)와 그 뒤 기둥
+        if (v == 0 && u == -9 && rel >= 4 && rel <= 11) return Fixtures.ladder(fdir(s, 3));
+        if (v == 0 && u == -8 && rel >= 4 && rel <= 10) return STEEL;
+        // 천장 배관과 형광등
+        if (rel == 9 && av == 2 && u >= -40 && u <= 44) return Fixtures.pipeS(s.ux ? 0 : 2);
+        if (rel == 10 && v == 0 && Math.floorMod(u, 7) == 3 && u >= -42 && u <= 44 && u != -9 && u != 10) {
+            return Fixtures.ceilingLight(CityLayout.hash01(seed, x, z, 9631) < 0.3);
+        }
+        if (rel < 4) return null;
+        // 기관실(뒤): 엔진 두 대
+        if (u >= -44 && u <= -31) {
+            if (av == 2 && rel <= 5 && u >= -42 && u <= -33) return rel == 5 ? MACH_TOP : MACH;
+            if (av == 2 && rel == 6 && Math.floorMod(u, 3) == 0 && u >= -42 && u <= -33) return Fixtures.pipeS(1);
+            return null;
+        }
+        // 침실: 양쪽 벽에 2층 침대, 다섯 칸마다 캐비닛
+        if (u >= -28 && u <= -12) {
+            if (av == 3 && (rel == 4 || rel == 5)) {
+                if (Math.floorMod(u + 28, 6) == 5) return rel == 4 ? Fixtures.cabinet(toAisle) : null;
+                return Fixtures.bunk(rel == 5, toAisle);
+            }
+            return null;
+        }
+        // 해치 주변: 캐비닛과 탄약 상자
+        if (u >= -11 && u <= -7) {
+            if (av == 3 && rel == 4 && u != -9) return Fixtures.cabinet(toAisle);
+            if (av == 2 && rel == 4 && u == -11) return Fixtures.ammoCrate(toAisle);
+            return null;
+        }
+        // 식당: 가운데 긴 식탁, 양옆 의자, 벽에 캐비닛
+        if (u >= -5 && u <= 4) {
+            if (rel != 4) return null;
+            if (v == 0 && u >= -4 && u <= 1) return Fixtures.messTable();
+            if (av == 1 && u >= -4 && u <= 1 && Math.floorMod(u, 2) == 0) return Fixtures.chair(toAisle);
+            if (av == 3 && u >= 2) return Fixtures.cabinet(toAisle);
+            return null;
+        }
+        // 조종실(함교 아래): 벽 쪽 조종 패널, 그 앞 의자, 가운데 잠망경
+        if (u >= 6 && u <= 18) {
+            if (v == 0 && u == 12 && rel >= 4 && rel <= 10) return rel == 4 ? MACH : POST;
+            if (av == 3 && rel == 4 && u >= 7 && u <= 17 && u != 12) return Fixtures.console(toAisle);
+            if (av == 2 && rel == 4 && (u == 8 || u == 15)) return Fixtures.chair(fromAisle);
+            return null;
+        }
+        // 창고: 캐비닛 두 단, 바닥에 탄약 상자
+        if (u >= 21 && u <= 36) {
+            if (av == 3 && (rel == 4 || rel == 5) && Math.floorMod(u, 4) != 0) return Fixtures.cabinet(toAisle);
+            if (av == 2 && rel == 4 && Math.floorMod(u, 4) == 1) return Fixtures.ammoCrate(toAisle);
+            return null;
+        }
+        // 어뢰실(앞): 어뢰관 두 줄과 탄약 상자
+        if (u >= 39 && u <= 47) {
+            if (av == 1 && rel == 6) return Fixtures.pipeL(s.ux ? 0 : 2);
+            if (av == 2 && rel == 4 && Math.floorMod(u, 3) == 0) return Fixtures.ammoCrate(toAisle);
+            return null;
         }
         return null;
     }
@@ -1451,6 +1686,9 @@ final class FacilityLayout {
 
     /** 컨테이너 야적장: 8x3x3 컨테이너가 줄지어 1~3단으로 쌓여 있고, 세 줄마다 통로. */
     static final class Boxes extends Landmarks.Piece {
+        @Override
+        int apronY() { return base; }
+
         int base, id;
 
         @Override

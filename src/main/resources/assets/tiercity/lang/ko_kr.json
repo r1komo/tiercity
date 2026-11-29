@@ -86,5 +86,18 @@
   "tiercity.camera.delete": "지우기",
   "tiercity.camera.empty": "아직 찍은 사진이 없다.",
   "tiercity.camera.full": "필름이 다 찼다. 웅크려 우클릭해서 사진을 지우자.",
-  "tiercity.camera.no_paper": "인화하려면 종이가 필요하다."
+  "tiercity.camera.no_paper": "인화하려면 종이가 필요하다.",
+  "entity.tiercity.improved_fish": "개량어",
+  "item.tiercity.improved_fish": "개량어",
+  "item.tiercity.cooked_improved_fish": "구운 개량어",
+  "item.tiercity.improved_fish_bucket": "개량어 양동이",
+  "item.tiercity.improved_fish_spawn_egg": "개량어 생성 알",
+  "item.tiercity.warm_soup": "따뜻한 수프",
+  "block.tiercity.bunk_bed": "2층 침대",
+  "block.tiercity.cabinet": "철제 캐비닛",
+  "block.tiercity.ammo_crate": "탄약 상자",
+  "block.tiercity.mess_table": "식탁",
+  "block.tiercity.chair": "의자",
+  "block.tiercity.console": "조종 패널",
+  "container.tiercity.locker": "보관함"
 }

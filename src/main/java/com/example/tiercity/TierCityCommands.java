@@ -38,6 +38,15 @@ public final class TierCityCommands {
                         .then(Commands.literal("core").executes(ctx -> locate(ctx.getSource(), true, FacilityLayout.CORE, "core")))));
     }
 
+    /** (x, z)의 k층에서 서 있을 수 있는 높이(장식·돌무더기·눈 포함). 판이 없으면 fallback. */
+    private static int standY(CityLayout.Params p, long seed, int k, int x, int z, int fallback) {
+        CityLayout.Column c = CityLayout.column(p, seed, x, z);
+        if (k >= c.layers().length || c.layers()[k] == null) return fallback;
+        DistrictLayout.Decor d = c.decor()[k];
+        if (d != null && d.st == null) return d.standY();
+        return d != null ? Math.max(d.standY(), fallback) : c.layers()[k].standY();
+    }
+
     private static int locate(CommandSourceStack source, boolean facility, int type, String key) {
         ServerLevel level = source.getLevel();
         if (!(level.getChunkSource().getGenerator() instanceof LayeredCityChunkGenerator)) {
@@ -65,11 +74,13 @@ public final class TierCityCommands {
                         if (s != null) { anySite++; if (s.type >= 0 && s.type < byType.length) byType[s.type]++; }
                         if (s == null || s.type != type) continue;
                         // 구조물 바깥 서쪽 가장자리 앞(블록 속에 갇히지 않게)
-                        sx = s.x0 - 3; sy = s.base + 1; sz = s.cz;
+                        sx = s.x0 - 3; sz = s.cz; sy = standY(params, seed, 2, sx, sz, s.base + 1);
                     } else {
                         Landmarks.Site s = Landmarks.site(params, seed, 1, i, j);
                         if (s == null || s.type != type) continue;
-                        sx = s.cx; sy = s.base + 1; sz = s.cz;
+                        // 정면 계단 앞 바깥 땅(기초 속으로 들어가지 않게)
+                        int[] w = s.world(0, s.hv + 4);
+                        sx = w[0]; sz = w[1]; sy = standY(params, seed, 1, sx, sz, s.base + 1);
                     }
                     double d = Math.hypot(sx - pos.x, sz - pos.z);
                     if (d < bestD) { bestD = d; bx = sx; by = sy; bz = sz; }

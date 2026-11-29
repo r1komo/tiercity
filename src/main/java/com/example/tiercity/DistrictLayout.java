@@ -24,7 +24,7 @@ final class DistrictLayout {
     static final double WARP_MAX = 55;       // 바깥쪽에서 도로가 격자를 벗어나 휘는 정도
     static final double WARP_CELL = 300;
     static final double ROAD_DROP = 0.18;    // 도로 한 구간이 없는 확률(구획이 합쳐져 보임)
-    static final int LIGHT_STEP = 12;        // 큰길 가로등 간격(양쪽 모두)
+    static final int LIGHT_STEP = 30;        // 큰길 가로등 간격(양쪽 모두)
     static final int POLE_H = 8;
     static final int CRATER_CELL = 40;
     static final int PILE_CELL = 28;
@@ -69,6 +69,7 @@ final class DistrictLayout {
         int top;
         int surface = S_DECK;
         int pile;            // 윗면 위 돌무더기 높이
+        int fill;            // 돌무더기 재질: 0 잔해, 1 포장(골목, 2층), 2 자갈(골목, 시설층)
         int light = L_NONE;
         int lightH;          // 부러진 기둥 높이
         Landmarks.Struct st; // 이 컬럼을 덮는 구조물(건물, 석상, 사원, 공군 기지)
@@ -256,6 +257,9 @@ final class DistrictLayout {
         int[][] doors = new int[0][];         // 다리 출입구 {x0, z0, x1, z1, y}
 
         @Override
+        int apronY() { return base; }
+
+        @Override
         public BlockState block(long seed, int x, int y, int z, int deckTop) {
             return style == APARTMENT ? apartmentBlock(seed, this, x, y, z, deckTop) : buildingBlock(seed, this, x, y, z, deckTop);
         }
@@ -327,8 +331,11 @@ final class DistrictLayout {
 
     /** 부지 사이의 골목(쪼갠 틈). axis 0: 틈이 x 방향으로 벌어짐(골목은 z 방향으로 뻗음). */
     static final class Alley extends Landmarks.Piece {
-        int axis, gap;
+        int axis, gap, base = Integer.MIN_VALUE;
         Fx[] fx = new Fx[0];
+
+        /** 골목 바닥은 구획 기초 높이 - 1로 평평하게 메움(건물 바닥보다 한 칸 낮음). */
+        @Override int apronY() { return base; }
 
         @Override public BlockState block(long seed, int x, int y, int z, int deckTop) { return null; }
         @Override public int maxY() { return 0; }
@@ -383,6 +390,25 @@ final class DistrictLayout {
                     }
                 }
             }
+        }
+
+        /** 둘레 비탈: 바닥 높이가 있는 구조물에서 d칸(1..D) 떨어진 곳의 비탈 윗면 중 가장 높은 것(없으면 MIN_VALUE). */
+        int apron(int x, int z, int D) {
+            if (buckets == null) return Integer.MIN_VALUE;
+            int best = Integer.MIN_VALUE;
+            for (int i = Math.max(0, Math.floorDiv(x - D, 16) - bx0); i <= Math.min(nbx - 1, Math.floorDiv(x + D, 16) - bx0); i++) {
+                for (int j = Math.max(0, Math.floorDiv(z - D, 16) - bz0); j <= Math.min(nbz - 1, Math.floorDiv(z + D, 16) - bz0); j++) {
+                    java.util.ArrayList<Landmarks.Piece> l = buckets[i + j * nbx];
+                    if (l == null) continue;
+                    for (Landmarks.Piece pc : l) {
+                        int y = pc.apronY();
+                        if (y == Integer.MIN_VALUE) continue;
+                        int d = Math.max(1, Math.max(Math.max(pc.x0 - x, x - pc.x1), Math.max(pc.z0 - z, z - pc.z1)));
+                        if (d <= D) best = Math.max(best, y - d);
+                    }
+                }
+            }
+            return best;
         }
 
         /** (x, z)에서 r 이내에 있는 건물 중 가장 가까운 거리(없으면 큰 값). */
@@ -473,6 +499,7 @@ final class DistrictLayout {
         pieces.addAll(c.alleys);
         lot.index(pieces, lx0 - 2, lz0 - 2, lx1 + 2, lz1 + 2);
         for (Alley al : c.alleys) furnishAlley(c, lot, al);
+        linkAlleys(c, lot);
         lot.alleys = c.alleys.toArray(new Alley[0]);
         return lot;
     }
@@ -522,7 +549,7 @@ final class DistrictLayout {
 
     private static void addAlley(Ctx c, int x0, int z0, int x1, int z1, int axis, int gap) {
         Alley a = new Alley();
-        a.x0 = x0; a.z0 = z0; a.x1 = x1; a.z1 = z1; a.axis = axis; a.gap = gap;
+        a.x0 = x0; a.z0 = z0; a.x1 = x1; a.z1 = z1; a.axis = axis; a.gap = gap; a.base = c.base;
         c.alleys.add(a);
     }
 
@@ -912,7 +939,7 @@ final class DistrictLayout {
         // 가로등(넓은 골목 가운데 줄)
         if (al.gap >= 5) {
             int mid = (g0 + g1) / 2;
-            int step = c.city ? 10 : 14;
+            int step = c.city ? 26 : 30;
             int off = r.nextInt(step);
             for (int a = a0 + 3 + off; a <= a1 - 3; a += step) {
                 Fx f = new Fx();
@@ -934,16 +961,19 @@ final class DistrictLayout {
      */
     private static void alleyPoles(Ctx c, Lot lot, Alley al, java.util.SplittableRandom r, java.util.List<Fx> out,
                                    boolean ax, int a0, int a1, int g0, int g1, int len) {
-        if (al.gap < 5 || len < 24) return;
+        if (al.gap < 4 || len < 16) return;
         int mid = (g0 + g1) / 2;
         java.util.ArrayList<Fx> poles = new java.util.ArrayList<>();
-        int step = 16 + r.nextInt(6);
-        for (int a = a0 + 4 + r.nextInt(6); a <= a1 - 4; a += step) {
-            if (r.nextDouble() < (c.city ? 0.15 : 0.3)) continue;                 // 빠진 자리
+        int step = 10 + r.nextInt(5);
+        for (int a = a0 + 3 + r.nextInt(5); a <= a1 - 3; a += step) {
+            if (r.nextDouble() < (c.city ? 0.06 : 0.18)) continue;                // 빠진 자리
             boolean near = false;
             for (Fx o : out) if (o.type == 2 && Math.abs((ax ? o.z0 : o.x0) - a) <= 2) near = true;
             if (near) continue;
             int px = ax ? mid : a, pz = ax ? a : mid;
+            if (nearGrid(px, pz, PLAZA_CLEAR) || CityLayout.baseLayer(c.p, c.seed, c.k, px, pz) == null
+                    || (c.k == 0 && StartComplex.exitZone(c.p, c.seed, px, pz, 3))
+                    || Landmarks.siteAt(c.p, c.seed, c.k, px, pz) != null || FacilityLayout.siteAt(c.p, c.seed, c.k, px, pz) != null) continue;   // 광장·판 구멍·출구에는 그리지 않음
             int lim = c.base + 26;
             for (int[] e : new int[][]{{g0 - 1}, {g1 + 1}}) {
                 Building W = sideBuilding(lot, ax, e[0], a);
@@ -999,6 +1029,69 @@ final class DistrictLayout {
             }
         }
         out.addAll(poles);
+    }
+
+    /**
+     * 골목 전봇대끼리 망으로: 골목 양끝 전봇대의 맨 아래 완목을 가까운(6~24칸) 다른 방향 골목의 전봇대와 잇는다.
+     * 가는 길에 건물·배관·다리가 걸리면 잇지 않는다.
+     */
+    private static void linkAlleys(Ctx c, Lot lot) {
+        java.util.HashSet<Long> done = new java.util.HashSet<>();
+        for (Alley A : c.alleys) {
+            Fx first = null, last = null;
+            for (Fx f : A.fx) {
+                if (f.type != 5 || f.r <= 0) continue;
+                int a = A.axis == 0 ? f.z0 : f.x0;
+                if (first == null || a < (A.axis == 0 ? first.z0 : first.x0)) first = f;
+                if (last == null || a > (A.axis == 0 ? last.z0 : last.x0)) last = f;
+            }
+            for (Fx f : new Fx[]{first, last}) {
+                if (f == null || f.to == null || nearGrid(f.x0, f.z0, PLAZA_CLEAR)) continue;
+                Fx best = null;
+                int bestD = 25;
+                for (Alley B : c.alleys) {
+                    if (B == A || B.axis == A.axis) continue;
+                    for (Fx g : B.fx) {
+                        if (g.type != 5 || g.r <= 0 || nearGrid(g.x0, g.z0, PLAZA_CLEAR) || lot.find(g.x0, g.z0) != B) continue;
+                        int d = Math.max(Math.abs(g.x0 - f.x0), Math.abs(g.z0 - f.z0));
+                        if (d < 6 || d >= bestD) continue;
+                        long key = Math.min(f.hashCode(), g.hashCode()) * 1_000_003L + Math.max(f.hashCode(), g.hashCode());
+                        if (done.contains(key)) continue;
+                        if (!linkClear(c, lot, A, B, f, g)) continue;
+                        best = g;
+                        bestD = d;
+                    }
+                }
+                if (best == null) continue;
+                done.add(Math.min(f.hashCode(), best.hashCode()) * 1_000_003L + Math.max(f.hashCode(), best.hashCode()));
+                int j = f.r - 1;
+                int[] t = {best.x0, best.y - 2 * (best.r - 1), best.z0};
+                int[] old = f.to[j];
+                if (old == null) f.to[j] = t;
+                else {
+                    int[] n = java.util.Arrays.copyOf(old, old.length + 3);
+                    System.arraycopy(t, 0, n, old.length, 3);
+                    f.to[j] = n;
+                }
+            }
+        }
+    }
+
+    private static boolean linkClear(Ctx c, Lot lot, Alley A, Alley B, Fx f, Fx g) {
+        int ya = f.y - 2 * (f.r - 1), yb = g.y - 2 * (g.r - 1);
+        int steps = Math.max(Math.abs(g.x0 - f.x0), Math.abs(g.z0 - f.z0));
+        for (int s = 1; s < steps; s++) {
+            double t = s / (double) steps;
+            int px = (int) Math.round(f.x0 + (g.x0 - f.x0) * t), pz = (int) Math.round(f.z0 + (g.z0 - f.z0) * t);
+            int py = (int) Math.round(ya + (yb - ya) * t - 0.06 * steps * 4 * t * (1 - t));
+            Landmarks.Piece pc = lot.find(px, pz);
+            for (int y = py - 2; y <= py + 1; y++) {
+                if (pc instanceof Building b && b.block(c.seed, px, y, pz, b.base - 1) != null) return false;
+                for (Alley al : new Alley[]{A, B})
+                    for (Fx o : al.fx) if (o.type != 5 && o.type != 2 && fxBlock(c.seed, o, c.k, px, y, pz, c.base - 1) != null) return false;
+            }
+        }
+        return true;
     }
 
     /** 설치물이 이 칸을 차지하는지. 가로등은 골목 바닥 높이를 모르므로 기둥 칸 전체(머리 높이 + 여유까지)로 본다. */
@@ -1428,6 +1521,7 @@ final class DistrictLayout {
         boolean any = false;
         boolean plaza = nearGrid(x, z, PLAZA_CLEAR);
         boolean onTalus = layer.talus() || layer.slab() || layer.debris() > 0;
+        boolean inAlley = false;
 
         if (!finalLayer) {
             int[] u = warp(p, seed, k, x, z);
@@ -1447,6 +1541,7 @@ final class DistrictLayout {
             if (site != null) dc.st = site;
             else if (!exit) {
                 Landmarks.Piece pc = pieceAt(p, seed, k, x, z);
+                inAlley = pc instanceof Alley;
                 if (pc instanceof Alley && plaza) {
                     // 탑 광장 안에는 골목 설치물을 두지 않음
                 } else if (pc instanceof Alley) {
@@ -1539,6 +1634,17 @@ final class DistrictLayout {
             }
         }
 
+        // 구조물 둘레 비탈: 기초가 둘레 땅보다 높으면 1칸에 1칸씩 내려가는 돌무더기로 메워 뛰어서 오를 수 있게
+        if (!finalLayer && !plaza && (dc.st == null || dc.st instanceof AlleyCol || dc.st instanceof Landmarks.Piece pc0 && pc0.apronY() != Integer.MIN_VALUE)
+                && !(k == 0 && StartComplex.exitZone(p, seed, x, z, 3))) {
+            int ap = apronTop(p, seed, k, x, z);
+            if (ap > dc.top + dc.pile) {
+                dc.pile = ap - dc.top;
+                dc.fill = inAlley ? (k == 0 ? 0 : FacilityLayout.facilityLayer(p, k) ? 2 : 1) : 0;
+                any = true;
+            }
+        }
+
         // 맨 위층: 눈 덮인 설원에 검은 돌덩이만
         if (finalLayer && !nearGrid(x, z, PLAZA_CLEAR)) {
             Monolith m = monolithAt(p, seed, k, x, z);
@@ -1570,6 +1676,24 @@ final class DistrictLayout {
         else if (dc.pole == 2) mx = Math.max(mx, dc.top + dc.poleH);
         dc.maxY = mx;
         return dc;
+    }
+
+    static final int APRON = 12;
+
+    /** (x, z) 둘레 비탈 윗면(구획 건물·시설, 사원·기지, 시설층 랜드마크 중 가장 높은 것). 없으면 MIN_VALUE. */
+    static int apronTop(CityLayout.Params p, long seed, int k, int x, int z) {
+        int[] u = warp(p, seed, k, x, z);
+        int ix = cellX(seed, k, u[0]), jz = cellZ(seed, k, u[1]);
+        int dx = Math.min(u[0] - lineX(seed, k, ix), lineX(seed, k, ix + 1) - u[0]);
+        int dz = Math.min(u[1] - lineZ(seed, k, jz), lineZ(seed, k, jz + 1) - u[1]);
+        int best = lot(p, seed, k, ix, jz).apron(x, z, APRON);
+        if (dx <= ROAD_HALF + 4 + APRON || dz <= ROAD_HALF + 4 + APRON) {    // 구획 가장자리 가까이: 이웃 구획도
+            for (int a = -1; a <= 1; a++) for (int b = -1; b <= 1; b++)
+                if (a != 0 || b != 0) best = Math.max(best, lot(p, seed, k, ix + a, jz + b).apron(x, z, APRON));
+        }
+        best = Math.max(best, Landmarks.apron(p, seed, k, x, z, APRON));
+        best = Math.max(best, FacilityLayout.apron(p, seed, k, x, z, APRON));
+        return best;
     }
 
     private static int lightAt(long seed, int k, boolean fac, boolean onNs, int x, int z, int li, int lj,
@@ -1673,7 +1797,7 @@ final class DistrictLayout {
 
     private static final ThreadLocal<boolean[]> NO_LINK = ThreadLocal.withInitial(() -> new boolean[1]);
 
-    static final int POLE_GAP = 20;            // 전봇대 평균 간격(한쪽 줄 기준, ±6 흔들림)
+    static final int POLE_GAP = 26;            // 전봇대 평균 간격(한쪽 줄 기준, ±6 흔들림)
     static final int ARM_MIN_REL = 13;         // 가장 낮은 완목(가로등 10칸 위)
 
     /** side쪽 줄 n번째 전봇대 자리(흔들린 간격, 가로등 자리는 피함). */
@@ -1790,14 +1914,14 @@ final class DistrictLayout {
         int[] u = warp(p, seed, k, qx, qz);
         int ix = cellX(seed, k, u[0]), jz = cellZ(seed, k, u[1]);
         int[] best = null;
-        int bestD = 25;
+        int bestD = 37;
         for (int d = 0; d >= -1; d--) {                                       // 합쳐진 구획은 서쪽 구획이 짓는다
             Lot lot = lot(p, seed, k, ix + d, jz);
             if (lot.alleys == null) continue;
             for (Alley al : lot.alleys) {
                 if (al.axis != (onNs ? 1 : 0)) continue;                     // 길과 수직인 골목만
                 int g0 = onNs ? al.z0 : al.x0, g1 = onNs ? al.z1 : al.x1, along = onNs ? z : x;
-                if (along < g0 - 16 || along > g1 + 16) continue;            // 골목 입구 근처(건물에 걸리는지는 아래에서 봄)
+                if (along < g0 - 28 || along > g1 + 28) continue;            // 골목 입구 근처(건물에 걸리는지는 아래에서 봄)
                 Fx near = null;
                 int nd = Integer.MAX_VALUE;
                 for (Fx f : al.fx) {
@@ -1868,7 +1992,10 @@ final class DistrictLayout {
             for (Fx f : ac.fx) {
                 if (f.type == 4 && x == f.x0 && z == f.z0) out.add(new int[]{f.y, f.x1, f.y, f.z1});
                 if (f.type == 5 && x == f.x0 && z == f.z0 && f.to != null) {
-                    for (int j = 0; j < f.to.length; j++) if (f.to[j] != null) out.add(new int[]{f.y - 2 * j, f.to[j][0], f.to[j][1], f.to[j][2]});
+                    for (int j = 0; j < f.to.length; j++) {
+                        int[] t = f.to[j];
+                        if (t != null) for (int q = 0; q + 2 < t.length; q += 3) out.add(new int[]{f.y - 2 * j, t[q], t[q + 1], t[q + 2]});
+                    }
                 }
             }
         }
@@ -1933,7 +2060,11 @@ final class DistrictLayout {
                 default: return null;
             }
         }
-        if (y > dc.top && y <= dc.top + dc.pile) return rubble(seed, x, y, z);
+        if (y > dc.top && y <= dc.top + dc.pile) {
+            if (dc.fill == 1) return y == dc.top + dc.pile ? (CityLayout.hash01(seed, x, z, 894) < 0.06 ? PATCH : CURB) : B_FOUND;
+            if (dc.fill == 2) return y == dc.top + dc.pile ? FacilityLayout.BALLAST : B_FOUND;
+            return rubble(seed, x, y, z);
+        }
         if (dc.pole != 0 && y > dc.top) {
             int rel = y - dc.top;
             if (dc.pole == 2) return rel <= dc.poleH ? Fixtures.pole() : null;

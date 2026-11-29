@@ -31,13 +31,20 @@ T = {
         item("minecraft:book", 6, 1, 2), item("minecraft:writable_book", 2), item("minecraft:candle", 4, 1, 3),
         item("minecraft:white_wool", 4, 1, 2), item("minecraft:glass_bottle", 6, 1, 3), item("minecraft:clock", 1),
         item("minecraft:compass", 1), item("tiercity:fuel_can", 4), item("minecraft:iron_nugget", 6, 2, 6),
-        item("tiercity:rifle_round", 3, 2, 5), item("tiercity:empty_can", 6, 1, 3), item("tiercity:camera", 1)]),
+        item("tiercity:rifle_round", 3, 2, 5), item("tiercity:empty_can", 6, 1, 3), item("tiercity:camera", 1), item("minecraft:bowl", 3)]),
     # 3층 시설: 연료와 부품이 많다(탈것용). 소총·손전등·케텐크라트는 통에서 나오지 않고 처음 시작할 때 지급(TierCityEvents)
     "facility": table((2, 5), [
         item("tiercity:fuel_can", 14, 1, 2), item("tiercity:ration", 10, 1, 2), item("minecraft:iron_ingot", 6, 1, 3),
         item("minecraft:iron_nugget", 10, 3, 9), item("minecraft:copper_ingot", 6, 1, 4), item("minecraft:redstone", 6, 2, 6),
         item("minecraft:gunpowder", 8, 1, 3), item("minecraft:bucket", 2), item("minecraft:glass_bottle", 4, 1, 3),
         item("minecraft:dried_kelp", 4, 2, 5), item("tiercity:rifle_round", 6, 3, 8)]),
+    # 잠수함 보관함(캐비닛, 탄약 상자): 탄약과 전투식량을 넉넉히
+    "submarine": table((3, 6), [
+        item("tiercity:rifle_round", 18, 4, 12), item("tiercity:ration", 16, 1, 4), item("tiercity:empty_can", 6, 1, 3),
+        item("tiercity:fuel_can", 5, 1, 2), item("minecraft:gunpowder", 8, 2, 5), item("minecraft:paper", 6, 2, 6),
+        item("minecraft:copper_ingot", 5, 1, 3), item("minecraft:iron_nugget", 6, 3, 9), item("minecraft:bowl", 3, 1, 2),
+        item("minecraft:dried_kelp", 4, 2, 6), item("minecraft:compass", 1), item("minecraft:clock", 1)],
+        {"rolls": 1, "entries": [item("tiercity:rifle_round", 1, 6, 16)]}),
     # 맨 위층: 거의 아무것도 없다
     "summit": table((1, 2), [
         item("tiercity:ration", 4), item("minecraft:snowball", 6, 2, 8), item("minecraft:paper", 3, 1, 2),

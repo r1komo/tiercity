@@ -65,6 +65,34 @@ final class Fixtures {
 
     static BlockState barrel() { BlockState b = barrel; return b != null ? b : Blocks.BARREL.defaultBlockState(); }
 
+    /** 잠수함 가구(방향 0 남, 1 북, 2 동, 3 서 = 정면이 보는 쪽). bunk[0] 아래 칸, [1] 위 칸. 비어 있으면 시험용 대체 블록. */
+    static volatile BlockState[][] bunk = null;
+    static volatile BlockState[] cabinet = null, ammoCrate = null, chair = null, console = null, ladder = null;
+    static volatile BlockState messTable = null;
+
+    static BlockState bunk(boolean upper, int dir) { BlockState[][] a = bunk; return a != null ? a[upper ? 1 : 0][dir] : Blocks.WHITE_WOOL.defaultBlockState(); }
+
+    static BlockState cabinet(int dir) { BlockState[] a = cabinet; return a != null ? a[dir] : Blocks.IRON_BLOCK.defaultBlockState(); }
+
+    static BlockState ammoCrate(int dir) { BlockState[] a = ammoCrate; return a != null ? a[dir] : Blocks.SPRUCE_PLANKS.defaultBlockState(); }
+
+    static BlockState chair(int dir) { BlockState[] a = chair; return a != null ? a[dir] : Blocks.OAK_FENCE.defaultBlockState(); }
+
+    static BlockState console(int dir) { BlockState[] a = console; return a != null ? a[dir] : Blocks.POLISHED_BLACKSTONE.defaultBlockState(); }
+
+    static BlockState ladder(int dir) { BlockState[] a = ladder; return a != null ? a[dir] : Blocks.LADDER.defaultBlockState(); }
+
+    static BlockState messTable() { BlockState b = messTable; return b != null ? b : Blocks.SMOOTH_STONE_SLAB.defaultBlockState(); }
+
+    /** 생성기가 잠수함 루트 테이블을 넣는 보관함(캐비닛, 탄약 상자)인지. */
+    static boolean isLocker(BlockState s) {
+        BlockState[] c = cabinet, a = ammoCrate;
+        if (c == null || a == null) return false;
+        for (BlockState x : c) if (x == s) return true;
+        for (BlockState x : a) if (x == s) return true;
+        return false;
+    }
+
     /** 철로: [0] x 방향(동서), [1] z 방향(남북). 비어 있으면 기본 철로(남북). */
     static volatile BlockState[] rail = null;
 

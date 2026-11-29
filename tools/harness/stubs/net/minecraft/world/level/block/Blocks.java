@@ -44,4 +44,16 @@ public class Blocks {
   public static final Block WATER=new Block("WATER");
   public static final Block WAXED_WEATHERED_CUT_COPPER=new Block("WAXED_WEATHERED_CUT_COPPER");
   public static final Block WHITE_CONCRETE=new Block("WHITE_CONCRETE");
+  public static final Block IRON_BLOCK=new Block("IRON_BLOCK");
+  public static final Block LADDER=new Block("LADDER");
+  public static final Block OAK_FENCE=new Block("OAK_FENCE");
+  public static final Block SPRUCE_PLANKS=new Block("SPRUCE_PLANKS");
+  public static final Block WHITE_WOOL=new Block("WHITE_WOOL");
+  public static final Block AMETHYST_CLUSTER=new Block("AMETHYST_CLUSTER");
+  public static final Block DECORATED_POT=new Block("DECORATED_POT");
+  public static final Block GOLD_BLOCK=new Block("GOLD_BLOCK");
+  public static final Block RED_TERRACOTTA=new Block("RED_TERRACOTTA");
+  public static final Block SKELETON_SKULL=new Block("SKELETON_SKULL");
+  public static final Block WAXED_CUT_COPPER=new Block("WAXED_CUT_COPPER");
+  public static final Block WAXED_OXIDIZED_COPPER=new Block("WAXED_OXIDIZED_COPPER");
 }
