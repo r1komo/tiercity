@@ -31,7 +31,7 @@
   "item.tiercity.ration": "Combat Ration",
   "item.tiercity.fuel_can": "Fuel Can",
   "item.tiercity.halftrack": "Kettenkrad",
-  "item.tiercity.halftrack.hint": "Right-click a block to place. Right-click with a fuel can to refuel, sneak + empty hand to pick up.",
+  "item.tiercity.halftrack.hint": "Right-click a block to place. Front: ride / Rear: cargo / Sneak + rear: sleep (night) / With a fuel can: refuel / Sneak + empty hand at front: pick up (cargo included).",
   "entity.tiercity.halftrack": "Kettenkrad",
   "message.tiercity.fuel": "Fuel %s%%",
   "message.tiercity.no_fuel": "Out of fuel. Right-click with a fuel can.",
@@ -74,5 +74,7 @@
   "item.tiercity.rifle.hint": "Hold right-click: aim / Left-click: fire (1.2 s to work the bolt)",
   "item.tiercity.rifle_round": "Rifle Round",
   "block.tiercity.empty_can": "Empty Can",
-  "itemGroup.tiercity": "Tier City"
+  "itemGroup.tiercity": "Tier City",
+  "container.tiercity.halftrack": "Kettenkrad Cargo",
+  "message.tiercity.cargo": "Cargo: %s slots"
 }

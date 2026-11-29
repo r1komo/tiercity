@@ -33,7 +33,10 @@ public class HalftrackItem extends Item {
         e.moveTo(pos.getX() + 0.5D, pos.getY(), pos.getZ() + 0.5D, player != null ? player.getYRot() : 0.0F, 0.0F);
         if (!level.noCollision(e, e.getBoundingBox())) return InteractionResult.FAIL;
         ItemStack stack = ctx.getItemInHand();
-        if (stack.hasTag()) e.setFuel(stack.getTag().getInt("Fuel"));
+        if (stack.hasTag()) {
+            e.setFuel(stack.getTag().getInt("Fuel"));
+            e.loadCargo(stack.getTag().getList("Cargo", 10));
+        }
         level.addFreshEntity(e);
         level.gameEvent(player, GameEvent.ENTITY_PLACE, pos);
         if (player == null || !player.getAbilities().instabuild) stack.shrink(1);
@@ -44,6 +47,8 @@ public class HalftrackItem extends Item {
     public void appendHoverText(ItemStack stack, @Nullable Level level, List<Component> tooltip, TooltipFlag flag) {
         int fuel = stack.hasTag() ? stack.getTag().getInt("Fuel") : 0;
         tooltip.add(Component.translatable("message.tiercity.fuel", fuel * 100 / HalftrackEntity.FUEL_MAX).withStyle(ChatFormatting.GRAY));
+        int cargo = stack.hasTag() ? stack.getTag().getList("Cargo", 10).size() : 0;
+        if (cargo > 0) tooltip.add(Component.translatable("message.tiercity.cargo", cargo).withStyle(ChatFormatting.GRAY));
         tooltip.add(Component.translatable("item.tiercity.halftrack.hint").withStyle(ChatFormatting.DARK_GRAY));
     }
 }

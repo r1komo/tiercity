@@ -90,6 +90,25 @@ public final class TierCityEvents {
             player.getInventory().placeItemBackInInventory(new net.minecraft.world.item.ItemStack(items[i], counts[i]));   // 가득 차면 발밑에 떨굼
     }
 
+    /** 케텐크라트 짐칸에서 자는 동안은 침대가 없어도 깨우지 않는다. */
+    @SubscribeEvent
+    public static void onSleepCheck(net.minecraftforge.event.entity.player.SleepingLocationCheckEvent event) {
+        if (HalftrackEntity.near(event.getEntity().level(), event.getSleepingLocation()) != null)
+            event.setResult(net.minecraftforge.eventbus.api.Event.Result.ALLOW);
+    }
+
+    /** 짐칸에서 깨면 차 옆으로 내려선다. */
+    @SubscribeEvent
+    public static void onWake(net.minecraftforge.event.entity.player.PlayerWakeUpEvent event) {
+        Player p = event.getEntity();
+        if (p.level().isClientSide) return;
+        p.getSleepingPos().ifPresent(pos -> {
+            if (p.level().getBlockState(pos).isBed(p.level(), pos, p)) return;
+            HalftrackEntity h = HalftrackEntity.near(p.level(), pos);
+            if (h != null) h.standUp(p);
+        });
+    }
+
     /** 침대 없이 되살아나면 다시 배관 공간에서. */
     @SubscribeEvent
     public static void onRespawn(PlayerEvent.PlayerRespawnEvent event) {

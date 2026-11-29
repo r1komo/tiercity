@@ -31,7 +31,7 @@
   "item.tiercity.ration": "전투식량",
   "item.tiercity.fuel_can": "연료통",
   "item.tiercity.halftrack": "케텐크라트",
-  "item.tiercity.halftrack.hint": "블록에 대고 우클릭해서 놓기. 연료통을 들고 우클릭하면 주유, 웅크려 빈손 우클릭하면 회수.",
+  "item.tiercity.halftrack.hint": "블록에 대고 우클릭해서 놓기. 앞쪽 우클릭: 타기 / 뒤쪽 우클릭: 짐칸 / 뒤쪽 웅크려 우클릭: 짐칸에서 자기(밤) / 연료통 들고 우클릭: 주유 / 앞쪽 웅크려 빈손 우클릭: 회수(짐도 함께).",
   "entity.tiercity.halftrack": "케텐크라트",
   "message.tiercity.fuel": "연료 %s%%",
   "message.tiercity.no_fuel": "연료가 떨어졌다. 연료통을 들고 우클릭.",
@@ -74,5 +74,7 @@
   "item.tiercity.rifle.hint": "우클릭 누르고 있기: 조준 / 왼쪽 클릭: 사격(재장전 1.2초)",
   "item.tiercity.rifle_round": "소총탄",
   "block.tiercity.empty_can": "빈 깡통",
-  "itemGroup.tiercity": "층상 도시"
+  "itemGroup.tiercity": "층상 도시",
+  "container.tiercity.halftrack": "케텐크라트 짐칸",
+  "message.tiercity.cargo": "짐 %s칸"
 }
