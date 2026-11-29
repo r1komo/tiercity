@@ -123,6 +123,12 @@ public class RifleItem extends Item {
         if (level.isClientSide && e instanceof Player p) p.playSound(SoundEvents.SPYGLASS_STOP_USING, 0.5F, 0.8F);
     }
 
+    /** 1인칭 조준 자세(가늠자·가늠쇠를 화면 가운데에 맞춤). */
+    @Override
+    public void initializeClient(java.util.function.Consumer<net.minecraftforge.client.extensions.common.IClientItemExtensions> consumer) {
+        consumer.accept(new com.example.tiercity.client.RifleHand());
+    }
+
     static final String TAG_BOLT = "Bolt";
 
     @Override

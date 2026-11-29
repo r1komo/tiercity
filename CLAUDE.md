@@ -77,6 +77,10 @@ Forge 1.20.1 월드 생성 모드. 소녀종말여행(Girls' Last Tour)의 층�
 - 모델: `models/item/rifle.json`은 separate_transforms(인벤토리 2D `textures/item/rifle.png`, 그 밖에는 3D `models/item/rifle_3d.json` + `textures/item/rifle_3d.png`).
   rifle_3d는 사용자가 Blockbench(Java Block/Item)로 직접 다시 만든다. `make_rifle.py`는 rifle_3d.json이 없거나 `--3d`일 때만 기본 모델을 다시 씀(사용자 작업 덮어쓰기 방지).
 
+## 소총 조준·사용자 모델(v0.48)
+- `rifle_3d.json`은 사용자가 Blockbench로 만든 모델(66개 요소). UV·텍스처는 `tools/textures/rifle_uv.py`가 요소 이름(handguard/wrist/butt = 나무, charging = 밝은 쇠, trigger*/butt_plate = 검은 쇠, 나머지 = 청색 쇠)으로 다시 펴고 256x256 `rifle_3d.png`를 그린다(나뭇결은 z 방향으로 이어짐). 모양을 고친 뒤 이 스크립트를 다시 돌리면 됨. 모양·display는 건드리지 않음.
+- 1인칭 조준(`client/RifleHand`, `IClientItemExtensions.applyForgeHandTransform`): 가늠자 홈(REAR 8, 9.025, 10.375)과 가늠쇠(FRONT 8, 9.0, -10) 선을 눈앞 0.32블록에서 화면 가운데로 맞춤. 모델의 firstperson 표시값을 실행 중에 읽어 되돌리므로 Display를 바꿔도 조준선 유지. 4틱에 걸쳐 평소 자세와 보간, 조준 중 십자선 숨김, 쏠 때 총이 살짝 뒤로 튐. 가늠자·가늠쇠 위치를 옮기면 REAR/FRONT만 고칠 것.
+
 ## 게임 안 확인 목록(모든 요소 완성 후 사용자가 한꺼번에)
 - 3층: 공장 홀 안 크레인·등, 톱날 지붕 눈, 철로를 광산 수레로 달리기(오르막·둑), 열차, 기차역 승강장 높이, 랜드마크 7종(`/tiercity locate ...`), 잠수함 해치, 코어 탑 경사로.
 - 전리품 통이 열리고 층별 물건이 나오는지, 전투식량 먹기, 케텐크라트(놓기·타기·주유·전조등·턱 넘기·회수), 템플릿 구조물이 땅에 맞게 놓이는지.
