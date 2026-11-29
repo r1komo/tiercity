@@ -59,6 +59,10 @@ public class TierCityMod {
             () -> EntityType.Builder.<HalftrackEntity>of(HalftrackEntity::new, MobCategory.MISC)
                     .sized(1.5F, 1.2F).clientTrackingRange(10).build("halftrack"));
     public static final RegistryObject<Item> HALFTRACK_ITEM = ITEMS.register("halftrack", () -> new HalftrackItem(new Item.Properties().stacksTo(1)));
+    /** 오래된 카메라와 인화한 사진. */
+    public static final RegistryObject<Item> CAMERA = ITEMS.register("camera", () -> new CameraItem(new Item.Properties().stacksTo(1)));
+    public static final RegistryObject<Item> PHOTO = ITEMS.register("photo", () -> new PhotoItem(new Item.Properties().stacksTo(1)));
+    public static final org.slf4j.Logger LOGGER = com.mojang.logging.LogUtils.getLogger();
 
     /**
      * 인공 하늘 패널: 아랫면이 화면에서 진짜 하늘로 그려진다(client/SkyWindowRenderer).

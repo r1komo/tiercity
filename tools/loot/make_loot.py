@@ -31,7 +31,7 @@ T = {
         item("minecraft:book", 6, 1, 2), item("minecraft:writable_book", 2), item("minecraft:candle", 4, 1, 3),
         item("minecraft:white_wool", 4, 1, 2), item("minecraft:glass_bottle", 6, 1, 3), item("minecraft:clock", 1),
         item("minecraft:compass", 1), item("tiercity:fuel_can", 4), item("minecraft:iron_nugget", 6, 2, 6),
-        item("tiercity:rifle_round", 3, 2, 5), item("tiercity:empty_can", 6, 1, 3)]),
+        item("tiercity:rifle_round", 3, 2, 5), item("tiercity:empty_can", 6, 1, 3), item("tiercity:camera", 1)]),
     # 3층 시설: 연료와 부품이 많다(탈것용). 소총·손전등·케텐크라트는 통에서 나오지 않고 처음 시작할 때 지급(TierCityEvents)
     "facility": table((2, 5), [
         item("tiercity:fuel_can", 14, 1, 2), item("tiercity:ration", 10, 1, 2), item("minecraft:iron_ingot", 6, 1, 3),

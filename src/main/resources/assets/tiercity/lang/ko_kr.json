@@ -76,5 +76,15 @@
   "block.tiercity.empty_can": "빈 깡통",
   "itemGroup.tiercity": "층상 도시",
   "container.tiercity.halftrack": "케텐크라트 짐칸",
-  "message.tiercity.cargo": "짐 %s칸"
+  "message.tiercity.cargo": "짐 %s칸",
+  "item.tiercity.camera": "카메라",
+  "item.tiercity.photo": "사진",
+  "item.tiercity.camera.hint": "우클릭: 뷰파인더 / 왼쪽 클릭: 셔터 / 휠: 줌 / 웅크려 우클릭: 사진 넘겨 보기·인화(종이 1장)·삭제",
+  "item.tiercity.photo.hint": "우클릭: 크게 보기. 액자에 걸 수 있다.",
+  "tiercity.camera.count": "필름 %s / %s",
+  "tiercity.camera.print": "인화 (종이 1장)",
+  "tiercity.camera.delete": "지우기",
+  "tiercity.camera.empty": "아직 찍은 사진이 없다.",
+  "tiercity.camera.full": "필름이 다 찼다. 웅크려 우클릭해서 사진을 지우자.",
+  "tiercity.camera.no_paper": "인화하려면 종이가 필요하다."
 }

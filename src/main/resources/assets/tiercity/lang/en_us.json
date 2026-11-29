@@ -76,5 +76,15 @@
   "block.tiercity.empty_can": "Empty Can",
   "itemGroup.tiercity": "Tier City",
   "container.tiercity.halftrack": "Kettenkrad Cargo",
-  "message.tiercity.cargo": "Cargo: %s slots"
+  "message.tiercity.cargo": "Cargo: %s slots",
+  "item.tiercity.camera": "Camera",
+  "item.tiercity.photo": "Photo",
+  "item.tiercity.camera.hint": "Right-click: viewfinder / Left-click: shutter / Wheel: zoom / Sneak + right-click: browse, print (1 paper), delete",
+  "item.tiercity.photo.hint": "Right-click to view. Can be hung in an item frame.",
+  "tiercity.camera.count": "Film %s / %s",
+  "tiercity.camera.print": "Print (1 paper)",
+  "tiercity.camera.delete": "Delete",
+  "tiercity.camera.empty": "No photos yet.",
+  "tiercity.camera.full": "The film is full. Sneak + right-click to delete photos.",
+  "tiercity.camera.no_paper": "You need paper to print."
 }

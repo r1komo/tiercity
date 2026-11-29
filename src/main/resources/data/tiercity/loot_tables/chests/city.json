@@ -222,6 +222,11 @@
               }
             }
           ]
+        },
+        {
+          "type": "minecraft:item",
+          "name": "tiercity:camera",
+          "weight": 1
         }
       ]
     }

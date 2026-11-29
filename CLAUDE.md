@@ -94,7 +94,11 @@ Forge 1.20.1 월드 생성 모드. 소녀종말여행(Girls' Last Tour)의 층�
 - (v0.53) 텍스처 겹침 정리: 모든 상자 좌표는 0.5 단위(K=2에서 텍셀 경계와 맞음), 같은 평면에서 겹치는 면을 없앰(겹칠 수밖에 없는 궤도 판 옆면은 한 색). 무한궤도는 위·아래 판 + 앞뒤 둥근 끝 5조각씩(`tread`), 바퀴는 x 층을 나눔(안쪽 살 7.5~8 / 바깥 구멍 8.5~9.5 + 축 머리 / 기동륜·유동륜 9.5~10), 뒤에 어두운 판. 렌더러가 0.02 띄워 땅과 깜빡임 방지.
 - `interactAt`: 중심에서 뒤로 0.3칸 넘게 누르면 짐칸. 우클릭 = 보관함 27칸(`ChestMenu.threeRows`), 웅크려 우클릭 = 잠(밤·근처 몬스터 검사 → `startSleeping(차 위치)` 후 짐칸으로 옮김, `updateSleepingPlayerList`). 침대 검사는 `SleepingLocationCheckEvent`에서 근처 차가 있으면 ALLOW, 깨면 `standUp`(차 뒤/옆 빈자리). 누운 방향은 클라이언트 `HalftrackRenderer.SleepPose`가 차 방향으로 돌림.
 - 보이는 짐: 보관함 앞쪽 6개(1개씩)를 `CARGO_SHOWN`(CompoundTag)으로 보내 짐칸 위 2x3 자리에 그림(블록은 작은 상자, 아이템은 눕힘). 회수하면 짐은 아이템 NBT `Cargo`에 남고, 부서지면 쏟아짐. 뒷사람은 짐칸 위(0.3 높게).
-- 다음 예정: 카메라(뷰파인더·휠 줌·셔터, 사진은 월드 폴더에 저장, 골라서 인화).
+## 카메라(v0.54)
+- `CameraItem`(사진 번호 목록 NBT `Photos`, 최대 32), `PhotoItem`(NBT `Photo`), `PhotoStore`(서버, 월드 폴더 `tiercity_photos/<16진수>.png`).
+- 클라이언트 `CameraClient`: 우클릭 = 뷰파인더(손·HUD 숨김, 검은 테두리의 4:3 틀, 모서리 표시, 배율·장수), 휠 = 줌 1~6배(FOV), 왼쪽 클릭 = 셔터 → `RenderGuiEvent.Pre`(세계만 그려진 때)에 `Screenshot.takeScreenshot`으로 틀 안을 160x120 PNG(가장자리 살짝 어둡게)로 만들어 `PhotoPart` 30000바이트 조각으로 올림 → 서버가 저장하고 든 카메라에 번호 추가. 웅크려 우클릭 = `CameraScreen`(넘겨 보기, 인화 = 종이 1장 → 사진 아이템, 지우기는 목록에서만 빼고 파일은 남김). 엔티티(액자·차)를 보고 있으면 우클릭을 가로채지 않음. 누르고 있을 때 반복 방지는 `useWasDown`.
+- 사진 이미지는 `PhotoTextures`가 필요할 때 `PhotoRequest`로 받아 DynamicTexture로 등록(로그아웃 때 해제). 사진 아이템은 `builtin/entity` + `PhotoItemRenderer`(BEWLR: 인화지 + 사진, 뒷면 흰 종이) → 인벤토리 썸네일·손·액자(fixed 1.6배)에 보임. 우클릭 = `PhotoScreen`.
+- 모델·텍스처: `tools/textures/make_camera.py`(레인지파인더풍 3D 카메라, 빈 인화지). 제작법: 구리 1 + 유리판 1 + 철 5. 2층 통에서 드물게.
 
 ## 게임 안 확인 목록(모든 요소 완성 후 사용자가 한꺼번에)
 - 3층: 공장 홀 안 크레인·등, 톱날 지붕 눈, 철로를 광산 수레로 달리기(오르막·둑), 열차, 기차역 승강장 높이, 랜드마크 7종(`/tiercity locate ...`), 잠수함 해치, 코어 탑 경사로.
