@@ -4,21 +4,21 @@
     {
       "rolls": {
         "type": "minecraft:uniform",
-        "min": 3,
-        "max": 6
+        "min": 1,
+        "max": 3
       },
       "entries": [
         {
           "type": "minecraft:item",
           "name": "tiercity:rifle_round",
-          "weight": 18,
+          "weight": 14,
           "functions": [
             {
               "function": "minecraft:set_count",
               "count": {
                 "type": "minecraft:uniform",
-                "min": 4,
-                "max": 12
+                "min": 2,
+                "max": 6
               }
             }
           ]
@@ -26,14 +26,14 @@
         {
           "type": "minecraft:item",
           "name": "tiercity:ration",
-          "weight": 16,
+          "weight": 12,
           "functions": [
             {
               "function": "minecraft:set_count",
               "count": {
                 "type": "minecraft:uniform",
                 "min": 1,
-                "max": 4
+                "max": 2
               }
             }
           ]
@@ -41,21 +41,6 @@
         {
           "type": "minecraft:item",
           "name": "tiercity:empty_can",
-          "weight": 6,
-          "functions": [
-            {
-              "function": "minecraft:set_count",
-              "count": {
-                "type": "minecraft:uniform",
-                "min": 1,
-                "max": 3
-              }
-            }
-          ]
-        },
-        {
-          "type": "minecraft:item",
-          "name": "tiercity:fuel_can",
           "weight": 5,
           "functions": [
             {
@@ -70,38 +55,13 @@
         },
         {
           "type": "minecraft:item",
+          "name": "tiercity:fuel_can",
+          "weight": 3
+        },
+        {
+          "type": "minecraft:item",
           "name": "minecraft:gunpowder",
-          "weight": 8,
-          "functions": [
-            {
-              "function": "minecraft:set_count",
-              "count": {
-                "type": "minecraft:uniform",
-                "min": 2,
-                "max": 5
-              }
-            }
-          ]
-        },
-        {
-          "type": "minecraft:item",
-          "name": "minecraft:paper",
           "weight": 6,
-          "functions": [
-            {
-              "function": "minecraft:set_count",
-              "count": {
-                "type": "minecraft:uniform",
-                "min": 2,
-                "max": 6
-              }
-            }
-          ]
-        },
-        {
-          "type": "minecraft:item",
-          "name": "minecraft:copper_ingot",
-          "weight": 5,
           "functions": [
             {
               "function": "minecraft:set_count",
@@ -115,22 +75,22 @@
         },
         {
           "type": "minecraft:item",
-          "name": "minecraft:iron_nugget",
-          "weight": 6,
+          "name": "minecraft:paper",
+          "weight": 5,
           "functions": [
             {
               "function": "minecraft:set_count",
               "count": {
                 "type": "minecraft:uniform",
-                "min": 3,
-                "max": 9
+                "min": 1,
+                "max": 4
               }
             }
           ]
         },
         {
           "type": "minecraft:item",
-          "name": "minecraft:bowl",
+          "name": "minecraft:copper_ingot",
           "weight": 3,
           "functions": [
             {
@@ -145,8 +105,8 @@
         },
         {
           "type": "minecraft:item",
-          "name": "minecraft:dried_kelp",
-          "weight": 4,
+          "name": "minecraft:iron_nugget",
+          "weight": 5,
           "functions": [
             {
               "function": "minecraft:set_count",
@@ -160,6 +120,26 @@
         },
         {
           "type": "minecraft:item",
+          "name": "minecraft:bowl",
+          "weight": 2
+        },
+        {
+          "type": "minecraft:item",
+          "name": "minecraft:dried_kelp",
+          "weight": 4,
+          "functions": [
+            {
+              "function": "minecraft:set_count",
+              "count": {
+                "type": "minecraft:uniform",
+                "min": 1,
+                "max": 4
+              }
+            }
+          ]
+        },
+        {
+          "type": "minecraft:item",
           "name": "minecraft:compass",
           "weight": 1
         },
@@ -167,26 +147,10 @@
           "type": "minecraft:item",
           "name": "minecraft:clock",
           "weight": 1
-        }
-      ]
-    },
-    {
-      "rolls": 1,
-      "entries": [
+        },
         {
-          "type": "minecraft:item",
-          "name": "tiercity:rifle_round",
-          "weight": 1,
-          "functions": [
-            {
-              "function": "minecraft:set_count",
-              "count": {
-                "type": "minecraft:uniform",
-                "min": 6,
-                "max": 16
-              }
-            }
-          ]
+          "type": "minecraft:empty",
+          "weight": 10
         }
       ]
     }

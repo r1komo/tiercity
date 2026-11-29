@@ -1,0 +1,16 @@
+{
+ "variants": {
+  "axis=y": {
+   "model": "tiercity:block/fossil_limb"
+  },
+  "axis=z": {
+   "model": "tiercity:block/fossil_limb",
+   "x": 90
+  },
+  "axis=x": {
+   "model": "tiercity:block/fossil_limb",
+   "x": 90,
+   "y": 90
+  }
+ }
+}

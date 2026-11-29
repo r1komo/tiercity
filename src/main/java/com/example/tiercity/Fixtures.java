@@ -84,6 +84,21 @@ final class Fixtures {
 
     static BlockState messTable() { BlockState b = messTable; return b != null ? b : Blocks.SMOOTH_STONE_SLAB.defaultBlockState(); }
 
+    /** 박물관 화석(축 0 x, 1 y, 2 z / 방향 0 남, 1 북, 2 동, 3 서). 비어 있으면 뼈 블록. */
+    static volatile BlockState[] fossilSpine = null, fossilLimb = null, fossilRib = null, fossilSkull = null, fossilPlate = null;
+
+    private static BlockState bone(BlockState[] a, int i) { return a != null ? a[i] : Blocks.BONE_BLOCK.defaultBlockState(); }
+
+    static BlockState fossilSpine(int axis) { return bone(fossilSpine, axis); }
+
+    static BlockState fossilLimb(int axis) { return bone(fossilLimb, axis); }
+
+    static BlockState fossilRib(int dir) { return bone(fossilRib, dir); }
+
+    static BlockState fossilSkull(int dir) { return bone(fossilSkull, dir); }
+
+    static BlockState fossilPlate(int dir) { return bone(fossilPlate, dir); }
+
     /** 생성기가 잠수함 루트 테이블을 넣는 보관함(캐비닛, 탄약 상자)인지. */
     static boolean isLocker(BlockState s) {
         BlockState[] c = cabinet, a = ammoCrate;

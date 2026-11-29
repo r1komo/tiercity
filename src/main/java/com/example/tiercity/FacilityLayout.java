@@ -146,13 +146,10 @@ final class FacilityLayout {
     }
 
     /** 사각형 안 판 윗면의 최고 높이 + 1(시설 바닥 높이). 판이 없으면 Integer.MIN_VALUE. */
+    /** 사각형 땅 높이의 중앙값 + 1(높은 쪽은 깎고 낮은 쪽은 기초로 메움). */
     private static int baseOf(Ctx c, int x0, int z0, int x1, int z1) {
-        int mx = Integer.MIN_VALUE;
-        for (int i = 0; i <= 4; i++) for (int j = 0; j <= 4; j++) {
-            CityLayout.Layer l = CityLayout.baseLayer(c.p, c.seed, c.k, x0 + (x1 - x0) * i / 4, z0 + (z1 - z0) * j / 4);
-            if (l != null) mx = Math.max(mx, l.top());
-        }
-        return mx == Integer.MIN_VALUE ? mx : mx + 1;
+        int m = DistrictLayout.medianTop(c.p, c.seed, c.k, x0, z0, x1, z1);
+        return m == Integer.MIN_VALUE ? m : m + 1;
     }
 
     /** 사각형이 비어 있지 않으면 긴 쪽과 짧은 쪽을 조금씩 줄여 가며 다시 시도한다. 못 찾으면 null. */
@@ -316,7 +313,7 @@ final class FacilityLayout {
      */
     static final class Hall extends Landmarks.Piece {
         @Override
-        int apronY() { return base; }
+        int floorAt(int x, int z) { return base; }
 
         static final int TOOTH = 12, TOOTH_H = 4;
         int base, H, axis, id, crane, hookB;
@@ -415,7 +412,7 @@ final class FacilityLayout {
     /** 굴뚝: 네모난 받침 위로 위로 갈수록 가늘어지는 속 빈 원통, 꼭대기는 그을음으로 검다. */
     static final class Stack extends Landmarks.Piece {
         @Override
-        int apronY() { return base; }
+        int floorAt(int x, int z) { return base; }
 
         int cx, cz, h, base;
 
@@ -455,7 +452,7 @@ final class FacilityLayout {
     /** 원통형 저장 탱크: 띠 무늬 벽, 낮은 돔 지붕, 한쪽에 드나드는 문, 군데군데 녹슬어 뚫린 자리. */
     static final class Tank extends Landmarks.Piece {
         @Override
-        int apronY() { return base; }
+        int floorAt(int x, int z) { return base; }
 
         int cx, cz, r, h, base, door, id;
 
@@ -577,7 +574,7 @@ final class FacilityLayout {
     /** 화물 야적장: 자갈 바닥에 나란한 철로 여러 줄과 멈춰 선 화차들, 가장자리에 조명탑. */
     static final class Yard extends Landmarks.Piece {
         @Override
-        int apronY() { return base; }
+        int floorAt(int x, int z) { return base; }
 
         int base, id, axis, nt;
 
@@ -604,7 +601,7 @@ final class FacilityLayout {
                 int key = id * 16 + t;
                 int[] s = trainSlot(seed, key, a, 2, L - 2, false);
                 if (s != null) {
-                    BlockState cb = carBlock(seed, key, s, cl, rel);
+                    BlockState cb = carBlock(seed, key, s, cl, rel, 0.2);   // 야적장: 기관차가 붙은 열차는 드묾
                     if (cb != null) return cb;
                 }
                 return rel == 1 && cl == 0 ? Fixtures.rail(axis == 0 ? 0 : 1) : null;
@@ -627,12 +624,13 @@ final class FacilityLayout {
             int s = lo + CityLayout.rand(seed, key, 2, 9522, hi - lo - n * CAR + 1);
             return slotIn(along, s, n, 0);
         }
+        if (CityLayout.hash01(seed, key, 0, 9527) < 0.35) return null;                // 야적장: 빈 선로도 많다
         int s = lo + CityLayout.rand(seed, key, 3, 9523, 20);
         for (int tn = 0; tn < 24 && s < hi && s <= along; tn++) {
             int n = Math.min(2 + CityLayout.rand(seed, key, 10 + tn, 9524, 10), (hi - s) / CAR);
             if (n < 1) return null;
             if (along < s + n * CAR) {
-                return CityLayout.hash01(seed, key, 40 + tn, 9525) < 0.8 ? slotIn(along, s, n, tn) : null;
+                return CityLayout.hash01(seed, key, 40 + tn, 9525) < 0.45 ? slotIn(along, s, n, tn) : null;
             }
             s += n * CAR + 4 + CityLayout.rand(seed, key, 70 + tn, 9526, 30);
         }
@@ -649,10 +647,10 @@ final class FacilityLayout {
      * 화차 한 칸의 블록. s = trainSlot 결과, cl = 선로 중심에서의 가로 거리(-1..1), rel = 선로 높이(1)부터.
      * 증기 기관차(+ 석탄차), 유개 화차(문이 열린 것도 있음), 탱크 화차, 무개 화차(석탄/돌 실음), 평판 화차(컨테이너).
      */
-    static BlockState carBlock(long seed, int key, int[] s, int cl, int rel) {
+    static BlockState carBlock(long seed, int key, int[] s, int cl, int rel, double locoChance) {
         int p = s[2];
         if (p == CAR - 1) return rel == 2 && cl == 0 && s[1] < s[3] - 1 ? STEEL : null;   // 연결기
-        boolean loco0 = CityLayout.hash01(seed, key, s[0], 9531) < 0.75;
+        boolean loco0 = CityLayout.hash01(seed, key, s[0], 9531) < locoChance;
         if (s[1] == 0 && loco0) return locomotive(p, cl, rel);
         if (rel == 1) return cl != 0 && (p == 1 || p == 2 || p == 6 || p == 7) ? WHEEL : null;
         if (rel == 2) return STEEL;
@@ -818,7 +816,7 @@ final class FacilityLayout {
             if (cl < -1 || cl > 1) return null;
             int[] s = trainSlot(seed, key * 2 + t, along, lo, hi, true);
             if (s != null) {
-                BlockState cb = carBlock(seed, key * 2 + t, s, cl, rel);
+                BlockState cb = carBlock(seed, key * 2 + t, s, cl, rel, 0.75);
                 if (cb != null) return cb;
             }
             if (rel != 1 || cl != 0) return null;
@@ -1051,13 +1049,11 @@ final class FacilityLayout {
         return s != null && s.contains(x, z) ? s : null;
     }
 
-    /** 시설층 랜드마크(기차역 제외) 둘레 d칸(1..D)의 비탈 윗면. 없으면 MIN_VALUE. */
-    static int apron(CityLayout.Params p, long seed, int k, int x, int z, int D) {
-        if (!facilityLayer(p, k)) return Integer.MIN_VALUE;
-        FacSite s = site(p, seed, k, Math.floorDiv(x, CELL), Math.floorDiv(z, CELL));
-        if (s == null || s.type == STATION) return Integer.MIN_VALUE;
-        int d = Math.max(Math.max(s.x0 - x, x - s.x1), Math.max(s.z0 - z, z - s.z1));
-        return d <= 0 || d > D ? Integer.MIN_VALUE : s.base - d;
+    /** 랜드마크가 이 칸에서 앉는 바닥 높이(그 아래로 땅을 깎음). 기차역은 길 위에 걸치므로 없음, 잠수함 독은 부두 안쪽만. */
+    static int siteFloor(FacSite s, int x, int z) {
+        if (s.type == STATION) return Integer.MIN_VALUE;
+        if (s.type == DOCK && (Math.abs(s.lu(x, z)) > 74 || Math.abs(s.lv(x, z)) > 30)) return Integer.MIN_VALUE;
+        return s.base;
     }
 
     static boolean overlapsSite(CityLayout.Params p, long seed, int k, int x0, int z0, int x1, int z1, int margin) {
@@ -1157,18 +1153,21 @@ final class FacilityLayout {
             return null;
         }
         s.id = (int) (CityLayout.hash01(seed, i, j, 9583) * 1_000_000);
-        // 판 안쪽에 완전히 들어오는지, 기초 높이와 천장
-        int maxTop = Integer.MIN_VALUE;
+        // 판 안쪽에 완전히 들어오는지, 기초 높이(땅 높이 중앙값)와 천장
+        int[] tops = new int[81];
+        int nt = 0;
         boolean covered = false;
         for (int a = 0; a <= 8; a++) for (int b = 0; b <= 8; b++) {
             int px = s.x0 + (s.x1 - s.x0) * a / 8, pz = s.z0 + (s.z1 - s.z0) * b / 8;
             if (!CityLayout.insideRim(p, seed, k, px, pz)) return null;
             CityLayout.Layer l = CityLayout.baseLayer(p, seed, k, px, pz);
-            if (l != null) maxTop = Math.max(maxTop, l.top());
+            if (l != null) tops[nt++] = l.top();
             if (k + 1 < p.layers() && CityLayout.insideRim(p, seed, k + 1, px, pz)) covered = true;
         }
-        if (maxTop == Integer.MIN_VALUE) return null;
-        s.base = maxTop + 1;
+        if (nt == 0) return null;
+        java.util.Arrays.sort(tops, 0, nt);
+        // 아래 30% 땅 높이에 앉힘(높은 쪽 땅은 깎음). 잠수함 독은 부두 윗면(rel 10)이 둘레 땅(중앙값)과 같은 높이로 땅을 파고 들어감
+        s.base = s.type == DOCK ? tops[nt / 2] - 10 : tops[nt * 3 / 10] + 1;
         s.ceil = covered ? CityLayout.layerBottom(k + 1) - 12 : CityLayout.MIN_Y + CityLayout.HEIGHT - 1;
         if (s.type == CORE) {
             // 코어 탑은 위층 아랫면에 닿을 듯이 솟는다(덮이지 않은 곳에서는 170칸)
@@ -1354,15 +1353,15 @@ final class FacilityLayout {
         if (au < 22) {
             if (u == 0 && v == 0 && r == H - 1) return CHAIN;
             if (u == 0 && v == 0 && r == H - 2) return pendant(true);                     // 돔 아래 큰 등
-            BlockState hb = museumHall(u, v, r, H);
-            return hb != null ? hb : skeleton(u, v, r);
+            BlockState hb = museumHall(s, u, v, r, H);
+            return hb != null ? hb : skeleton(s, u, v, r);
         }
         // 전시실: 진열대 종류(유리 덮개 2, 흉상, 항아리, 광물)
         if (au >= 27 && au <= 49 && av <= 30 && Math.floorMod(u, 6) == 1 && Math.floorMod(v, 8) == 4) {
             int kind = CityLayout.rand(seed, s.id + u * 7, v, 9606, 5);
             if (r == 1) return FLOOR_B;
             switch (kind) {
-                case 2: return r == 2 ? MACH_TOP : r == 3 ? CALC : r == 4 ? SKULL : null;   // 흉상(머리뼈 받침)
+                case 2: return r == 2 ? MACH_TOP : r == 3 ? CALC : r == 4 ? Fixtures.fossilSkull(fdir(s, v > 0 ? 1 : 0)) : null;   // 머리뼈 화석
                 case 3: return r == 2 ? POT : null;                                          // 옛 항아리
                 case 4: return r == 2 ? CRYSTAL : r == 3 ? GLASS : null;                     // 광물
                 default:
@@ -1374,7 +1373,12 @@ final class FacilityLayout {
         boolean sideWall = au == 51 && av <= 33 && Math.floorMod(v, 8) == 0;
         boolean endWall = av == 35 && au >= 26 && au <= 50 && Math.floorMod(u, 8) == 0;
         if (sideWall || endWall) {
-            if (r == 4 || r == 5) return PLAQUE;
+            if (r == 4 || r == 5) {                                                          // 화석 판과 설명판을 번갈아
+                boolean plate = Math.floorMod(sideWall ? v / 8 : u / 8, 2) == 0;
+                if (!plate) return PLAQUE;
+                int face = sideWall ? fdir(s, u > 0 ? 3 : 2) : fdir(s, v > 0 ? 1 : 0);
+                return Fixtures.fossilPlate(face);
+            }
             if (r == 7) return Fixtures.wallSconce();
         }
         return null;
@@ -1384,15 +1388,16 @@ final class FacilityLayout {
      * 가운데 홀 구조물(골격 말고): 기둥 회랑(v ±9), 앞뒤 2층 회랑(|v| 27~35, 높이 10)과 난간, u 16~20의 계단(반 블록씩),
      * 골격 둘레 차단 기둥, 긴 의자, 뒤쪽 천장에 사슬로 매단 고래 골격.
      */
-    private static BlockState museumHall(int u, int v, int r, int H) {
+    private static BlockState museumHall(FacSite s, int u, int v, int r, int H) {
         int au = Math.abs(u), av = Math.abs(v);
         // 매단 고래 골격(뒤쪽 v -20 줄, 높이 15 중심)
         int wv = v + 20, aw = Math.abs(wv);
         if (aw <= 4 && u >= -19 && u <= 18) {
             if (wv == 0 && (u == -10 || u == 0 || u == 9) && r >= 16 && r < H) return CHAIN;
-            if (wv == 0 && r == 15 && u >= -16 && u <= 12) return BONE;                  // 등뼈
-            if (Math.floorMod(u, 3) == 0 && u >= -9 && u <= 6 && aw >= 1 && aw <= 3) {      // 갈비뼈(아래로 굽음)
-                if (r == 15 - aw || (aw == 3 && r >= 11 && r <= 12)) return BONE;
+            if (wv == 0 && r == 15 && u >= -16 && u <= 12) return Fixtures.fossilSpine(s.ux ? 0 : 2);   // 등뼈
+            if (u >= -9 && u <= 7 && aw >= 1 && aw <= 3) {                                  // 갈비뼈(아래로 굽음)
+                int out = fdir(s, wv > 0 ? 0 : 1);
+                if (r == 15 - aw || (aw == 3 && r >= 11 && r <= 12)) return Fixtures.fossilRib(out);
             }
             if (u >= 13 && u <= 17 && aw <= 1 && (r == 14 || r == 15)) return BONE;        // 머리
             if (u >= 13 && u <= 18 && wv == 0 && r == 12) return BONE;                    // 아래턱
@@ -1423,21 +1428,48 @@ final class FacilityLayout {
         return null;
     }
 
-    /** 공룡 골격(가운데 홀): 받침, 네 다리, 등뼈, 갈비뼈, 목과 머리, 꼬리. r은 박물관 바닥 위 높이. */
-    private static BlockState skeleton(int u, int v, int r) {
+    /**
+     * 공룡 골격(가운데 홀, 목이 긴 용각류): 받침 위 네 다리(다리뼈), 엉덩이·어깨, 살짝 휜 등뼈(척추 블록)와 갈비뼈 우리,
+     * 천장 쪽으로 높이 들어 올린 긴 목과 머리뼈, 아래로 늘어진 긴 꼬리, 받쳐 주는 쇠막대. r은 박물관 바닥 위 높이.
+     */
+    private static BlockState skeleton(FacSite s, int u, int v, int r) {
         int av = Math.abs(v);
-        if (Math.abs(u) <= 18 && av <= 5 && r == 1) return FLOOR_B;
+        int alongU = s.ux ? 0 : 2;
+        if (Math.abs(u) <= 18 && av <= 5 && r == 1) return FLOOR_B;                          // 받침
         int sr = r - 1;
         if (sr < 1) return null;
-        if ((u == 8 || u == -8) && av == 2 && sr <= 8) return BONE;                          // 다리
-        if (v == 0 && u >= -16 && u <= 14 && sr == 9) return BONE;                          // 등뼈
-        if (Math.floorMod(u, 3) == 0 && u >= -9 && u <= 9 && av >= 1 && av <= 3) {           // 갈비뼈
-            if (sr == 9 - Math.round(av * av / 3f) || (av == 3 && sr >= 5 && sr <= 7)) return BONE;
+        int spine = spineY(u);
+        if (v == 0 && spine != Integer.MIN_VALUE) {
+            int prev = spineY(u > 9 ? u - 1 : u < -9 ? u + 1 : u);
+            if (u >= 10) {                                                                   // 목: 계단처럼 오르는 척추(세운 것 + 누운 것)
+                if (sr == spine) return Fixtures.fossilSpine(1);
+                if (sr == spine - 1) return Fixtures.fossilSpine(alongU);
+            } else {
+                if (sr == spine) return Fixtures.fossilSpine(alongU);
+                if (u <= -10 && sr < prev && sr > spine) return Fixtures.fossilSpine(1);     // 꼬리가 내려가는 곳
+            }
         }
-        if (v == 0 && u >= 15 && u <= 19 && sr == 9 + (u - 14)) return BONE;                // 목
-        if (u >= 20 && u <= 23 && av <= 1 && sr >= 14 && sr <= 15) return u == 21 && av == 1 && sr == 15 ? null : BONE;   // 머리
-        if (v == 0 && u <= -17 && u >= -21 && sr == 9 - (-16 - u)) return BONE;              // 꼬리(칸막이 앞에서 끝남)
+        if (u == 19 && v == 0 && sr == spineY(18)) return Fixtures.fossilSkull(fdir(s, 2));  // 머리뼈(앞을 봄)
+        if ((u == 7 || u == -6) && av == 2) {                                                // 다리
+            if (sr <= 8) return Fixtures.fossilLimb(1);
+            if (sr == 9) return BONE;                                                        // 어깨·엉덩이 관절
+        }
+        if (sr == 9 && av <= 1 && (u >= -7 && u <= -5 || u >= 6 && u <= 8)) return BONE;    // 골반·어깨뼈
+        if (u >= -4 && u <= 5) {                                                             // 갈비뼈 우리
+            int out = fdir(s, v > 0 ? 0 : 1);
+            if (av == 1 && sr == spineY(u) - 1) return Fixtures.fossilRib(out);
+            if (av == 2 && sr >= spineY(u) - 4 && sr <= spineY(u) - 2) return Fixtures.fossilRib(out);
+        }
+        if (v == 0 && (u == 0 || u == 14) && sr >= 1 && sr < (u == 0 ? spineY(0) : spineY(14))) return GRILL;   // 받침 쇠막대
         return null;
+    }
+
+    /** 등뼈 높이(받침 위): 꼬리 -21 → 엉덩이 -9 → 등(가운데 살짝 솟음) → 어깨 9 → 목이 올라가 머리(18). 없으면 MIN. */
+    private static int spineY(int u) {
+        if (u < -21 || u > 18) return Integer.MIN_VALUE;
+        if (u <= -10) return 10 - (int) Math.round((-9 - u) * 0.6);
+        if (u <= 9) return Math.abs(u - 0.5) <= 4.5 ? 11 : 10;
+        return 11 + (u - 9);
     }
 
     /**
@@ -1534,68 +1566,80 @@ final class FacilityLayout {
         }
     }
 
+    /** 잠수함 구획 칸막이(가운데 v 0에 2칸 높이 문). */
+    private static final int[] BULKHEADS = {-30, -12, -6, 5, 19, 28, 37};
+
     /**
-     * 잠수함 안: 바닥(rel 3) 위 통로(v 0)를 따라 뒤에서부터 기관실(엔진 두 대), 침실(양쪽 벽에 2층 침대, 사이사이 캐비닛),
-     * 해치 아래 사다리, 식당(식탁과 의자), 함교 아래 조종실(조종 패널·의자·잠망경), 창고(캐비닛 두 단과 탄약 상자), 앞 어뢰실.
-     * 천장에는 배관 두 줄과 형광등(대부분 꺼짐). 캐비닛과 탄약 상자는 잠수함 루트(탄약·전투식량 많음).
+     * 잠수함 안: 칸막이(가운데 문)로 나눈 구획. 뒤에서부터 기관실(엔진 두 대), 선실 8칸(통로 양쪽, 칸마다 문·2층 침대·캐비닛이나 의자),
+     * 해치 아래 사다리 칸, 식당(식탁과 의자), 함교 아래 조종실(조종 패널·의자·잠망경), 창고 두 칸(캐비닛·탄약 상자), 앞 어뢰실.
+     * 천장에는 배관 두 줄과 형광등(대부분 꺼짐). 캐비닛과 탄약 상자는 잠수함 루트(탄약·전투식량).
      */
     private static BlockState subInterior(long seed, FacSite s, int x, int z, int u, int v, int rel) {
         int av = Math.abs(v);
         int toAisle = fdir(s, v > 0 ? 1 : 0), fromAisle = fdir(s, v > 0 ? 0 : 1);
+        boolean pipe = rel == 9 && av == 2 && u >= -40 && u <= 44;
+        // 칸막이(문: 가운데 줄, 높이 4·5)
+        for (int b : BULKHEADS) {
+            if (u == b) {
+                if (pipe) return Fixtures.pipeS(s.ux ? 0 : 2);
+                if (rel < 4) return null;
+                if (v == 0 && rel <= 5) return null;
+                return v == 0 && rel == 6 ? MACH_TOP : STEEL;
+            }
+        }
         // 해치 사다리(위로 나감)와 그 뒤 기둥
         if (v == 0 && u == -9 && rel >= 4 && rel <= 11) return Fixtures.ladder(fdir(s, 3));
         if (v == 0 && u == -8 && rel >= 4 && rel <= 10) return STEEL;
-        // 천장 배관과 형광등
-        if (rel == 9 && av == 2 && u >= -40 && u <= 44) return Fixtures.pipeS(s.ux ? 0 : 2);
+        if (pipe) return Fixtures.pipeS(s.ux ? 0 : 2);
         if (rel == 10 && v == 0 && Math.floorMod(u, 7) == 3 && u >= -42 && u <= 44 && u != -9 && u != 10) {
             return Fixtures.ceilingLight(CityLayout.hash01(seed, x, z, 9631) < 0.3);
         }
         if (rel < 4) return null;
         // 기관실(뒤): 엔진 두 대
-        if (u >= -44 && u <= -31) {
+        if (u >= -44 && u < -30) {
             if (av == 2 && rel <= 5 && u >= -42 && u <= -33) return rel == 5 ? MACH_TOP : MACH;
             if (av == 2 && rel == 6 && Math.floorMod(u, 3) == 0 && u >= -42 && u <= -33) return Fixtures.pipeS(1);
             return null;
         }
-        // 침실: 양쪽 벽에 2층 침대, 다섯 칸마다 캐비닛
-        if (u >= -28 && u <= -12) {
-            if (av == 3 && (rel == 4 || rel == 5)) {
-                if (Math.floorMod(u + 28, 6) == 5) return rel == 4 ? Fixtures.cabinet(toAisle) : null;
-                return Fixtures.bunk(rel == 5, toAisle);
+        // 선실: 통로(v 0) 양쪽에 4칸씩. 칸막이 u -29, -25, -21, -17, 칸 안은 그 사이 3칸
+        if (u > -30 && u < -12) {
+            int c = Math.floorMod(u + 29, 4);                                                   // 0 = 칸막이
+            if (av >= 1 && c == 0) return rel <= 9 ? CLAD_B : null;
+            if (av == 1) return c == 2 && rel <= 5 ? null : (rel <= 9 ? CLAD_B : null);         // 선실 앞벽과 문
+            if (av == 3 && rel <= 5 && c <= 2 && c >= 1) return Fixtures.bunk(rel == 5, toAisle); // 2층 침대(2칸 길이)
+            if (av == 3 && rel == 4 && c == 3) {
+                boolean locker = CityLayout.hash01(seed, u * 3 + (v > 0 ? 1 : 0), s.id, 9632) < 0.45;
+                return locker ? Fixtures.cabinet(toAisle) : Fixtures.chair(toAisle);
             }
             return null;
         }
-        // 해치 주변: 캐비닛과 탄약 상자
-        if (u >= -11 && u <= -7) {
-            if (av == 3 && rel == 4 && u != -9) return Fixtures.cabinet(toAisle);
-            if (av == 2 && rel == 4 && u == -11) return Fixtures.ammoCrate(toAisle);
-            return null;
-        }
-        // 식당: 가운데 긴 식탁, 양옆 의자, 벽에 캐비닛
-        if (u >= -5 && u <= 4) {
+        // 해치 칸: 탄약 상자 하나
+        if (u > -12 && u < -6) return av == 2 && rel == 4 && u == -11 && v < 0 ? Fixtures.ammoCrate(toAisle) : null;
+        // 식당: 가운데 긴 식탁, 양옆 의자, 찬장 하나
+        if (u > -6 && u < 5) {
             if (rel != 4) return null;
             if (v == 0 && u >= -4 && u <= 1) return Fixtures.messTable();
             if (av == 1 && u >= -4 && u <= 1 && Math.floorMod(u, 2) == 0) return Fixtures.chair(toAisle);
-            if (av == 3 && u >= 2) return Fixtures.cabinet(toAisle);
+            if (av == 3 && u == 3 && v > 0) return Fixtures.cabinet(toAisle);
             return null;
         }
         // 조종실(함교 아래): 벽 쪽 조종 패널, 그 앞 의자, 가운데 잠망경
-        if (u >= 6 && u <= 18) {
+        if (u > 5 && u < 19) {
             if (v == 0 && u == 12 && rel >= 4 && rel <= 10) return rel == 4 ? MACH : POST;
             if (av == 3 && rel == 4 && u >= 7 && u <= 17 && u != 12) return Fixtures.console(toAisle);
             if (av == 2 && rel == 4 && (u == 8 || u == 15)) return Fixtures.chair(fromAisle);
             return null;
         }
-        // 창고: 캐비닛 두 단, 바닥에 탄약 상자
-        if (u >= 21 && u <= 36) {
-            if (av == 3 && (rel == 4 || rel == 5) && Math.floorMod(u, 4) != 0) return Fixtures.cabinet(toAisle);
-            if (av == 2 && rel == 4 && Math.floorMod(u, 4) == 1) return Fixtures.ammoCrate(toAisle);
+        // 창고 두 칸: 벽에 캐비닛 몇 개, 바닥에 탄약 상자
+        if (u > 19 && u < 37 && u != 28) {
+            if (av == 3 && rel == 4 && (u == 22 || u == 31 || (u == 25 || u == 34) && v > 0)) return Fixtures.cabinet(toAisle);
+            if (av == 2 && rel == 4 && (u == 23 && v > 0 || u == 33 && v < 0)) return Fixtures.ammoCrate(toAisle);
             return null;
         }
         // 어뢰실(앞): 어뢰관 두 줄과 탄약 상자
-        if (u >= 39 && u <= 47) {
+        if (u > 37 && u <= 47) {
             if (av == 1 && rel == 6) return Fixtures.pipeL(s.ux ? 0 : 2);
-            if (av == 2 && rel == 4 && Math.floorMod(u, 3) == 0) return Fixtures.ammoCrate(toAisle);
+            if (av == 2 && rel == 4 && u == 42 && v > 0) return Fixtures.ammoCrate(toAisle);
             return null;
         }
         return null;
@@ -1687,7 +1731,7 @@ final class FacilityLayout {
     /** 컨테이너 야적장: 8x3x3 컨테이너가 줄지어 1~3단으로 쌓여 있고, 세 줄마다 통로. */
     static final class Boxes extends Landmarks.Piece {
         @Override
-        int apronY() { return base; }
+        int floorAt(int x, int z) { return base; }
 
         int base, id;
 

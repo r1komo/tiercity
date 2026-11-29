@@ -1,0 +1,19 @@
+{
+ "variants": {
+  "facing=north": {
+   "model": "tiercity:block/fossil_rib"
+  },
+  "facing=east": {
+   "model": "tiercity:block/fossil_rib",
+   "y": 90
+  },
+  "facing=south": {
+   "model": "tiercity:block/fossil_rib",
+   "y": 180
+  },
+  "facing=west": {
+   "model": "tiercity:block/fossil_rib",
+   "y": 270
+  }
+ }
+}

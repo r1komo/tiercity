@@ -31,7 +31,7 @@ import java.util.concurrent.ThreadLocalRandom;
 
 /**
  * 카메라 조작(클라이언트).
- * 우클릭: 카메라를 눈앞으로 올리고(0.25초, CameraHand) 다 올라가면 뷰파인더 화면(손·HUD 숨김, 16:9 틀 모서리, 가운데 십자,
+ * 우클릭: 카메라를 눈앞으로 올리고(0.25초, CameraHand) 다 올라가면 뷰파인더 화면(손·HUD 숨김, 화면 가득 찬 틀 모서리, 가운데 십자,
  * 왼쪽 위 플래시 표시, 오른쪽 위 남은 필름, 오른쪽 아래 날짜 = 기기 시각의 년+1200.월.일.시.분, 왼쪽 아래 배율). 다시 우클릭하면 내림.
  * 휠 = 줌(1~6배), 왼쪽 클릭 = 셔터, 가운데 버튼(블록 고르기) = 플래시 켜고 끄기(켜면 어두운 장면을 밝게 찍음).
  * 웅크려 우클릭 = 사진 목록(CameraScreen). 사진 아이템은 우클릭으로 크게 본다. 엔티티(액자·차)를 보고 있으면 바닐라 동작 그대로.
@@ -160,16 +160,27 @@ public final class CameraClient {
         mc.player.playSound(SoundEvents.ITEM_FRAME_REMOVE_ITEM, 0.6F, 1.6F);
     }
 
-    /** 16:9 틀(x, y, 폭, 높이). 사진과 뷰파인더가 같은 영역을 쓴다. */
+    /**
+     * 뷰파인더 틀(x, y, 폭, 높이): 화면 전체(16:9보다 넓은 화면만 16:9로 자름). 사진도 같은 영역을 같은 비율로 찍는다.
+     * (예전에는 늘 16:9로 잘라서 4:3 창에서는 위아래가 크게 가려져 납작해 보였음)
+     */
     private static int[] frame(int w, int h) {
-        int cw = Math.min(w, h * 16 / 9), ch = cw * 9 / 16;
-        return new int[]{(w - cw) / 2, (h - ch) / 2, cw, ch};
+        int cw = Math.min(w, h * 16 / 9), ch = h;
+        return new int[]{(w - cw) / 2, 0, cw, ch};
     }
 
     private static void capture(Minecraft mc) {
-        int W = PhotoTextures.W, H = PhotoTextures.H;
-        try (NativeImage shot = Screenshot.takeScreenshot(mc.getMainRenderTarget()); NativeImage out = new NativeImage(W, H, false)) {
+        try (NativeImage shot = Screenshot.takeScreenshot(mc.getMainRenderTarget())) {
             int[] f = frame(shot.getWidth(), shot.getHeight());
+            int W = PhotoTextures.W, H = Math.max(PhotoTextures.H, Math.min(160, Math.round(W * f[3] / (float) f[2])));
+            capture(shot, f, W, H);
+        } catch (Exception ex) {
+            TierCityMod.LOGGER.warn("camera capture failed", ex);
+        }
+    }
+
+    private static void capture(NativeImage shot, int[] f, int W, int H) throws java.io.IOException {
+        try (NativeImage out = new NativeImage(W, H, false)) {
             double[][] px = new double[W * H][3];
             double lum = 0;
             for (int oy = 0; oy < H; oy++) {
@@ -209,8 +220,6 @@ public final class CameraClient {
                 System.arraycopy(png, a, chunk, 0, len);
                 TierCityNetwork.CHANNEL.sendToServer(new TierCityNetwork.PhotoPart(nonce, i, parts, chunk));
             }
-        } catch (Exception ex) {
-            TierCityMod.LOGGER.warn("camera capture failed", ex);
         }
     }
 

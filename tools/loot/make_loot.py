@@ -39,12 +39,11 @@ T = {
         item("minecraft:gunpowder", 8, 1, 3), item("minecraft:bucket", 2), item("minecraft:glass_bottle", 4, 1, 3),
         item("minecraft:dried_kelp", 4, 2, 5), item("tiercity:rifle_round", 6, 3, 8)]),
     # 잠수함 보관함(캐비닛, 탄약 상자): 탄약과 전투식량을 넉넉히
-    "submarine": table((3, 6), [
-        item("tiercity:rifle_round", 18, 4, 12), item("tiercity:ration", 16, 1, 4), item("tiercity:empty_can", 6, 1, 3),
-        item("tiercity:fuel_can", 5, 1, 2), item("minecraft:gunpowder", 8, 2, 5), item("minecraft:paper", 6, 2, 6),
-        item("minecraft:copper_ingot", 5, 1, 3), item("minecraft:iron_nugget", 6, 3, 9), item("minecraft:bowl", 3, 1, 2),
-        item("minecraft:dried_kelp", 4, 2, 6), item("minecraft:compass", 1), item("minecraft:clock", 1)],
-        {"rolls": 1, "entries": [item("tiercity:rifle_round", 1, 6, 16)]}),
+    "submarine": table((1, 3), [
+        item("tiercity:rifle_round", 14, 2, 6), item("tiercity:ration", 12, 1, 2), item("tiercity:empty_can", 5, 1, 2),
+        item("tiercity:fuel_can", 3), item("minecraft:gunpowder", 6, 1, 3), item("minecraft:paper", 5, 1, 4),
+        item("minecraft:copper_ingot", 3, 1, 2), item("minecraft:iron_nugget", 5, 2, 6), item("minecraft:bowl", 2),
+        item("minecraft:dried_kelp", 4, 1, 4), item("minecraft:compass", 1), item("minecraft:clock", 1), EMPTY | {"weight": 10}]),
     # 맨 위층: 거의 아무것도 없다
     "summit": table((1, 2), [
         item("tiercity:ration", 4), item("minecraft:snowball", 6, 2, 8), item("minecraft:paper", 3, 1, 2),

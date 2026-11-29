@@ -62,7 +62,7 @@ public class TierCityMod {
     /** 오래된 카메라와 인화한 사진. */
     /** 개량어(원작의 양식 생선): 날것 2칸, 구우면 4.5칸. 물에 사는 엔티티, 양동이, 생성 알. */
     public static final RegistryObject<EntityType<ImprovedFish>> FISH = ENTITIES.register("improved_fish",
-            () -> EntityType.Builder.<ImprovedFish>of(ImprovedFish::new, MobCategory.WATER_AMBIENT).sized(0.5F, 0.35F).clientTrackingRange(4)
+            () -> EntityType.Builder.<ImprovedFish>of(ImprovedFish::new, MobCategory.WATER_AMBIENT).sized(0.7F, 0.4F).clientTrackingRange(4)
                     .build(MODID + ":improved_fish"));
     public static final RegistryObject<Item> RAW_FISH = ITEMS.register("improved_fish", () -> new Item(new Item.Properties()
             .food(new FoodProperties.Builder().nutrition(4).saturationMod(0.1F).build())));
@@ -72,7 +72,7 @@ public class TierCityMod {
             FISH, () -> net.minecraft.world.level.material.Fluids.WATER, () -> net.minecraft.sounds.SoundEvents.BUCKET_EMPTY_FISH,
             new Item.Properties().stacksTo(1)));
     public static final RegistryObject<Item> FISH_EGG = ITEMS.register("improved_fish_spawn_egg",
-            () -> new net.minecraftforge.common.ForgeSpawnEggItem(FISH, 0x8E9FA6, 0x3B5866, new Item.Properties()));
+            () -> new net.minecraftforge.common.ForgeSpawnEggItem(FISH, 0xEDE2CC, 0x2A2626, new Item.Properties()));
     /** 따뜻한 수프: 그릇 + 전투식량이나 개량어 + 물 양동이. */
     public static final RegistryObject<Item> SOUP = ITEMS.register("warm_soup", () -> new net.minecraft.world.item.BowlFoodItem(new Item.Properties()
             .stacksTo(1).food(new FoodProperties.Builder().nutrition(10).saturationMod(0.8F).build())));
@@ -170,6 +170,20 @@ public class TierCityMod {
     public static final RegistryObject<Block> CONSOLE = BLOCKS.register("console", () -> new FurnitureBlocks.Facing(furnProps(SoundType.METAL)
             .lightLevel(st -> 4), FurnitureBlocks.shapes(new double[]{0, 0, 4, 16, 12, 16}, new double[]{0, 12, 12, 16, 16, 16})));
 
+    // ---------------- 박물관 화석 ----------------
+    public static final RegistryObject<Block> FOSSIL_SPINE = BLOCKS.register("fossil_spine", () -> new FurnitureBlocks.Axial(fossilProps(), 6));
+    public static final RegistryObject<Block> FOSSIL_LIMB = BLOCKS.register("fossil_limb", () -> new FurnitureBlocks.Axial(fossilProps(), 3));
+    public static final RegistryObject<Block> FOSSIL_RIB = BLOCKS.register("fossil_rib", () -> new FurnitureBlocks.Facing(fossilProps(),
+            FurnitureBlocks.shapes(new double[]{2, 0, 2, 14, 15, 16})));
+    public static final RegistryObject<Block> FOSSIL_SKULL = BLOCKS.register("fossil_skull", () -> new FurnitureBlocks.Facing(fossilProps(),
+            FurnitureBlocks.shapes(new double[]{3, 0, 0, 13, 13, 16})));
+    public static final RegistryObject<Block> FOSSIL_PLATE = BLOCKS.register("fossil_plate", () -> new FurnitureBlocks.Facing(fossilProps(),
+            FurnitureBlocks.shapes(new double[]{0, 0, 14, 16, 16, 16})));
+
+    private static BlockBehaviour.Properties fossilProps() {
+        return BlockBehaviour.Properties.of().mapColor(MapColor.SAND).strength(1.5F, 6.0F).sound(SoundType.BONE_BLOCK).noOcclusion();
+    }
+
     private static BlockBehaviour.Properties furnProps(SoundType snd) {
         return BlockBehaviour.Properties.of().mapColor(MapColor.METAL).strength(2.0F, 6.0F).sound(snd).noOcclusion();
     }
@@ -188,7 +202,7 @@ public class TierCityMod {
             UTILITY_POLE, POLE_CROSSARM, WIRE_ANCHOR, POWER_LINE, PIPE_SMALL, PIPE_MEDIUM, PIPE_LARGE, PIPE_CLAMP_V, PIPE_CLAMP_H, PIPE_ELBOW_V, PIPE_ELBOW_H,
             STREET_LAMP, FLOOD_LIGHT, PENDANT_LAMP, WALL_LIGHT, CEILING_LIGHT, HEADLIGHT, UNDERWATER_LIGHT, CORE_LIGHT, RUNWAY_LIGHT,
             FLOOR_LIGHT, WALL_SCONCE, POST_LANTERN, KOI_ORANGE, KOI_WHITE, KOI_KOHAKU,
-            CABINET, AMMO_CRATE, MESS_TABLE, CHAIR, CONSOLE);
+            CABINET, AMMO_CRATE, MESS_TABLE, CHAIR, CONSOLE, FOSSIL_SPINE, FOSSIL_LIMB, FOSSIL_RIB, FOSSIL_SKULL, FOSSIL_PLATE);
     public static final RegistryObject<Item> BUNK_BED_ITEM = ITEMS.register("bunk_bed",
             () -> new net.minecraft.world.item.DoubleHighBlockItem(BUNK_BED.get(), new Item.Properties()));
 
@@ -305,6 +319,17 @@ public class TierCityMod {
         Fixtures.chair = faced(CHAIR.get(), dirs);
         Fixtures.console = faced(CONSOLE.get(), dirs);
         Fixtures.ladder = faced(Blocks.LADDER, dirs);
+        Direction.Axis[] axes = {Direction.Axis.X, Direction.Axis.Y, Direction.Axis.Z};
+        BlockState[] fs = new BlockState[3], fl = new BlockState[3];
+        for (int i = 0; i < 3; i++) {
+            fs[i] = FOSSIL_SPINE.get().defaultBlockState().setValue(RotatedPillarBlock.AXIS, axes[i]);
+            fl[i] = FOSSIL_LIMB.get().defaultBlockState().setValue(RotatedPillarBlock.AXIS, axes[i]);
+        }
+        Fixtures.fossilSpine = fs;
+        Fixtures.fossilLimb = fl;
+        Fixtures.fossilRib = faced(FOSSIL_RIB.get(), dirs);
+        Fixtures.fossilSkull = faced(FOSSIL_SKULL.get(), dirs);
+        Fixtures.fossilPlate = faced(FOSSIL_PLATE.get(), dirs);
         Landmarks.statueFace = faced(STATUE_FACE.get(), dirs);
     }
 

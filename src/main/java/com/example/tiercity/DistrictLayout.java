@@ -69,7 +69,6 @@ final class DistrictLayout {
         int top;
         int surface = S_DECK;
         int pile;            // 윗면 위 돌무더기 높이
-        int fill;            // 돌무더기 재질: 0 잔해, 1 포장(골목, 2층), 2 자갈(골목, 시설층)
         int light = L_NONE;
         int lightH;          // 부러진 기둥 높이
         Landmarks.Struct st; // 이 컬럼을 덮는 구조물(건물, 석상, 사원, 공군 기지)
@@ -256,8 +255,9 @@ final class DistrictLayout {
         int stairX = Integer.MIN_VALUE, stairZ, stairF;
         int[][] doors = new int[0][];         // 다리 출입구 {x0, z0, x1, z1, y}
 
+        /** 덮인 칸은 기초 바닥 높이까지 땅을 깎는다(DistrictLayout.floorOf). */
         @Override
-        int apronY() { return base; }
+        int floorAt(int x, int z) { return cov(x, z, 0) ? base : Integer.MIN_VALUE; }
 
         @Override
         public BlockState block(long seed, int x, int y, int z, int deckTop) {
@@ -334,9 +334,6 @@ final class DistrictLayout {
         int axis, gap, base = Integer.MIN_VALUE;
         Fx[] fx = new Fx[0];
 
-        /** 골목 바닥은 구획 기초 높이 - 1로 평평하게 메움(건물 바닥보다 한 칸 낮음). */
-        @Override int apronY() { return base; }
-
         @Override public BlockState block(long seed, int x, int y, int z, int deckTop) { return null; }
         @Override public int maxY() { return 0; }
     }
@@ -390,25 +387,6 @@ final class DistrictLayout {
                     }
                 }
             }
-        }
-
-        /** 둘레 비탈: 바닥 높이가 있는 구조물에서 d칸(1..D) 떨어진 곳의 비탈 윗면 중 가장 높은 것(없으면 MIN_VALUE). */
-        int apron(int x, int z, int D) {
-            if (buckets == null) return Integer.MIN_VALUE;
-            int best = Integer.MIN_VALUE;
-            for (int i = Math.max(0, Math.floorDiv(x - D, 16) - bx0); i <= Math.min(nbx - 1, Math.floorDiv(x + D, 16) - bx0); i++) {
-                for (int j = Math.max(0, Math.floorDiv(z - D, 16) - bz0); j <= Math.min(nbz - 1, Math.floorDiv(z + D, 16) - bz0); j++) {
-                    java.util.ArrayList<Landmarks.Piece> l = buckets[i + j * nbx];
-                    if (l == null) continue;
-                    for (Landmarks.Piece pc : l) {
-                        int y = pc.apronY();
-                        if (y == Integer.MIN_VALUE) continue;
-                        int d = Math.max(1, Math.max(Math.max(pc.x0 - x, x - pc.x1), Math.max(pc.z0 - z, z - pc.z1)));
-                        if (d <= D) best = Math.max(best, y - d);
-                    }
-                }
-            }
-            return best;
         }
 
         /** (x, z)에서 r 이내에 있는 건물 중 가장 가까운 거리(없으면 큰 값). */
@@ -605,6 +583,11 @@ final class DistrictLayout {
         b.id = (int) (CityLayout.hash01(seed, c.ix * 977 + pi, c.jz, 844 + c.k) * Integer.MAX_VALUE);
         b.base = c.base;
         b.fh = c.fh;
+        int med = medianTop(p, seed, c.k, x0, z0, x1, z1);
+        if (med != Integer.MIN_VALUE) {
+            int drop = Math.round((c.base - (med + 1)) / (float) c.fh);
+            if (drop > 0) b.base = c.base - drop * c.fh;
+        }
         b.openSky = openSky(p, seed, c.k, (x0 + x1) / 2, (z0 + z1) / 2);
         b.cs = 8 + r.nextInt(5);
         b.cw = b.cs >= 11 ? 3 : 2;
@@ -860,18 +843,21 @@ final class DistrictLayout {
                 int a = a0 + 3 + r.nextInt(Math.max(1, len - 8));
                 Building A = sideBuilding(lot, ax, g0 - 1, a), B = sideBuilding(lot, ax, g1 + 1, a);
                 Building A2 = sideBuilding(lot, ax, g0 - 1, a + 2), B2 = sideBuilding(lot, ax, g1 + 1, a + 2);
-                if (A == null || B == null || A != A2 || B != B2 || A.fh != B.fh || A.base != B.base) continue;
-                int fmax = Math.min(A.floors, B.floors) - 1;
+                if (A == null || B == null || A != A2 || B != B2 || A.fh != B.fh || Math.floorMod(A.base - B.base, A.fh) != 0) continue;
+                int fmax = A.floors - 1;
                 if (fmax < 1) continue;
                 int f = 1 + r.nextInt(fmax);
                 int y = A.base + f * A.fh;
+                int fB = (y - B.base) / B.fh;
+                if (fB < 1 || fB >= B.floors) continue;
                 boolean ok = true;
                 for (int t = 0; t <= 2; t++) {
                     int pa = a + t;
                     for (int[] e : new int[][]{{g0 - 1, g0 - 2}, {g1 + 1, g1 + 2}}) {
                         Building W = e[0] == g0 - 1 ? A : B;
+                        int fw = W == A ? f : fB;
                         int wx = ax ? e[0] : pa, wz = ax ? pa : e[0], ix2 = ax ? e[1] : pa, iz2 = ax ? pa : e[1];
-                        if (!W.cov(wx, wz, f) || !W.cov(ix2, iz2, f) || W.stairC(ix2, iz2) <= 4) ok = false;
+                        if (!W.cov(wx, wz, fw) || !W.cov(ix2, iz2, fw) || W.stairC(ix2, iz2) <= 4) ok = false;
                         if (colTopAt(c.seed, W, ax, e[0], pa) < y + 5) ok = false;
                     }
                 }
@@ -1521,7 +1507,6 @@ final class DistrictLayout {
         boolean any = false;
         boolean plaza = nearGrid(x, z, PLAZA_CLEAR);
         boolean onTalus = layer.talus() || layer.slab() || layer.debris() > 0;
-        boolean inAlley = false;
 
         if (!finalLayer) {
             int[] u = warp(p, seed, k, x, z);
@@ -1541,7 +1526,6 @@ final class DistrictLayout {
             if (site != null) dc.st = site;
             else if (!exit) {
                 Landmarks.Piece pc = pieceAt(p, seed, k, x, z);
-                inAlley = pc instanceof Alley;
                 if (pc instanceof Alley && plaza) {
                     // 탑 광장 안에는 골목 설치물을 두지 않음
                 } else if (pc instanceof Alley) {
@@ -1634,14 +1618,21 @@ final class DistrictLayout {
             }
         }
 
-        // 구조물 둘레 비탈: 기초가 둘레 땅보다 높으면 1칸에 1칸씩 내려가는 돌무더기로 메워 뛰어서 오를 수 있게
-        if (!finalLayer && !plaza && (dc.st == null || dc.st instanceof AlleyCol || dc.st instanceof Landmarks.Piece pc0 && pc0.apronY() != Integer.MIN_VALUE)
-                && !(k == 0 && StartComplex.exitZone(p, seed, x, z, 3))) {
-            int ap = apronTop(p, seed, k, x, z);
-            if (ap > dc.top + dc.pile) {
-                dc.pile = ap - dc.top;
-                dc.fill = inAlley ? (k == 0 ? 0 : FacilityLayout.facilityLayer(p, k) ? 2 : 1) : 0;
-                any = true;
+        // 구조물 자리: 기초 바닥보다 높은 땅은 깎는다(구조물은 둘레 땅 높이에 앉고, 높은 쪽 땅을 파고 들어감)
+        if (!finalLayer && dc.st != null) {
+            int fy = floorOf(dc.st, x, z);
+            if (fy != Integer.MIN_VALUE && dc.top > fy - 1) {
+                int cut = Math.max(fy - 1, layer.bottom() + CityLayout.MIN_THICK - 1);
+                if (cut < dc.top) { dc.top = cut; dc.pile = 0; dc.surface = S_DECK; any = true; }
+            }
+        }
+
+        // 랜드마크 둘레: 기초보다 높은 땅은 1칸에 1칸씩 비탈로 깎아 낸다(메우지는 않음)
+        if (!finalLayer && (dc.st == null || dc.st instanceof AlleyCol) && !(k == 0 && StartComplex.exitZone(p, seed, x, z, 3))) {
+            int bank = siteBank(p, seed, k, x, z);
+            if (bank < dc.top) {
+                int cut = Math.max(bank, layer.bottom() + CityLayout.MIN_THICK - 1);
+                if (cut < dc.top) { dc.top = cut; dc.pile = 0; dc.surface = S_DECK; dc.light = L_NONE; any = true; }
             }
         }
 
@@ -1678,22 +1669,44 @@ final class DistrictLayout {
         return dc;
     }
 
-    static final int APRON = 12;
+    /** 구조물이 이 칸에서 앉는 바닥 높이(그 아래로 땅을 깎음). 없으면 MIN_VALUE. */
+    static int floorOf(Landmarks.Struct st, int x, int z) {
+        if (st instanceof Landmarks.Piece pc) return pc.floorAt(x, z);
+        if (st instanceof Landmarks.Site s) return s.base;
+        if (st instanceof FacilityLayout.FacSite fs) return FacilityLayout.siteFloor(fs, x, z);
+        return Integer.MIN_VALUE;
+    }
 
-    /** (x, z) 둘레 비탈 윗면(구획 건물·시설, 사원·기지, 시설층 랜드마크 중 가장 높은 것). 없으면 MIN_VALUE. */
-    static int apronTop(CityLayout.Params p, long seed, int k, int x, int z) {
-        int[] u = warp(p, seed, k, x, z);
-        int ix = cellX(seed, k, u[0]), jz = cellZ(seed, k, u[1]);
-        int dx = Math.min(u[0] - lineX(seed, k, ix), lineX(seed, k, ix + 1) - u[0]);
-        int dz = Math.min(u[1] - lineZ(seed, k, jz), lineZ(seed, k, jz + 1) - u[1]);
-        int best = lot(p, seed, k, ix, jz).apron(x, z, APRON);
-        if (dx <= ROAD_HALF + 4 + APRON || dz <= ROAD_HALF + 4 + APRON) {    // 구획 가장자리 가까이: 이웃 구획도
-            for (int a = -1; a <= 1; a++) for (int b = -1; b <= 1; b++)
-                if (a != 0 || b != 0) best = Math.max(best, lot(p, seed, k, ix + a, jz + b).apron(x, z, APRON));
+    static final int BANK = 10;
+
+    /** 사원·기지·시설층 랜드마크(역·독 제외) 둘레 d칸(1..BANK)에서 땅이 넘지 않을 높이(기초 바닥 - 1 + d). 없으면 MAX_VALUE. */
+    static int siteBank(CityLayout.Params p, long seed, int k, int x, int z) {
+        int best = Integer.MAX_VALUE;
+        Landmarks.Site s = Landmarks.site(p, seed, k, Math.floorDiv(x, Landmarks.CELL), Math.floorDiv(z, Landmarks.CELL));
+        if (s != null) {
+            int[] uv = s.local(x, z);
+            int d = Math.max(Math.abs(uv[0]) - s.hu, Math.abs(uv[1]) - s.hv);
+            if (d >= 1 && d <= BANK) best = s.base - 1 + d;
         }
-        best = Math.max(best, Landmarks.apron(p, seed, k, x, z, APRON));
-        best = Math.max(best, FacilityLayout.apron(p, seed, k, x, z, APRON));
+        FacilityLayout.FacSite f = FacilityLayout.site(p, seed, k, Math.floorDiv(x, FacilityLayout.CELL), Math.floorDiv(z, FacilityLayout.CELL));
+        if (f != null && f.type != FacilityLayout.STATION && f.type != FacilityLayout.DOCK) {
+            int d = Math.max(Math.max(f.x0 - x, x - f.x1), Math.max(f.z0 - z, z - f.z1));
+            if (d >= 1 && d <= BANK) best = Math.min(best, f.base - 1 + d);
+        }
         return best;
+    }
+
+    /** 사각형 안 5x5 표본의 판 높이 중앙값(판이 없으면 MIN_VALUE). */
+    static int medianTop(CityLayout.Params p, long seed, int k, int x0, int z0, int x1, int z1) {
+        int[] v = new int[25];
+        int n = 0;
+        for (int a = 0; a <= 4; a++) for (int b = 0; b <= 4; b++) {
+            CityLayout.Layer l = CityLayout.baseLayer(p, seed, k, x0 + (x1 - x0) * a / 4, z0 + (z1 - z0) * b / 4);
+            if (l != null) v[n++] = l.top();
+        }
+        if (n == 0) return Integer.MIN_VALUE;
+        java.util.Arrays.sort(v, 0, n);
+        return v[n / 2];
     }
 
     private static int lightAt(long seed, int k, boolean fac, boolean onNs, int x, int z, int li, int lj,
@@ -2060,11 +2073,7 @@ final class DistrictLayout {
                 default: return null;
             }
         }
-        if (y > dc.top && y <= dc.top + dc.pile) {
-            if (dc.fill == 1) return y == dc.top + dc.pile ? (CityLayout.hash01(seed, x, z, 894) < 0.06 ? PATCH : CURB) : B_FOUND;
-            if (dc.fill == 2) return y == dc.top + dc.pile ? FacilityLayout.BALLAST : B_FOUND;
-            return rubble(seed, x, y, z);
-        }
+        if (y > dc.top && y <= dc.top + dc.pile) return rubble(seed, x, y, z);
         if (dc.pole != 0 && y > dc.top) {
             int rel = y - dc.top;
             if (dc.pole == 2) return rel <= dc.poleH ? Fixtures.pole() : null;

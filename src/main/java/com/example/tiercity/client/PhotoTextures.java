@@ -23,7 +23,7 @@ import java.util.Set;
 public final class PhotoTextures {
     private PhotoTextures() {}
 
-    /** 새로 찍는 사진 크기(16:9). 예전 160x120 사진도 제 크기대로 보인다(size). */
+    /** 기본 사진 크기(가로 192, 세로는 찍을 때 화면 비율로 108~160). 받은 사진은 제 크기대로 보인다(size). */
     public static final int W = 192, H = 108;
     public static final ResourceLocation BLANK = new ResourceLocation(TierCityMod.MODID, "textures/item/photo_blank.png");
     private static final Map<String, ResourceLocation> LOADED = new HashMap<>();

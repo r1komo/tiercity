@@ -1,5 +1,5 @@
 """잠수함 가구 블록(2층 침대, 캐비닛, 탄약 상자, 식탁, 의자, 조종 패널)의 텍스처·블록 모델·블록 상태·아이템 모델,
-개량어 엔티티 텍스처(32x32)와 아이템 그림(개량어, 구운 개량어, 개량어 양동이, 따뜻한 수프)을 만든다. PIL 없이 순수 파이썬.
+Fih(개량어) 엔티티 텍스처(32x32)와 아이템 그림(Fih, 구운 Fih, Fih 양동이, 따뜻한 수프)을 만든다. PIL 없이 순수 파이썬.
 사용: python tools/textures/make_furniture.py
 """
 import json, os, random, struct, zlib
@@ -272,87 +272,97 @@ def models():
 
 # ---------------- 개량어 ----------------
 def fish_texture():
-    """ModelPart 상자 UV(u, v, w, h, d): 위 [u+d, u+d+w]x[v, v+d], 아래 [u+d+w, u+d+2w], 서(-x) [u, u+d]x[v+d, v+d+h](왼쪽 열 = 뒤),
+    """Fih(개량어): 크림색 통통한 방추형 물고기, 작은 검은 눈, 아가미 줄 셋, 갈라진 꼬리.
+    ModelPart 상자 UV(u, v, w, h, d): 위 [u+d, u+d+w]x[v, v+d], 아래 [u+d+w, u+d+2w], 서(-x) [u, u+d]x[v+d, v+d+h](왼쪽 열 = 뒤),
     북(-z, 앞) [u+d, u+d+w], 동(+x) [u+d+w, u+2d+w](왼쪽 열 = 앞), 남(+z, 뒤) [u+2d+w, u+2d+2w]."""
     t = Img(32, 32, (0, 0, 0, 0))
-    BACK = (58, 82, 98); SIDE = (150, 166, 172); BELLY = (214, 216, 204); LINE = (196, 168, 96); SPOT = (88, 110, 122)
-    FIN = (112, 140, 156, 220); FIN_D = (78, 102, 118, 230)
+    TOP = (246, 238, 222); MID = (236, 226, 204); LOW = (218, 206, 182); LINE = (190, 170, 142); EYE = (24, 22, 22)
 
-    def side(x0, y0, w, h, seed, eye=None, front_left=True):
+    def shade(y, h):
+        f = y / max(1, h - 1)
+        return TOP if f < 0.25 else (MID if f < 0.75 else LOW)
+
+    def cube(u, v, w, h, d, seed):
         r = random.Random(seed)
+        n = lambda c: tuple(x + r.uniform(-4, 4) for x in c)
+        for x in range(w):                                   # 위·아래
+            for z in range(d):
+                t.put(u + d + x, v + z, n(TOP))
+                t.put(u + d + w + x, v + z, n(LOW))
+        for y in range(h):                                   # 옆·앞·뒤
+            c = shade(y, h)
+            for z in range(d):
+                t.put(u + z, v + d + y, n(c))
+                t.put(u + d + w + z, v + d + y, n(c))
+            for x in range(w):
+                t.put(u + d + x, v + d + y, n(c))
+                t.put(u + 2 * d + w + x, v + d + y, n(c))
+
+    cube(0, 0, 4, 4, 6, 1)        # 몸통
+    cube(0, 10, 3, 3, 3, 2)       # 머리
+    cube(12, 10, 2, 2, 1, 3)      # 주둥이
+    cube(0, 16, 3, 3, 3, 4)       # 꼬리 쪽 몸통
+    cube(12, 16, 1, 2, 2, 5)      # 꼬리자루
+    # 머리 양옆 눈(앞쪽, 위에서 둘째 줄)
+    u, v, w, h, d = 0, 10, 3, 3, 3
+    t.put(u + d - 1, v + d + 1, EYE)                         # 서쪽 면: 오른쪽 열이 앞
+    t.put(u + d + w, v + d + 1, EYE)                         # 동쪽 면: 왼쪽 열이 앞
+    # 몸통 앞쪽 아가미 줄 셋(옆면 앞쪽 열들)
+    u, v, w, h, d = 0, 0, 4, 4, 6
+    for i in range(3):
+        for y in range(1, 4):
+            t.put(u + d - 1 - i, v + d + y, LINE)            # 서쪽(앞 = 오른쪽)
+            t.put(u + d + w + i, v + d + y, LINE)            # 동쪽(앞 = 왼쪽)
+    # 주둥이 앞 입
+    u, v, w, h, d = 12, 10, 2, 2, 1
+    t.put(u + d, v + d + 1, (150, 120, 100)); t.put(u + d + 1, v + d + 1, (150, 120, 100))
+    # 꼬리지느러미(두께 0, 서·동 면 d3 x h6): 갈라진 V, 가장자리 살짝 진하게
+    u, v, w, h, d = 20, 0, 0, 6, 3
+    for x0, front_left in ((u, False), (u + d + w, True)):
         for y in range(h):
-            f = y / max(1, h - 1)
-            c = BACK if f < 0.3 else (SIDE if f < 0.75 else BELLY)
-            for x in range(w):
-                cc = tuple(v + r.uniform(-6, 6) for v in c)
-                if f >= 0.3 and f < 0.5 and r.random() < 0.25:
-                    cc = SPOT
-                t.put(x0 + x, y0 + y, cc)
-        if h >= 5:
-            for x in range(w):
-                t.put(x0 + x, y0 + h // 2, LINE)                 # 옆줄(노르스름)
-        if eye is not None:
-            ex = x0 + (eye if front_left else w - 1 - eye)
-            t.put(ex, y0 + 1, (20, 20, 22)); t.put(ex, y0 + 2, (232, 222, 170))
-
-    # 몸통 (0,0) w3 h5 d7
-    u, v, w, h, d = 0, 0, 3, 5, 7
-    t.rect(u + d, v, u + d + w - 1, v + d - 1, BACK, 6, 1)
-    t.rect(u + d + w, v, u + d + 2 * w - 1, v + d - 1, BELLY, 6, 2)
-    side(u, v + d, d, h, 3)
-    side(u + d + w, v + d, d, h, 4)
-    t.rect(u + d, v + d, u + d + w - 1, v + d + h - 1, SIDE, 6, 5)
-    t.rect(u + 2 * d + w, v + d, u + 2 * d + 2 * w - 1, v + d + h - 1, SIDE, 6, 6)
-    # 머리 (0,12) w3 h4 d3: 큰 눈(양옆 앞쪽), 앞은 입
-    u, v, w, h, d = 0, 12, 3, 4, 3
-    t.rect(u + d, v, u + d + w - 1, v + d - 1, BACK, 6, 7)
-    t.rect(u + d + w, v, u + d + 2 * w - 1, v + d - 1, BELLY, 6, 8)
-    side(u, v + d, d, h, 9, eye=0, front_left=False)
-    side(u + d + w, v + d, d, h, 10, eye=0, front_left=True)
-    t.rect(u + d, v + d, u + d + w - 1, v + d + h - 1, SIDE, 6, 11)
-    t.rect(u + d, v + d + 2, u + d + w - 1, v + d + 2, (60, 50, 50))  # 입
-    t.rect(u + 2 * d + w, v + d, u + 2 * d + 2 * w - 1, v + d + h - 1, SIDE, 6, 12)
-
-    def fin(u, v, w, h, d, fork=False):
-        # 두께 0 지느러미: 서·동 면만 보임(d x h)
-        for x0 in (u, u + d + w):
-            for y in range(h):
-                for x in range(d):
-                    xx = x if x0 == u else d - 1 - x                # 뒤로 갈수록 x 큼(앞 = 0)
-                    if fork and xx >= d - 2 and abs(y - (h - 1) / 2) < 1.0:
-                        continue                                    # 갈라진 꼬리
-                    c = FIN_D if (y + xx) % 2 == 0 and xx > 0 else FIN
-                    t.put(x0 + x, v + d + y, c)
-
-    fin(20, 0, 0, 5, 5, fork=True)
-    fin(20, 10, 0, 2, 4)
-    fin(12, 16, 0, 1, 2)
-    for u, v in ((12, 12), (12, 14)):                              # 가슴지느러미(w2 h0 d2): 위·아래 면
-        t.rect(u + 2, v, u + 5, v + 1, FIN)
+            for z in range(d):
+                back = z if front_left else d - 1 - z            # 0 = 꼬리자루 쪽
+                mid = abs(y - (h - 1) / 2)
+                if back >= 1 and mid < 1.0:
+                    continue                                     # 가운데 홈
+                if back == 2 and mid < 2.0:
+                    continue
+                c = LINE if (back == 2 or mid >= 2.5) else MID
+                t.put(x0 + z, v + d + y, c)
     t.save(os.path.join(ASSETS, "textures", "entity", "improved_fish.png"))
 
 
+FISH_ART = [
+    "................",
+    "...........t..t.",
+    "...........tt.t.",
+    "............ttt.",
+    "...........wmd..",
+    "........wwwwmd..",
+    "......wwwwwmmd..",
+    ".....wwwwwmmmd..",
+    "....wwwwwmmmd...",
+    "...wwwlwmmmdd...",
+    "..wwwlwlmmdd....",
+    ".wewlwlmmmdd....",
+    ".wwmmlmmmdd.....",
+    "..dmmmmddd......",
+    "...ddddd........",
+    "................",
+]
+
+
 def fish_icon(cooked):
+    """비스듬히 누운 통통한 물고기(머리 왼쪽 아래, 꼬리 오른쪽 위). 구운 것은 노릇한 색과 석쇠 자국."""
     t = Img(16, 16, (0, 0, 0, 0))
-    body = (150, 166, 172) if not cooked else (176, 112, 60)
-    back = (58, 82, 98) if not cooked else (120, 70, 36)
-    belly = (214, 216, 204) if not cooked else (214, 168, 110)
-    for x in range(2, 12):                                         # 몸통(타원)
-        hh = int(3.2 * (1 - ((x - 6.5) / 5.6) ** 2) ** 0.5) + 1
-        for y in range(8 - hh, 8 + hh + 1):
-            c = back if y < 8 - hh // 2 else (belly if y > 8 + hh // 2 else body)
-            t.put(x, y, c)
-    for y in range(4, 13):                                         # 꼬리
-        if abs(y - 8) >= 1:
-            t.put(13 + (abs(y - 8) > 2), y, (112, 140, 156) if not cooked else (150, 90, 44))
-    t.rect(12, 6, 12, 10, (112, 140, 156) if not cooked else (150, 90, 44))
-    if not cooked:
-        t.rect(3, 6, 3, 6, (20, 20, 22)); t.put(4, 6, (232, 222, 170))
-        for x in range(4, 11):
-            t.put(x, 8, (196, 168, 96))
+    if cooked:
+        pal = {"w": (218, 156, 84), "m": (196, 128, 62), "d": (150, 90, 40), "l": (104, 58, 26), "e": (196, 128, 62), "t": (170, 104, 48)}
     else:
-        for x in range(4, 11, 3):
-            t.rect(x, 6, x, 10, (90, 50, 26))                     # 구운 줄
+        pal = {"w": (248, 242, 228), "m": (234, 224, 200), "d": (200, 186, 160), "l": (176, 156, 128), "e": (22, 20, 20), "t": (222, 210, 186)}
+    for y, row in enumerate(FISH_ART):
+        for x, ch in enumerate(row):
+            if ch in pal:
+                t.put(x, y, pal[ch])
     return t
 
 
@@ -364,7 +374,7 @@ def bucket_icon():
         for x in range(x0, x1 + 1):
             t.put(x, y, IRON_D if x in (x0, x1) or y == 14 else IRON)
     t.rect(3, 6, 12, 7, (60, 100, 170))                             # 물
-    t.rect(6, 6, 9, 6, (150, 166, 172)); t.put(6, 6, (20, 20, 22))   # 물고기 등
+    t.rect(6, 6, 9, 6, (236, 226, 204)); t.put(6, 6, (20, 20, 22))   # 물고기 등
     for x in range(4, 12):                                         # 손잡이
         t.put(x, 3 if 5 <= x <= 10 else 4, IRON_D)
     t.put(3, 5, IRON_D); t.put(12, 5, IRON_D)
@@ -387,7 +397,89 @@ def soup_icon():
     return t
 
 
+# ---------------- 박물관 화석 ----------------
+BONE = (226, 214, 184); BONE_D = (188, 170, 136); BONE_L = (240, 232, 210)
+
+
+def fossil_textures():
+    t = Img(16, 16, BONE, 31, 7)
+    r = random.Random(32)
+    for _ in range(6):                                   # 금
+        x, y = r.randrange(16), r.randrange(16)
+        for k in range(r.randrange(2, 5)):
+            t.put(x + k, y + (k // 2), BONE_D)
+    for _ in range(10):
+        t.put(r.randrange(16), r.randrange(16), BONE_L)
+    block_tex("fossil_bone", t)
+    t = Img(16, 16, (150, 130, 100), 33, 6)              # 머리뼈 눈구멍·콧구멍 쪽(어둡게)
+    block_tex("fossil_dark", t)
+    # 화석 판: 사암 판에 박힌 암모나이트 나선과 작은 물고기 뼈
+    t = Img(16, 16, (196, 178, 140), 34, 6)
+    t.frame(0, 0, 15, 15, (150, 132, 100))
+    import math
+    for k in range(120):
+        a = k * 0.18
+        rr = 0.35 * a
+        x, y = 6 + rr * math.cos(a), 7 + rr * math.sin(a)
+        if rr < 5.2:
+            t.put(int(x), int(y), BONE_D if k % 6 else (120, 100, 74))
+    for x in range(9, 15):
+        t.put(x, 12, (120, 100, 74))
+        if x % 2 == 0:
+            t.put(x, 11, BONE_D); t.put(x, 13, BONE_D)
+    t.put(14, 11, (120, 100, 74)); t.put(14, 13, (120, 100, 74))
+    block_tex("fossil_plate", t)
+
+
+def axis_state(name, along_z):
+    """기본 모델이 z(along_z) 또는 y 방향일 때 축별 회전."""
+    if along_z:
+        v = {"axis=z": {"model": MOD + name}, "axis=x": {"model": MOD + name, "y": 90}, "axis=y": {"model": MOD + name, "x": 90}}
+    else:
+        v = {"axis=y": {"model": MOD + name}, "axis=z": {"model": MOD + name, "x": 90}, "axis=x": {"model": MOD + name, "x": 90, "y": 90}}
+    with open(os.path.join(ASSETS, "blockstates", name + ".json"), "w", encoding="utf-8") as f:
+        json.dump({"variants": v}, f, indent=1)
+
+
+def fossil_models():
+    tx = {"b": MOD + "fossil_bone", "d": MOD + "fossil_dark"}
+    els = [box([5.5, 5.5, 0], [10.5, 10.5, 16], "#b")]   # 척추: 가는 중심 + 마디 셋(위로 가시, 옆으로 돌기)
+    for z0 in (0.5, 6, 11.5):
+        els += [box([4, 4, z0], [12, 12, z0 + 3.5], "#b"),
+                box([7, 12, z0 + 0.5], [9, 16, z0 + 2.5], "#b"),
+                box([1, 7.5, z0 + 0.75], [4, 9, z0 + 2.75], "#b"),
+                box([12, 7.5, z0 + 0.75], [15, 9, z0 + 2.75], "#b")]
+    model("fossil_spine", tx, els)
+    axis_state("fossil_spine", True)
+    model("fossil_limb", tx, [box([6, 0, 6], [10, 16, 10], "#b"), box([5, 0, 5], [11, 3, 11], "#b"),
+                              box([5, 13, 5], [11, 16, 11], "#b"), box([5.5, 7, 6], [10.5, 9, 10], "#b")])
+    axis_state("fossil_limb", False)
+    rib = []                                             # 갈비뼈 둘(척추 방향 x), 안쪽 위(남)에서 바깥 아래(북)로 굽음
+    for x in (3, 11):
+        for frm, to in (([x, 13, 12], [x + 2, 15, 16]), ([x, 10, 8], [x + 2, 14, 12]), ([x, 6, 5], [x + 2, 11, 8]),
+                        ([x, 2, 3], [x + 2, 7, 5]), ([x, 0, 2.5], [x + 2, 3, 4.5])):
+            rib.append(box(frm, to, "#b"))
+    model("fossil_rib", tx, rib)
+    model("fossil_skull", tx, [                          # 주둥이가 북쪽
+        box([3, 5, 8], [13, 13, 16], "#b"),              # 머리
+        box([3.5, 9, 9], [5, 11.5, 12], "#d"), box([11, 9, 9], [12.5, 11.5, 12], "#d"),   # 눈구멍
+        box([4.5, 4, 1], [11.5, 10, 8], "#b"),           # 주둥이
+        box([5.5, 5, 0], [10.5, 9, 1], "#b"),
+        box([6.5, 8.5, 0.5], [9.5, 10.5, 2.5], "#d"),    # 콧구멍
+        box([5, 0, 2], [11, 2.5, 13], "#b"),             # 아래턱
+        box([4, 1, 11], [12, 5, 15], "#b"),
+    ] + [box([x, 2.5, 2.5], [x + 1, 4, 3.5], "#b") for x in (5, 7, 9.5)]
+      + [box([x, 2.5, 5.5], [x + 1, 4, 6.5], "#b") for x in (5, 10)])
+    model("fossil_plate", {"p": MOD + "fossil_plate", "b": MOD + "fossil_bone"}, [box([0, 0, 14], [16, 16, 16], "#b", {"north": "#p"})])
+    for n in ("fossil_rib", "fossil_skull", "fossil_plate"):
+        facing_state(n)
+    for n in ("fossil_spine", "fossil_limb", "fossil_rib", "fossil_skull", "fossil_plate"):
+        item_model(n, MOD + n)
+
+
 if __name__ == "__main__":
+    fossil_textures()
+    fossil_models()
     textures()
     models()
     fish_texture()

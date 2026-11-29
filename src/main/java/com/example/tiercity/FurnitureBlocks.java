@@ -93,6 +93,28 @@ public final class FurnitureBlocks {
         }
     }
 
+    /** 축이 있는 화석 뼈(척추, 다리뼈): 축마다 가는 모양. shape = {가로 반폭(픽셀)}. */
+    public static class Axial extends net.minecraft.world.level.block.RotatedPillarBlock {
+        private final VoxelShape sx, sy, sz;
+
+        public Axial(Properties p, double half) {
+            super(p);
+            double a = 8 - half, b = 8 + half;
+            sx = Block.box(0, a, a, 16, b, b);
+            sy = Block.box(a, 0, a, b, 16, b);
+            sz = Block.box(a, a, 0, b, b, 16);
+        }
+
+        @Override
+        public VoxelShape getShape(BlockState s, BlockGetter level, BlockPos pos, CollisionContext ctx) {
+            return switch (s.getValue(AXIS)) {
+                case X -> sx;
+                case Y -> sy;
+                default -> sz;
+            };
+        }
+    }
+
     /** 2층 침대: 아래 칸(HALF lower)과 위 칸(upper). 한쪽이 없어지면 다른 쪽도 사라진다. */
     public static class Bunk extends Facing {
         public static final EnumProperty<DoubleBlockHalf> HALF = BlockStateProperties.DOUBLE_BLOCK_HALF;

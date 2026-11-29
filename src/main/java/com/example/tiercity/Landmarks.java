@@ -59,8 +59,8 @@ final class Landmarks {
 
         boolean contains(int x, int z) { return x >= x0 && x <= x1 && z >= z0 && z <= z1; }
 
-        /** 둘레 비탈(DistrictLayout.apronTop)이 맞출 바닥 높이. 없으면 MIN_VALUE. */
-        int apronY() { return Integer.MIN_VALUE; }
+        /** 이 칸에서 구조물이 앉는 바닥 높이(DistrictLayout이 그 아래로 땅을 깎음). 없으면 MIN_VALUE. */
+        int floorAt(int x, int z) { return Integer.MIN_VALUE; }
     }
 
     // ---------------- 석상 블록(모드 블록, 생성기가 넣어 줌; 비어 있으면 시험용 대체 블록) ----------------
@@ -255,34 +255,26 @@ final class Landmarks {
                 if (!CityLayout.insideRim(p, seed, k, cx + hx * a / 2, cz + hz * b / 2)) return null;
             }
         }
-        // 기초 높이와 천장
-        int maxTop = Integer.MIN_VALUE;
+        // 기초 높이(터 땅 높이의 아래 30%: 높게 떠 보이지 않게, 높은 쪽 땅은 깎음)와 천장
+        int[] tops = new int[81];
+        int nt = 0;
         boolean covered = false;
         for (int a = 0; a <= 8; a++) {
             for (int b = 0; b <= 8; b++) {
                 int px = cx - s.halfX() + 2 * s.halfX() * a / 8, pz = cz - s.halfZ() + 2 * s.halfZ() * b / 8;
                 CityLayout.Layer l = CityLayout.baseLayer(p, seed, k, px, pz);
-                if (l != null) maxTop = Math.max(maxTop, l.maxY());
+                if (l != null) tops[nt++] = l.maxY();
                 if (k + 1 < p.layers() && CityLayout.insideRim(p, seed, k + 1, px, pz)) covered = true;
             }
         }
-        if (maxTop == Integer.MIN_VALUE) return null;
-        s.base = maxTop + 1;
+        if (nt == 0) return null;
+        java.util.Arrays.sort(tops, 0, nt);
+        s.base = tops[nt * 3 / 10] + 1;
         int[] fw = s.world(0, s.hv);
         CityLayout.Layer fl = CityLayout.baseLayer(p, seed, k, fw[0], fw[1]);
         s.frontY = fl != null ? fl.maxY() : s.base - 1;
         s.ceil = covered ? CityLayout.layerBottom(k + 1) - 12 : CityLayout.MIN_Y + CityLayout.HEIGHT - 1;
         return s;
-    }
-
-    /** 사원/공군 기지 둘레 d칸(1..D)의 비탈 윗면(기초 바닥보다 d칸 낮음). 없으면 MIN_VALUE. */
-    static int apron(CityLayout.Params p, long seed, int k, int x, int z, int D) {
-        if (!cityLayer(p, k)) return Integer.MIN_VALUE;
-        Site s = site(p, seed, k, Math.floorDiv(x, CELL), Math.floorDiv(z, CELL));
-        if (s == null) return Integer.MIN_VALUE;
-        int[] uv = s.local(x, z);
-        int d = Math.max(Math.abs(uv[0]) - s.hu, Math.abs(uv[1]) - s.hv);
-        return d <= 0 || d > D ? Integer.MIN_VALUE : s.base - 1 - d;
     }
 
     /** 사원/공군 기지가 이 사각형과 겹치는지(구획에 건물을 지을 때 피하기 위함). */

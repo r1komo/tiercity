@@ -87,11 +87,11 @@
   "tiercity.camera.empty": "No photos yet.",
   "tiercity.camera.full": "The film is full. Sneak + right-click to delete photos.",
   "tiercity.camera.no_paper": "You need paper to print.",
-  "entity.tiercity.improved_fish": "Improved Fish",
-  "item.tiercity.improved_fish": "Improved Fish",
-  "item.tiercity.cooked_improved_fish": "Cooked Improved Fish",
-  "item.tiercity.improved_fish_bucket": "Bucket of Improved Fish",
-  "item.tiercity.improved_fish_spawn_egg": "Improved Fish Spawn Egg",
+  "entity.tiercity.improved_fish": "Fih",
+  "item.tiercity.improved_fish": "Fih",
+  "item.tiercity.cooked_improved_fish": "Cooked Fih",
+  "item.tiercity.improved_fish_bucket": "Bucket of Fih",
+  "item.tiercity.improved_fish_spawn_egg": "Fih Spawn Egg",
   "item.tiercity.warm_soup": "Warm Soup",
   "block.tiercity.bunk_bed": "Bunk Bed",
   "block.tiercity.cabinet": "Steel Cabinet",
@@ -99,5 +99,10 @@
   "block.tiercity.mess_table": "Mess Table",
   "block.tiercity.chair": "Chair",
   "block.tiercity.console": "Control Panel",
-  "container.tiercity.locker": "Locker"
+  "container.tiercity.locker": "Locker",
+  "block.tiercity.fossil_spine": "Fossil Vertebrae",
+  "block.tiercity.fossil_limb": "Fossil Limb Bone",
+  "block.tiercity.fossil_rib": "Fossil Ribs",
+  "block.tiercity.fossil_skull": "Fossil Skull",
+  "block.tiercity.fossil_plate": "Fossil Slab"
 }
