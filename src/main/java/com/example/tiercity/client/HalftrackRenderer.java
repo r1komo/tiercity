@@ -33,7 +33,7 @@ public class HalftrackRenderer extends EntityRenderer<HalftrackEntity> {
     @Override
     public void render(HalftrackEntity e, float yaw, float partialTicks, PoseStack pose, MultiBufferSource buffers, int light) {
         pose.pushPose();
-        pose.translate(0.0D, 1.5D, 0.0D);
+        pose.translate(0.0D, 1.52D, 0.0D);                  // 땅과 같은 높이의 면이 깜빡이지 않게 살짝 띄움
         pose.mulPose(Axis.YP.rotationDegrees(180.0F - yaw));
         float k = 1.0F / HalftrackShape.K;
         pose.scale(-k, -k, k);
