@@ -35,7 +35,8 @@ public class HalftrackRenderer extends EntityRenderer<HalftrackEntity> {
         pose.pushPose();
         pose.translate(0.0D, 1.5D, 0.0D);
         pose.mulPose(Axis.YP.rotationDegrees(180.0F - yaw));
-        pose.scale(-1.0F, -1.0F, 1.0F);
+        float k = 1.0F / HalftrackShape.K;
+        pose.scale(-k, -k, k);
         model.setupAnim(e, 0.0F, 0.0F, e.tickCount + partialTicks, 0.0F, 0.0F);
         model.renderToBuffer(pose, buffers.getBuffer(model.renderType(TEX)), light, OverlayTexture.NO_OVERLAY, 1.0F, 1.0F, 1.0F, 1.0F);
         pose.popPose();
@@ -44,7 +45,7 @@ public class HalftrackRenderer extends EntityRenderer<HalftrackEntity> {
     }
 
     /** 짐칸 자리(+x 오른쪽, +z 뒤, 블록). 2줄 x 3칸, 물건마다 조금씩 비틀어 놓는다. */
-    private static final float[][] SLOTS = {{-0.25F, 0.47F}, {0.0F, 0.5F}, {0.25F, 0.47F}, {-0.25F, 0.72F}, {0.0F, 0.75F}, {0.25F, 0.72F}};
+    private static final float[][] SLOTS = {{-0.22F, 0.42F}, {0.0F, 0.44F}, {0.22F, 0.42F}, {-0.22F, 0.6F}, {0.0F, 0.62F}, {0.22F, 0.6F}};
 
     private void renderCargo(HalftrackEntity e, float yaw, PoseStack pose, MultiBufferSource buffers, int light) {
         ItemStack[] items = e.shownCargo();

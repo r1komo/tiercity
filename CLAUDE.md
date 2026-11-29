@@ -38,7 +38,7 @@ Forge 1.20.1 월드 생성 모드. 소녀종말여행(Girls' Last Tour)의 층�
 - v0.40 추가 랜드마크(칸마다 박물관 8%, 수조 시설 8%, 잠수함 독 7%, 코어 탑 3%, `FacSite.lu/lv` 지역 좌표, ux로 회전): 박물관(기단·현관 기둥·박공, 가운데 홀 뼈 블록 공룡 골격, 전시실 유리 덮개 진열대), 수조 시설(유리 수조 8개: 모래·수중등·가짜 잉어·금속 수초, 둘레 통로), 잠수함 독(높은 부두 안 물, 반쯤 잠긴 검은 잠수함·위 해치로 출입, 문형 크레인), 코어 탑(빛나는 코어, 세로 틈, 바깥 나선 경사로, 위층 아랫면 바로 아래까지 닿음 → 침범 검사에서 제외). locate: museum|aquarium|submarine|core.
 - 하네스 FacSites: 기본 설정(4층)에서 랜드마크 개수, 발전소 위층 침범, 냉각탑·역 단면, 사물함 묘지 평면.
 - 자원·루트(v0.41): 아이템 전투식량(`ration`, 음식 8/0.8), 연료통(`fuel_can`, 탈것 연료). 생성 코드가 `Fixtures.barrel()`(위를 본 통)을 놓으면 생성기가 층별 루트 테이블(`data/tiercity/loot_tables/chests/ruins|city|facility|summit`)을 블록 엔티티에 기록. 통 자리: 1·2층 건물 1층 내부, 공장 홀 벽가, 사물함 묘지 일부 사물함, 유개 화차 짐칸. `DistrictLayout.lootSpot`(4칸 격자에 하나). 하네스 LootCheck: 층별 통 수와 공중에 뜬 통.
-- 탈것(v0.42): `HalftrackEntity`(케텐크라트풍, 2인: 운전석 + 뒤를 보는 뒷좌석). 보트처럼 운전자 클라이언트가 움직이고(W/S, A/D, 한 칸 턱 넘기), 서버는 연료(연료통 1개 = 6000틱, 최대 4개)와 전조등(`DynamicLights.beam`, 키 = 엔티티 UUID)을 처리. 아이템 `halftrack`(남은 연료를 NBT로 유지), 시작 지급품(v0.50부터 제작법·루트 없음). 모델은 `client/HalftrackModel.CUBES`(텍스처는 `tools/textures/make_halftrack.py`가 같은 배치로 칠함, 상자를 바꾸면 둘 다 고칠 것). 루트 테이블은 `tools/loot/make_loot.py`로 다시 만든다.
+- 탈것(v0.42): `HalftrackEntity`(케텐크라트풍, 2인: 운전석 + 뒤를 보는 뒷좌석). 보트처럼 운전자 클라이언트가 움직이고(W/S, A/D, 한 칸 턱 넘기), 서버는 연료(연료통 1개 = 6000틱, 최대 4개)와 전조등(`DynamicLights.beam`, 키 = 엔티티 UUID)을 처리. 아이템 `halftrack`(남은 연료를 NBT로 유지), 시작 지급품(v0.50부터 제작법·루트 없음). 모양·텍스처는 `tools/textures/make_halftrack.py` 하나가 정함(v0.52~, 아래 참고). 루트 테이블은 `tools/loot/make_loot.py`로 다시 만든다.
 - 템플릿 구조물(v0.43): `data/tiercity/structures/{ruins|city|facility|summit}/*.nbt`(층 역할 = `LayeredCityChunkGenerator.lootTable`)를 `TemplateSites`(순수, 176칸 격자의 30%, ±7 발자국이 빈 땅이고 높이 차 ≤1)에 `TemplatePlacer`가 `applyBiomeDecoration` 단계에서 청크별로 잘라 놓는다(공기 무시, 회전 무작위, 15x15 넘으면 건너뜀). 기본 템플릿은 `tools/structures/make_templates.py`가 만든다(야영지, 전차 잔해, 자판기, 망루, 돌무덤). 사용자가 구조물 블록으로 저장한 .nbt를 같은 폴더에 넣으면 자동으로 섞인다. 하네스 TplCheck.
 - 실행 확인: `gradlew.bat runGameTestServer`(창 없음, EULA 불필요)로 등록·루트 테이블·제작법 로딩 오류를 볼 수 있다. 월드 생성은 하지 않음.
 - 주의: 회색 콘크리트(GRAY_CONCRETE) 맨 위에는 눈이 안 쌓인다(비행기 동체 블록과 같은 상태라 `structSnowBlocked`에 걸림). 눈이 쌓여야 할 지붕은 다른 블록을 쓸 것.
@@ -90,7 +90,7 @@ Forge 1.20.1 월드 생성 모드. 소녀종말여행(Girls' Last Tour)의 층�
 - 소총·손전등·케텐크라트는 통에서 나오지 않음. 처음 들어올 때 한 번(`TierCityEvents.giveStartKit`, 영구 태그 `tiercity_kit`): 소총, 손전등, 케텐크라트(연료 0), 소총탄 5, 전투식량 2, 빈 깡통 3, 연료통 4. 케텐크라트 제작법 삭제, 소총탄 제작법에 종이 추가.
 - 루트: 석탄 → 화약(1층 1~2, 3층 1~3), 썩은 살점·철로·사슬·광산 수레 제외(레드스톤은 손전등 제작용으로 남김).
 ## 케텐크라트 짐칸(v0.51)
-- 뒷좌석 대신 짐칸(바닥·난간·말아 둔 담요·견인 고리), 흙받이 위 연료통 4개(`HalftrackModel` 부품 can1~4, 남은 연료통 수만큼 보임). CUBES 7번째 값 = 부품, 텍스처 128x160(`make_halftrack.py`와 같은 순서).
+- (v0.52) 모델을 원작 사진(넨도로이드 모어·피규어) 기준으로 다시 만듦: 모래색 차체, 앞 오토바이 바퀴(살)·포크·둥근 전조등·흙받이, 운전석·그릴 엔진 덮개, 뒤 짐칸 난간·담요, 궤도 위 양옆 수납함(회색 드럼·수통), 엇갈린 큰 바퀴(구멍/살, 궤도 바깥면은 고리만 칠하고 가운데 투명), 뒤 받침대 검은 드럼 2개. `make_halftrack.py`가 상자 목록(`client/HalftrackShape.java`, 자동 생성)과 256x352 텍스처를 함께 만든다(텍스처 2배 해상도 → 모델 K=2배, 렌더러가 1/K). 3D 위치로 칠하므로 상자를 옮겨도 무늬가 따라감. `--preview 파일.png`로 4방향 미리보기. 연료 부품 fuel1~4 = 뒤 드럼 2 → 양옆 수납함 드럼. 짐칸 바닥 0.8125, 운전석 탑승 높이 0.52.
 - `interactAt`: 중심에서 뒤로 0.3칸 넘게 누르면 짐칸. 우클릭 = 보관함 27칸(`ChestMenu.threeRows`), 웅크려 우클릭 = 잠(밤·근처 몬스터 검사 → `startSleeping(차 위치)` 후 짐칸으로 옮김, `updateSleepingPlayerList`). 침대 검사는 `SleepingLocationCheckEvent`에서 근처 차가 있으면 ALLOW, 깨면 `standUp`(차 뒤/옆 빈자리). 누운 방향은 클라이언트 `HalftrackRenderer.SleepPose`가 차 방향으로 돌림.
 - 보이는 짐: 보관함 앞쪽 6개(1개씩)를 `CARGO_SHOWN`(CompoundTag)으로 보내 짐칸 위 2x3 자리에 그림(블록은 작은 상자, 아이템은 눕힘). 회수하면 짐은 아이템 NBT `Cargo`에 남고, 부서지면 쏟아짐. 뒷사람은 짐칸 위(0.3 높게).
 - 다음 예정: 카메라(뷰파인더·휠 줌·셔터, 사진은 월드 폴더에 저장, 골라서 인화).

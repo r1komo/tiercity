@@ -52,7 +52,7 @@ public class HalftrackEntity extends Entity {
     /** 차량 중심에서 뒤로 이만큼(블록) 넘어서 누르면 짐칸. */
     static final double REAR = 0.3D;
     /** 짐칸 바닥 높이(블록). */
-    public static final double DECK_Y = 0.94D;
+    public static final double DECK_Y = 0.8125D;
 
     private final SimpleContainer cargo = new SimpleContainer(CARGO_SIZE) {
         @Override
@@ -138,7 +138,7 @@ public class HalftrackEntity extends Entity {
     /** 짐칸에서 잘 때 발 위치(머리는 앞쪽 운전석 위로). */
     public Vec3 sleepSpot() {
         Vec3 f = forward();
-        return new Vec3(this.getX() - f.x * 0.95D, this.getY() + DECK_Y, this.getZ() - f.z * 0.95D);
+        return new Vec3(this.getX() - f.x * 0.85D, this.getY() + 1.1D, this.getZ() - f.z * 0.85D);   // 엔진 덮개·담요 위
     }
 
     /** 뒤쪽을 누르면 짐칸(우클릭 보관함, 웅크리면 잠). 그 밖은 interact(타기·주유·회수). */
@@ -242,15 +242,15 @@ public class HalftrackEntity extends Entity {
     }
 
     @Override
-    public double getPassengersRidingOffset() { return 0.62D; }
+    public double getPassengersRidingOffset() { return 0.52D; }
 
     @Override
     protected void positionRider(Entity passenger, Entity.MoveFunction fn) {
         if (!this.hasPassenger(passenger)) return;
         int i = this.getPassengers().indexOf(passenger);
-        float off = i == 0 ? -0.25F : 0.62F;                  // 운전석(앞), 짐칸(뒤)
+        float off = i == 0 ? -0.33F : 0.62F;                  // 운전석(앞), 짐칸(뒤)
         Vec3 v = new Vec3(0.0D, 0.0D, -off).yRot(-this.getYRot() * Mth.DEG_TO_RAD);
-        double up = i == 0 ? 0.0D : 0.3D;                     // 뒷사람은 짐칸 위에 걸터앉음
+        double up = i == 0 ? 0.0D : -0.1D;                    // 뒷사람은 짐칸 바닥에 앉음
         fn.accept(passenger, this.getX() + v.x, this.getY() + this.getPassengersRidingOffset() + up + passenger.getMyRidingOffset(), this.getZ() + v.z);
         passenger.setYRot(passenger.getYRot() + this.deltaYaw);
         passenger.setYHeadRot(passenger.getYHeadRot() + this.deltaYaw);
