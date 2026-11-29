@@ -73,5 +73,6 @@
   "item.tiercity.rifle": "볼트액션 소총",
   "item.tiercity.rifle.hint": "우클릭 누르고 있기: 조준 / 왼쪽 클릭: 사격(재장전 1.2초)",
   "item.tiercity.rifle_round": "소총탄",
-  "block.tiercity.empty_can": "빈 깡통"
+  "block.tiercity.empty_can": "빈 깡통",
+  "itemGroup.tiercity": "층상 도시"
 }

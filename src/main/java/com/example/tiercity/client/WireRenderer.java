@@ -5,6 +5,7 @@ import com.example.tiercity.TierCityMod;
 import com.example.tiercity.WireBlockEntity;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.LevelRenderer;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
@@ -73,6 +74,10 @@ public class WireRenderer implements BlockEntityRenderer<WireBlockEntity> {
     private static final class Geo {
         float[] verts;          // 사각형마다 꼭짓점 4개 x (x, y, z), 블록 기준 상대 좌표
         long[] lightAt;         // 사각형마다 밝기를 읽을 칸
+        float[] farVerts;       // 멀리서 쓰는 거친 모양(마디 5개)
+        long[] farLightAt;
+        int[] light, farLight;  // 밝기 캐시(LIGHT_EVERY틱마다 다시 읽음)
+        long lightTick = Long.MIN_VALUE, builtTick;
         boolean complete;
         long[] targets;
         List<Dangle> dangles = new ArrayList<>();   // 끊어져 늘어진 전선(매 프레임 바람에 흔들리게 다시 그림)
@@ -87,7 +92,12 @@ public class WireRenderer implements BlockEntityRenderer<WireBlockEntity> {
         double len, reach;      // 전선 길이, 수평으로 뻗는 거리
         double groundY;         // 끝 아래 땅 높이(없으면 아주 낮음)
         double phase, amp;
+        int light;              // 밝기 캐시
+        List<Vec3> still;       // 멀리서는 흔들림 없이 이 모양 그대로
     }
+
+    private static final int LIGHT_EVERY = 20;      // 밝기는 1초마다만 다시 읽는다(매 프레임 읽으면 무거움)
+    private static final double FAR = 64.0 * 64.0;  // 이보다 멀면 거친 모양, 끊어진 선은 흔들지 않음
 
     private static final java.util.WeakHashMap<WireBlockEntity, Geo> CACHE = new java.util.WeakHashMap<>();
     private static final BlockPos.MutableBlockPos MPOS = new BlockPos.MutableBlockPos();
@@ -96,17 +106,29 @@ public class WireRenderer implements BlockEntityRenderer<WireBlockEntity> {
     public void render(WireBlockEntity be, float partialTick, PoseStack pose, MultiBufferSource buffers, int light, int overlay) {
         Level level = be.getLevel();
         if (level == null || be.targets().length == 0) return;
+        long now = level.getGameTime();
         Geo g = CACHE.get(be);
-        if (g == null || !g.complete || g.targets != be.targets()) {
+        // 상대 청크가 아직 없어 덜 만든 모양은 1초마다만 다시 시도(매 프레임 다시 만들면 무거움)
+        if (g == null || g.targets != be.targets() || (!g.complete && Math.abs(now - g.builtTick) >= LIGHT_EVERY)) {
             g = build(level, be);
+            g.builtTick = now;
             CACHE.put(be, g);
         }
+        if (Math.abs(now - g.lightTick) >= LIGHT_EVERY) {
+            g.lightTick = now;
+            g.light = lights(level, g.lightAt);
+            g.farLight = lights(level, g.farLightAt);
+            for (Dangle d : g.dangles) d.light = LevelRenderer.getLightColor(level, MPOS.set(BlockPos.containing(d.a.x, d.a.y - Math.min(d.len, 3.0), d.a.z)));
+        }
+        Vec3 cam = Minecraft.getInstance().gameRenderer.getMainCamera().getPosition();
+        boolean far = cam.distanceToSqr(Vec3.atCenterOf(be.getBlockPos())) > FAR;
         VertexConsumer vc = buffers.getBuffer(RenderType.entityCutoutNoCull(TEX));
         Matrix4f m = pose.last().pose();
         Matrix3f n = pose.last().normal();
-        float[] v = g.verts;
-        for (int q = 0; q < g.lightAt.length; q++) {
-            int li = LevelRenderer.getLightColor(level, MPOS.set(g.lightAt[q]));
+        float[] v = far ? g.farVerts : g.verts;
+        int[] lc = far ? g.farLight : g.light;
+        for (int q = 0; q < lc.length; q++) {
+            int li = lc[q];
             int o = q * 12;
             vtx(vc, m, n, v[o], v[o + 1], v[o + 2], 0, 0, li);
             vtx(vc, m, n, v[o + 3], v[o + 4], v[o + 5], 1, 0, li);
@@ -117,8 +139,12 @@ public class WireRenderer implements BlockEntityRenderer<WireBlockEntity> {
             double time = (level.getGameTime() % 24000L) + partialTick;
             List<Vec3> pts = new ArrayList<>(DSEGS + 2);
             for (Dangle d : g.dangles) {
-                dangle(d, time, pts);
-                tube(vc, m, n, level, be.getBlockPos(), pts);
+                List<Vec3> use = pts;
+                if (far) {
+                    if (d.still == null) { d.still = new ArrayList<>(); dangle(d, 0.0, d.still); }
+                    use = d.still;
+                } else dangle(d, time, pts);
+                tube(vc, m, n, be.getBlockPos(), use, d.light);
             }
         }
     }
@@ -153,7 +179,13 @@ public class WireRenderer implements BlockEntityRenderer<WireBlockEntity> {
     }
 
     /** 점들을 잇는 가는 끈(십자 두 면). */
-    private static void tube(VertexConsumer vc, Matrix4f m, Matrix3f n, Level level, BlockPos o, List<Vec3> pts) {
+    private static int[] lights(Level level, long[] at) {
+        int[] out = new int[at.length];
+        for (int i = 0; i < at.length; i++) out[i] = (i > 0 && at[i] == at[i - 1]) ? out[i - 1] : LevelRenderer.getLightColor(level, MPOS.set(at[i]));
+        return out;
+    }
+
+    private static void tube(VertexConsumer vc, Matrix4f m, Matrix3f n, BlockPos o, List<Vec3> pts, int li) {
         for (int i = 1; i < pts.size(); i++) {
             Vec3 a = pts.get(i - 1), b = pts.get(i);
             Vec3 d = b.subtract(a);
@@ -163,7 +195,6 @@ public class WireRenderer implements BlockEntityRenderer<WireBlockEntity> {
             if (s.lengthSqr() < 1e-6) s = new Vec3(1, 0, 0);
             s = s.normalize().scale(W);
             Vec3 u = s.cross(d).normalize().scale(W);
-            int li = LevelRenderer.getLightColor(level, MPOS.set(BlockPos.containing(a.add(b).scale(0.5))));
             float[] q1 = q(o, a.add(s), a.subtract(s), b.subtract(s), b.add(s));
             float[] q2 = q(o, a.add(u), a.subtract(u), b.subtract(u), b.add(u));
             for (float[] f : new float[][]{q1, q2}) {
@@ -183,6 +214,8 @@ public class WireRenderer implements BlockEntityRenderer<WireBlockEntity> {
         List<Vec3> mine = points(be.getBlockState(), pos);
         java.util.ArrayList<float[]> quads = new java.util.ArrayList<>();
         java.util.ArrayList<Long> lights = new java.util.ArrayList<>();
+        java.util.ArrayList<float[]> fq = new java.util.ArrayList<>();
+        java.util.ArrayList<Long> fl = new java.util.ArrayList<>();
         for (long t : be.targets()) {
             BlockPos tp = BlockPos.of(t);
             List<Vec3> theirs;
@@ -204,13 +237,22 @@ public class WireRenderer implements BlockEntityRenderer<WireBlockEntity> {
             mine.sort((a, b) -> Double.compare(a.dot(side), b.dot(side)));
             List<Vec3> th = new ArrayList<>(theirs);
             th.sort((a, b) -> Double.compare(a.dot(side), b.dot(side)));
-            for (int i = 0; i < mine.size(); i++) cable(quads, lights, pos, mine.get(i), th.get(Math.min(i, th.size() - 1)));
+            for (int i = 0; i < mine.size(); i++) {
+                cable(quads, lights, pos, mine.get(i), th.get(Math.min(i, th.size() - 1)), SEGS);
+                cable(fq, fl, pos, mine.get(i), th.get(Math.min(i, th.size() - 1)), FAR_SEGS);
+            }
         }
         g.verts = new float[quads.size() * 12];
         g.lightAt = new long[quads.size()];
         for (int i = 0; i < quads.size(); i++) {
             System.arraycopy(quads.get(i), 0, g.verts, i * 12, 12);
             g.lightAt[i] = lights.get(i);
+        }
+        g.farVerts = new float[fq.size() * 12];
+        g.farLightAt = new long[fq.size()];
+        for (int i = 0; i < fq.size(); i++) {
+            System.arraycopy(fq.get(i), 0, g.farVerts, i * 12, 12);
+            g.farLightAt[i] = fl.get(i);
         }
         return g;
     }
@@ -246,7 +288,9 @@ public class WireRenderer implements BlockEntityRenderer<WireBlockEntity> {
         return d;
     }
 
-    private static void cable(List<float[]> quads, List<Long> lights, BlockPos origin, Vec3 a, Vec3 b) {
+    private static final int FAR_SEGS = 5;
+
+    private static void cable(List<float[]> quads, List<Long> lights, BlockPos origin, Vec3 a, Vec3 b, int segs) {
         double hl = Math.sqrt((b.x - a.x) * (b.x - a.x) + (b.z - a.z) * (b.z - a.z));
         // 처짐: 길이에 비례 + 전선마다 0.7~1.4배 난수(양 끝 위치로 정해서 늘 같음)
         long h = Double.doubleToLongBits(a.x * 31.7 + a.z * 7.3 + b.x * 3.1 + b.z * 13.9 + a.y * 0.37);
@@ -254,8 +298,8 @@ public class WireRenderer implements BlockEntityRenderer<WireBlockEntity> {
         double rnd = 0.7 + 0.7 * ((h >>> 11) * 0x1.0p-53);
         double sag = (0.04 * hl + 0.2) * rnd;
         Vec3 prev = null;
-        for (int i = 0; i <= SEGS; i++) {
-            double t = i / (double) SEGS;
+        for (int i = 0; i <= segs; i++) {
+            double t = i / (double) segs;
             Vec3 p = new Vec3(a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t - sag * 4 * t * (1 - t), a.z + (b.z - a.z) * t);
             if (prev != null) {
                 long lp = BlockPos.containing(prev.add(p).scale(0.5)).asLong();

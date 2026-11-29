@@ -3,13 +3,11 @@ package com.example.tiercity;
 import com.mojang.serialization.Codec;
 import net.minecraft.core.Direction;
 import net.minecraft.core.registries.Registries;
-import net.minecraft.world.item.CreativeModeTabs;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.food.FoodProperties;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.MobCategory;
 import net.minecraft.world.level.block.Blocks;
-import net.minecraftforge.event.BuildCreativeModeTabContentsEvent;
 import net.minecraft.world.level.block.HorizontalDirectionalBlock;
 import net.minecraft.world.level.block.RailBlock;
 import net.minecraft.world.level.block.state.properties.RailShape;
@@ -64,7 +62,7 @@ public class TierCityMod {
 
     /**
      * 인공 하늘 패널: 아랫면이 화면에서 진짜 하늘로 그려진다(client/SkyWindowRenderer).
-     * 그 렌더링이 꺼진 환경(셰이더 팩 등)에서는 블록 자체의 하늘색 아랫면이 보인다. 부수면 아무것도 안 나옴.
+     * 그 렌더링이 꺼진 환경(셰이더 팩 등)에서는 블록 자체의 하늘색 아랫면이 보인다.
      */
     public static final RegistryObject<Block> SKY_PANEL = BLOCKS.register("sky_panel", () -> new Block(
             BlockBehaviour.Properties.of()
@@ -140,22 +138,33 @@ public class TierCityMod {
         return BlockBehaviour.Properties.of().mapColor(MapColor.COLOR_ORANGE).strength(0.5F).sound(SoundType.METAL).noOcclusion();
     }
 
-    private static BlockBehaviour.Properties statueProps() {
-        return BlockBehaviour.Properties.of().mapColor(MapColor.QUARTZ).strength(1.5F, 6.0F).sound(SoundType.CALCITE);
+    /** 모드 블록을 모두 아이템으로도 쓸 수 있게(손에 들고 놓기, 부수면 그 블록이 나옴). */
+    public static final java.util.List<RegistryObject<Item>> BLOCK_ITEMS = blockItems(SKY_PANEL, STATUE_STONE, STATUE_FACE,
+            STATUE_EYE_LEFT, STATUE_EYE_RIGHT, STATUE_MOUTH_LEFT, STATUE_MOUTH_RIGHT, STATUE_HEAD, STATUE_HEAD_RIGHT, STATUE_NECK, STATUE_NECK_BACK,
+            UTILITY_POLE, POLE_CROSSARM, WIRE_ANCHOR, POWER_LINE, PIPE_SMALL, PIPE_MEDIUM, PIPE_LARGE, PIPE_CLAMP_V, PIPE_CLAMP_H, PIPE_ELBOW_V, PIPE_ELBOW_H,
+            STREET_LAMP, FLOOD_LIGHT, PENDANT_LAMP, WALL_LIGHT, CEILING_LIGHT, HEADLIGHT, UNDERWATER_LIGHT, CORE_LIGHT, RUNWAY_LIGHT,
+            FLOOR_LIGHT, WALL_SCONCE, POST_LANTERN, KOI_ORANGE, KOI_WHITE, KOI_KOHAKU);
+
+    @SafeVarargs
+    private static java.util.List<RegistryObject<Item>> blockItems(RegistryObject<Block>... blocks) {
+        java.util.List<RegistryObject<Item>> out = new java.util.ArrayList<>();
+        for (RegistryObject<Block> b : blocks) {
+            out.add(ITEMS.register(b.getId().getPath(), () -> new net.minecraft.world.item.BlockItem(b.get(), new Item.Properties())));
+        }
+        return out;
     }
 
-    private static void addCreative(BuildCreativeModeTabContentsEvent event) {
-        if (event.getTabKey() == CreativeModeTabs.TOOLS_AND_UTILITIES) {
-            event.accept(FLASHLIGHT);
-            event.accept(FUEL_CAN);
-            event.accept(HALFTRACK_ITEM);
-            event.accept(EMPTY_CAN_ITEM);
-        }
-        if (event.getTabKey() == CreativeModeTabs.COMBAT) {
-            event.accept(RIFLE);
-            event.accept(RIFLE_ROUND);
-        }
-        if (event.getTabKey() == CreativeModeTabs.FOOD_AND_DRINKS) event.accept(RATION);
+    /** 크리에이티브 전용 탭: 이 모드의 아이템과 블록을 모두 모아 둔다. */
+    public static final DeferredRegister<net.minecraft.world.item.CreativeModeTab> TABS = DeferredRegister.create(Registries.CREATIVE_MODE_TAB, MODID);
+    public static final RegistryObject<net.minecraft.world.item.CreativeModeTab> TAB = TABS.register("main",
+            () -> net.minecraft.world.item.CreativeModeTab.builder()
+                    .title(net.minecraft.network.chat.Component.translatable("itemGroup.tiercity"))
+                    .icon(() -> new net.minecraft.world.item.ItemStack(RIFLE.get()))
+                    .displayItems((params, out) -> ITEMS.getEntries().forEach(r -> out.accept(r.get())))
+                    .build());
+
+    private static BlockBehaviour.Properties statueProps() {
+        return BlockBehaviour.Properties.of().mapColor(MapColor.QUARTZ).strength(1.5F, 6.0F).sound(SoundType.CALCITE);
     }
 
     /** 석상 블록 상태를 생성 코드(Landmarks)에 넣는다. 방향 번호: 0 남, 1 북, 2 동, 3 서. */
@@ -261,7 +270,7 @@ public class TierCityMod {
         ITEMS.register(bus);
         BLOCK_ENTITIES.register(bus);
         ENTITIES.register(bus);
-        bus.addListener(TierCityMod::addCreative);
+        TABS.register(bus);
         TierCityNetwork.register();
         ModLoadingContext.get().registerConfig(ModConfig.Type.COMMON, TierCityConfig.SPEC);
     }

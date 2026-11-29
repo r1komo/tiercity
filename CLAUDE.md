@@ -81,6 +81,11 @@ Forge 1.20.1 월드 생성 모드. 소녀종말여행(Girls' Last Tour)의 층�
 - `rifle_3d.json`은 사용자가 Blockbench로 만든 모델(66개 요소). UV·텍스처는 `tools/textures/rifle_uv.py`가 요소 이름(handguard/wrist/butt = 나무, charging = 밝은 쇠, trigger*/butt_plate = 검은 쇠, 나머지 = 청색 쇠)으로 다시 펴고 256x256 `rifle_3d.png`를 그린다(나뭇결은 z 방향으로 이어짐). 모양을 고친 뒤 이 스크립트를 다시 돌리면 됨. 모양·display는 건드리지 않음.
 - 1인칭 조준(`client/RifleHand`, `IClientItemExtensions.applyForgeHandTransform`): 가늠자 홈(REAR 8, 9.025, 10.375)과 가늠쇠(FRONT 8, 9.0, -10) 선을 눈앞 0.32블록에서 화면 가운데로 맞춤. 모델의 firstperson 표시값을 실행 중에 읽어 되돌리므로 Display를 바꿔도 조준선 유지. 4틱에 걸쳐 평소 자세와 보간, 조준 중 십자선 숨김, 쏠 때 총이 살짝 뒤로 튐. 가늠자·가늠쇠 위치를 옮기면 REAR/FRONT만 고칠 것.
 
+## 소총 자세·블록 아이템·최적화(v0.49)
+- 소총: 인벤토리도 3D(`rifle.json` = parent rifle_3d, gui 표시값 [90,-45,90] 0.5배, `gui_light: front`). 1인칭 평소 자세는 `RifleHand.hip`(오른쪽 아래에서 비스듬히, GRIP/HIP_POS/HIP_DIR/HIP_UP), 모델의 firstperson 표시값은 무시됨. 3인칭은 조준하지 않으면 등에 멤(`client/RifleBackLayer`: 플레이어 렌더 레이어 + 소총 모델을 감싸 3인칭 손 위치에서 빈 모델, 팔은 `getArmPose` EMPTY). 조준 중 마우스 민감도 절반(설정값을 잠시 바꿨다가 되돌림, 로그아웃 때도 복원).
+- 모드 블록 37종 모두 BlockItem + 자기 자신을 떨구는 루트 테이블(`loot_tables/blocks`), 아이템 모델은 블록 상태의 첫 모델(등은 켜진 것). 켜고 끄는 등 5종은 우클릭으로 전환. 크리에이티브 전용 탭 `itemGroup.tiercity`(아이콘 소총, 모든 아이템), 바닐라 탭에서는 뺌.
+- 최적화(WireRenderer): 밝기를 1초마다만 읽음(캐시), 64칸 밖은 마디 5개짜리 거친 전선·끊어진 선은 흔들지 않음, 상대 청크가 없어 덜 만든 전선은 매 프레임이 아니라 1초마다 다시 만듦, 렌더 상자 캐시. 월드 생성은 청크당 약 2~3.4ms(하네스 Phase1)로 병목 아님.
+
 ## 게임 안 확인 목록(모든 요소 완성 후 사용자가 한꺼번에)
 - 3층: 공장 홀 안 크레인·등, 톱날 지붕 눈, 철로를 광산 수레로 달리기(오르막·둑), 열차, 기차역 승강장 높이, 랜드마크 7종(`/tiercity locate ...`), 잠수함 해치, 코어 탑 경사로.
 - 전리품 통이 열리고 층별 물건이 나오는지, 전투식량 먹기, 케텐크라트(놓기·타기·주유·전조등·턱 넘기·회수), 템플릿 구조물이 땅에 맞게 놓이는지.

@@ -36,6 +36,18 @@ public final class LampBlocks {
         @Override
         protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> b) { b.add(LIT); }
 
+        /** 우클릭으로 켜고 끈다. */
+        @Override
+        @SuppressWarnings("deprecation")
+        public net.minecraft.world.InteractionResult use(BlockState s, net.minecraft.world.level.Level level, BlockPos pos,
+                net.minecraft.world.entity.player.Player player, net.minecraft.world.InteractionHand hand, net.minecraft.world.phys.BlockHitResult hit) {
+            if (!level.isClientSide) {
+                level.setBlock(pos, s.cycle(LIT), 3);
+                level.playSound(null, pos, net.minecraft.sounds.SoundEvents.LEVER_CLICK, net.minecraft.sounds.SoundSource.BLOCKS, 0.4F, s.getValue(LIT) ? 0.6F : 0.8F);
+            }
+            return net.minecraft.world.InteractionResult.sidedSuccess(level.isClientSide);
+        }
+
         @Override
         @SuppressWarnings("deprecation")
         public VoxelShape getShape(BlockState s, BlockGetter l, BlockPos pos, CollisionContext c) {

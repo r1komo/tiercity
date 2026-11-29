@@ -141,9 +141,8 @@ def main():
     def dump(p, d):
         os.makedirs(os.path.dirname(p), exist_ok=True)
         with open(p, "w", encoding="utf-8") as f: json.dump(d, f, indent=1)
-    # 인벤토리에서는 2D 그림, 손·땅·액자에서는 3D 모델(rifle_3d.json). 3D 모델은 Blockbench로 열어 고치면 된다
-    dump(os.path.join(models, "item", "rifle.json"), {"loader": "forge:separate_transforms", "base": {"parent": "tiercity:item/rifle_3d"},
-         "perspectives": {"gui": {"parent": "minecraft:item/generated", "textures": {"layer0": "tiercity:item/rifle"}}}})
+    # 인벤토리를 포함해 어디서나 3D 모델(rifle_3d.json). 3D 모델은 Blockbench로 열어 고치면 된다
+    dump(os.path.join(models, "item", "rifle.json"), {"parent": "tiercity:item/rifle_3d"})
     if not os.path.exists(os.path.join(models, "item", "rifle_3d.json")) or "--3d" in sys.argv:
         rifle_3d(models, tex, dump)
     dump(os.path.join(models, "item", "rifle_round.json"), {"parent": "minecraft:item/generated", "textures": {"layer0": "tiercity:item/rifle_round"}})

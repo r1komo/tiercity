@@ -73,5 +73,6 @@
   "item.tiercity.rifle": "Bolt-Action Rifle",
   "item.tiercity.rifle.hint": "Hold right-click: aim / Left-click: fire (1.2 s to work the bolt)",
   "item.tiercity.rifle_round": "Rifle Round",
-  "block.tiercity.empty_can": "Empty Can"
+  "block.tiercity.empty_can": "Empty Can",
+  "itemGroup.tiercity": "Tier City"
 }
