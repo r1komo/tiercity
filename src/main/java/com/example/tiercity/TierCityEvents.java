@@ -67,11 +67,27 @@ public final class TierCityEvents {
         if (!(event.getEntity() instanceof ServerPlayer player)) return;
         CompoundTag root = player.getPersistentData();
         CompoundTag data = root.getCompound(Player.PERSISTED_NBT_TAG);   // 죽어도 유지되는 영역
+        if (!data.getBoolean(KIT)) {
+            giveStartKit(player);
+            data.putBoolean(KIT, true);
+            root.put(Player.PERSISTED_NBT_TAG, data);
+        }
         if (data.getBoolean(STARTED)) return;
         if (sendToHall(player)) {
             data.putBoolean(STARTED, true);
             root.put(Player.PERSISTED_NBT_TAG, data);
         }
+    }
+
+    private static final String KIT = "tiercity_kit";
+
+    /** 처음 들어온 플레이어에게 한 번만: 소총, 손전등, 케텐크라트(연료 없음), 소총탄 5, 전투식량 2, 빈 깡통 3, 연료통 4. */
+    private static void giveStartKit(ServerPlayer player) {
+        net.minecraft.world.item.Item[] items = {TierCityMod.RIFLE.get(), TierCityMod.FLASHLIGHT.get(), TierCityMod.HALFTRACK_ITEM.get(),
+                TierCityMod.RIFLE_ROUND.get(), TierCityMod.RATION.get(), TierCityMod.EMPTY_CAN_ITEM.get(), TierCityMod.FUEL_CAN.get()};
+        int[] counts = {1, 1, 1, 5, 2, 3, 4};
+        for (int i = 0; i < items.length; i++)
+            player.getInventory().placeItemBackInInventory(new net.minecraft.world.item.ItemStack(items[i], counts[i]));   // 가득 차면 발밑에 떨굼
     }
 
     /** 침대 없이 되살아나면 다시 배관 공간에서. */

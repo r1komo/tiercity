@@ -100,23 +100,8 @@
         },
         {
           "type": "minecraft:item",
-          "name": "minecraft:coal",
+          "name": "minecraft:gunpowder",
           "weight": 8,
-          "functions": [
-            {
-              "function": "minecraft:set_count",
-              "count": {
-                "type": "minecraft:uniform",
-                "min": 2,
-                "max": 6
-              }
-            }
-          ]
-        },
-        {
-          "type": "minecraft:item",
-          "name": "minecraft:chain",
-          "weight": 4,
           "functions": [
             {
               "function": "minecraft:set_count",
@@ -127,26 +112,6 @@
               }
             }
           ]
-        },
-        {
-          "type": "minecraft:item",
-          "name": "minecraft:rail",
-          "weight": 4,
-          "functions": [
-            {
-              "function": "minecraft:set_count",
-              "count": {
-                "type": "minecraft:uniform",
-                "min": 2,
-                "max": 8
-              }
-            }
-          ]
-        },
-        {
-          "type": "minecraft:item",
-          "name": "minecraft:minecart",
-          "weight": 1
         },
         {
           "type": "minecraft:item",
@@ -197,30 +162,6 @@
               }
             }
           ]
-        }
-      ]
-    },
-    {
-      "rolls": 1,
-      "entries": [
-        {
-          "type": "minecraft:item",
-          "name": "tiercity:flashlight",
-          "weight": 2
-        },
-        {
-          "type": "minecraft:item",
-          "name": "tiercity:halftrack",
-          "weight": 1
-        },
-        {
-          "type": "minecraft:item",
-          "name": "tiercity:rifle",
-          "weight": 1
-        },
-        {
-          "type": "minecraft:empty",
-          "weight": 40
         }
       ]
     }
