@@ -19,11 +19,12 @@ public class PhotoScreen extends Screen {
     @Override
     public void render(GuiGraphics g, int mx, int my, float pt) {
         renderBackground(g);
-        int dw = Math.min(width - 40, (height - 40) * 4 / 3), dh = dw * 3 / 4;
+        int[] sz = PhotoTextures.size(id);
+        int dw = Math.min(width - 40, (height - 40) * sz[0] / sz[1]), dh = dw * sz[1] / sz[0];
         int x = (width - dw) / 2, y = (height - dh) / 2;
         g.fill(x - 8, y - 8, x + dw + 8, y + dh + 8, 0xFFEDE6D6);           // 인화지 흰 테두리
         ResourceLocation tex = PhotoTextures.get(id);
-        if (tex != null) g.blit(tex, x, y, dw, dh, 0, 0, PhotoTextures.W, PhotoTextures.H, PhotoTextures.W, PhotoTextures.H);
+        if (tex != null) g.blit(tex, x, y, dw, dh, 0, 0, sz[0], sz[1], sz[0], sz[1]);
         else g.fill(x, y, x + dw, y + dh, 0xFF303030);
         super.render(g, mx, my, pt);
     }

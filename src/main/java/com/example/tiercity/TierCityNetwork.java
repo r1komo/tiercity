@@ -54,6 +54,13 @@ public final class TierCityNetwork {
                 .encoder((m, b) -> { b.writeVarInt(m.action); b.writeVarInt(m.index); })
                 .decoder(b -> new CameraAction(b.readVarInt(), b.readVarInt()))
                 .consumerMainThread(CameraAction::handle).add();
+        CHANNEL.messageBuilder(CameraMode.class, 5, NetworkDirection.PLAY_TO_SERVER)
+                .encoder((m, b) -> b.writeBoolean(m.on)).decoder(b -> new CameraMode(b.readBoolean()))
+                .consumerMainThread(CameraMode::handle).add();
+        CHANNEL.messageBuilder(CameraPose.class, 6, NetworkDirection.PLAY_TO_CLIENT)
+                .encoder((m, b) -> { b.writeVarInt(m.entity); b.writeBoolean(m.on); })
+                .decoder(b -> new CameraPose(b.readVarInt(), b.readBoolean()))
+                .consumerMainThread(CameraPose::handle).add();
     }
 
     /** 왼쪽 클릭으로 소총을 쐈음(판정은 서버가 한다). */
@@ -127,6 +134,20 @@ public final class TierCityNetwork {
     public record PhotoData(String id, byte[] data) {
         static void handle(PhotoData m, Supplier<NetworkEvent.Context> ctx) {
             DistExecutor.unsafeRunWhenOn(Dist.CLIENT, () -> () -> com.example.tiercity.client.PhotoTextures.accept(m.id, m.data));
+        }
+    }
+
+    /** 뷰파인더를 켰다/껐다(다른 사람에게 카메라를 얼굴에 댄 모습을 보여 주려고 전달). */
+    public record CameraMode(boolean on) {
+        static void handle(CameraMode m, Supplier<NetworkEvent.Context> ctx) {
+            ServerPlayer p = ctx.get().getSender();
+            if (p != null) CHANNEL.send(PacketDistributor.TRACKING_ENTITY.with(() -> p), new CameraPose(p.getId(), m.on));
+        }
+    }
+
+    public record CameraPose(int entity, boolean on) {
+        static void handle(CameraPose m, Supplier<NetworkEvent.Context> ctx) {
+            DistExecutor.unsafeRunWhenOn(Dist.CLIENT, () -> () -> com.example.tiercity.client.CameraLayer.setRaised(m.entity, m.on));
         }
     }
 

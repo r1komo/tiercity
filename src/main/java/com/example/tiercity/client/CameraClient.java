@@ -26,19 +26,22 @@ import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 
+import java.time.LocalDateTime;
 import java.util.concurrent.ThreadLocalRandom;
 
 /**
- * 카메라 조작(클라이언트): 우클릭 = 뷰파인더(손·HUD 숨김, 4:3 틀), 휠 = 줌(1~6배), 왼쪽 클릭 = 셔터,
- * 웅크려 우클릭 = 사진 목록. 셔터를 누르면 다음 화면에서 HUD를 그리기 전에 틀 안을 160x120으로 떠서 서버에 올린다.
- * 사진 아이템은 우클릭으로 크게 본다. 엔티티(액자 등)를 보고 있으면 바닐라 동작을 그대로 둔다.
+ * 카메라 조작(클라이언트).
+ * 우클릭: 카메라를 눈앞으로 올리고(0.25초, CameraHand) 다 올라가면 뷰파인더 화면(손·HUD 숨김, 16:9 틀 모서리, 가운데 십자,
+ * 왼쪽 위 플래시 표시, 오른쪽 위 남은 필름, 오른쪽 아래 날짜 = 기기 시각의 년+1200.월.일.시.분, 왼쪽 아래 배율). 다시 우클릭하면 내림.
+ * 휠 = 줌(1~6배), 왼쪽 클릭 = 셔터, 가운데 버튼(블록 고르기) = 플래시 켜고 끄기(켜면 어두운 장면을 밝게 찍음).
+ * 웅크려 우클릭 = 사진 목록(CameraScreen). 사진 아이템은 우클릭으로 크게 본다. 엔티티(액자·차)를 보고 있으면 바닐라 동작 그대로.
  */
 @Mod.EventBusSubscriber(modid = TierCityMod.MODID, value = Dist.CLIENT)
 public final class CameraClient {
     private CameraClient() {}
 
-    private static boolean on, shoot, useWasDown;
-    private static float zoom = 1.0F;
+    private static boolean on, shoot, useWasDown, flashOn;
+    private static float zoom = 1.0F, raise, raiseO;
     private static int flash, cooldown;
 
     static ItemStack camera(Player p) {
@@ -46,7 +49,20 @@ public final class CameraClient {
         return ItemStack.EMPTY;
     }
 
-    public static boolean viewfinder() { return on; }
+    /** 뷰파인더를 켜려는 중(올리는 중 포함). */
+    static boolean viewfinderWanted() { return on; }
+
+    /** 카메라가 눈앞까지 다 올라와 뷰파인더 화면인지. */
+    public static boolean viewfinder() { return on && raise >= 1.0F; }
+
+    static float raise(float pt) { return raiseO + (raise - raiseO) * pt; }
+
+    private static void setOn(boolean v) {
+        if (on == v) return;
+        on = v;
+        zoom = 1.0F;
+        if (Minecraft.getInstance().getConnection() != null) TierCityNetwork.CHANNEL.sendToServer(new TierCityNetwork.CameraMode(v));
+    }
 
     @SubscribeEvent
     public static void onTick(TickEvent.ClientTickEvent e) {
@@ -55,7 +71,9 @@ public final class CameraClient {
         useWasDown = mc.options.keyUse.isDown();
         if (flash > 0) flash--;
         if (cooldown > 0) cooldown--;
-        if (on && (mc.player == null || camera(mc.player).isEmpty())) on = false;
+        if (on && (mc.player == null || camera(mc.player).isEmpty())) setOn(false);
+        raiseO = raise;
+        raise = on ? Math.min(1.0F, raise + 0.2F) : Math.max(0.0F, raise - 0.25F);
     }
 
     @SubscribeEvent
@@ -71,11 +89,10 @@ public final class CameraClient {
             if (useWasDown) return;                       // 누르고 있는 동안 반복되지 않게
             useWasDown = true;
             if (p.isShiftKeyDown()) {
-                on = false;
+                setOn(false);
                 mc.setScreen(new CameraScreen());
             } else {
-                on = !on;
-                zoom = 1.0F;
+                setOn(!on);
                 p.playSound(on ? SoundEvents.SPYGLASS_USE : SoundEvents.SPYGLASS_STOP_USING, 0.6F, 1.5F);
             }
         } else if (e.isUseItem() && !entity && held.getItem() instanceof PhotoItem) {
@@ -84,10 +101,14 @@ public final class CameraClient {
             if (useWasDown) return;
             useWasDown = true;
             mc.setScreen(new PhotoScreen(PhotoItem.id(held)));
+        } else if (e.isPickBlock() && on) {
+            e.setCanceled(true);
+            flashOn = !flashOn;
+            p.playSound(SoundEvents.UI_BUTTON_CLICK.value(), 0.3F, flashOn ? 2.0F : 1.4F);
         } else if (e.isAttack() && on) {
             e.setCanceled(true);
             e.setSwingHand(false);
-            if (cooldown > 0) return;
+            if (cooldown > 0 || !viewfinder()) return;
             if (CameraItem.photos(camera(p)).size() >= CameraItem.MAX) {
                 p.displayClientMessage(Component.translatable("tiercity.camera.full"), true);
                 cooldown = 10;
@@ -100,24 +121,24 @@ public final class CameraClient {
 
     @SubscribeEvent
     public static void onScroll(InputEvent.MouseScrollingEvent e) {
-        if (!on || Minecraft.getInstance().screen != null) return;
+        if (!viewfinder() || Minecraft.getInstance().screen != null) return;
         zoom = Math.max(1.0F, Math.min(6.0F, zoom * (e.getScrollDelta() > 0 ? 1.25F : 0.8F)));
         e.setCanceled(true);
     }
 
     @SubscribeEvent
     public static void onFov(ComputeFovModifierEvent e) {
-        if (on) e.setNewFovModifier(e.getNewFovModifier() / zoom);
+        if (viewfinder()) e.setNewFovModifier(e.getNewFovModifier() / zoom);
     }
 
     @SubscribeEvent
     public static void onHand(RenderHandEvent e) {
-        if (on) e.setCanceled(true);
+        if (viewfinder()) e.setCanceled(true);
     }
 
     @SubscribeEvent
     public static void onOverlay(RenderGuiOverlayEvent.Pre e) {
-        if (on) e.setCanceled(true);
+        if (viewfinder()) e.setCanceled(true);
     }
 
     /** 세계는 다 그려졌고 HUD는 아직 → 이때 화면을 뜬다. */
@@ -128,14 +149,14 @@ public final class CameraClient {
         Minecraft mc = Minecraft.getInstance();
         if (mc.player == null) return;
         capture(mc);
-        flash = 3;
+        flash = flashOn ? 5 : 3;
         mc.player.playSound(SoundEvents.UI_BUTTON_CLICK.value(), 0.5F, 1.9F);
         mc.player.playSound(SoundEvents.ITEM_FRAME_REMOVE_ITEM, 0.6F, 1.6F);
     }
 
-    /** 4:3 틀의 가로·세로(화면 크기 기준). 사진과 뷰파인더가 같은 영역을 쓴다. */
+    /** 16:9 틀(x, y, 폭, 높이). 사진과 뷰파인더가 같은 영역을 쓴다. */
     private static int[] frame(int w, int h) {
-        int cw = Math.min(w, h * 4 / 3), ch = cw * 3 / 4;
+        int cw = Math.min(w, h * 16 / 9), ch = cw * 9 / 16;
         return new int[]{(w - cw) / 2, (h - ch) / 2, cw, ch};
     }
 
@@ -143,6 +164,8 @@ public final class CameraClient {
         int W = PhotoTextures.W, H = PhotoTextures.H;
         try (NativeImage shot = Screenshot.takeScreenshot(mc.getMainRenderTarget()); NativeImage out = new NativeImage(W, H, false)) {
             int[] f = frame(shot.getWidth(), shot.getHeight());
+            double[][] px = new double[W * H][3];
+            double lum = 0;
             for (int oy = 0; oy < H; oy++) {
                 int sy0 = f[1] + oy * f[3] / H, sy1 = Math.max(sy0 + 1, f[1] + (oy + 1) * f[3] / H);
                 for (int ox = 0; ox < W; ox++) {
@@ -154,12 +177,23 @@ public final class CameraClient {
                             int c = shot.getPixelRGBA(x, y);              // ABGR
                             r += c & 255; g += (c >> 8) & 255; b += (c >> 16) & 255; n++;
                         }
-                    double dx = (ox - W / 2.0) / (W / 2.0), dy = (oy - H / 2.0) / (H / 2.0);
-                    double v = 1.0 - 0.22 * Math.min(1.0, (dx * dx + dy * dy) * 0.6);   // 가장자리가 살짝 어두운 옛 렌즈
-                    int R = (int) Math.min(255, r / n * v), G = (int) Math.min(255, g / n * v), B = (int) Math.min(255, b / n * v * 0.97);
-                    out.setPixelRGBA(ox, oy, 0xFF000000 | (B << 16) | (G << 8) | R);
+                    double[] q = px[oy * W + ox];
+                    q[0] = (double) r / n; q[1] = (double) g / n; q[2] = (double) b / n;
+                    lum += 0.3 * q[0] + 0.59 * q[1] + 0.11 * q[2];
                 }
             }
+            lum /= W * H;
+            // 플래시: 어두운 장면일수록 가운데부터 밝게(가까운 곳을 비춘 느낌)
+            double gain = flashOn ? Math.max(1.0, Math.min(2.6, 105.0 / Math.max(8.0, lum))) : 1.0;
+            for (int oy = 0; oy < H; oy++)
+                for (int ox = 0; ox < W; ox++) {
+                    double dx = (ox - W / 2.0) / (W / 2.0), dy = (oy - H / 2.0) / (H / 2.0);
+                    double d2 = Math.min(1.0, (dx * dx + dy * dy) * 0.6);
+                    double v = (1.0 - 0.22 * d2) * (1.0 + (gain - 1.0) * (1.0 - 0.55 * d2));   // 옛 렌즈의 어두운 가장자리
+                    double[] q = px[oy * W + ox];
+                    int R = (int) Math.min(255, q[0] * v), G = (int) Math.min(255, q[1] * v), B = (int) Math.min(255, q[2] * v * 0.97);
+                    out.setPixelRGBA(ox, oy, 0xFF000000 | (B << 16) | (G << 8) | R);
+                }
             byte[] png = out.asByteArray();
             int parts = (png.length + TierCityNetwork.PART - 1) / TierCityNetwork.PART;
             int nonce = ThreadLocalRandom.current().nextInt();
@@ -174,39 +208,83 @@ public final class CameraClient {
         }
     }
 
+    // ---------------- 뷰파인더 화면 ----------------
+    private static final int WHITE = 0xF0FFFFFF;
+    /** 7획 숫자: a b c d e f g(위, 오른위, 오른아래, 아래, 왼아래, 왼위, 가운데). */
+    private static final int[] SEG = {0b1111110, 0b0110000, 0b1101101, 0b1111001, 0b0110011, 0b1011011, 0b1011111, 0b1110000, 0b1111111, 0b1111011};
+
+    private static void digit(GuiGraphics g, int x, int y, int d, int w, int h, int c) {
+        int s = SEG[d], m = h / 2;
+        if ((s & 0b1000000) != 0) g.fill(x, y, x + w, y + 1, c);
+        if ((s & 0b0100000) != 0) g.fill(x + w - 1, y, x + w, y + m + 1, c);
+        if ((s & 0b0010000) != 0) g.fill(x + w - 1, y + m, x + w, y + h, c);
+        if ((s & 0b0001000) != 0) g.fill(x, y + h - 1, x + w, y + h, c);
+        if ((s & 0b0000100) != 0) g.fill(x, y + m, x + 1, y + h, c);
+        if ((s & 0b0000010) != 0) g.fill(x, y, x + 1, y + m + 1, c);
+        if ((s & 0b0000001) != 0) g.fill(x, y + m, x + w, y + m + 1, c);
+    }
+
+    /** "3230.08.06.13.09"처럼 7획 숫자로(오른쪽 끝 기준). */
+    private static void segText(GuiGraphics g, String s, int right, int y, int c) {
+        int w = 5, h = 9, gap = 2, x = right;
+        for (int i = s.length() - 1; i >= 0; i--) {
+            char ch = s.charAt(i);
+            if (ch == '.') { x -= 3; g.fill(x, y + h - 1, x + 1, y + h, c); }
+            else { x -= w + gap; digit(g, x, y, ch - '0', w, h, c); }
+        }
+    }
+
+    /** 왼쪽 위 플래시 표시: 사각 틀 안에 꺼짐 = 빗금, 켜짐 = 번개. */
+    private static void flashIcon(GuiGraphics g, int x, int y) {
+        int s = 9;
+        g.fill(x, y, x + s, y + 1, WHITE); g.fill(x, y + s - 1, x + s, y + s, WHITE);
+        g.fill(x, y, x + 1, y + s, WHITE); g.fill(x + s - 1, y, x + s, y + s, WHITE);
+        if (flashOn) {
+            int[][] bolt = {{5, 2}, {4, 3}, {3, 4}, {4, 4}, {5, 4}, {4, 5}, {3, 6}};
+            for (int[] p : bolt) g.fill(x + p[0], y + p[1], x + p[0] + 1, y + p[1] + 1, WHITE);
+        } else {
+            for (int i = 1; i < s - 1; i++) g.fill(x + s - 1 - i, y + i, x + s - i, y + i + 1, WHITE);
+        }
+    }
+
     @SubscribeEvent
     public static void onGuiPost(RenderGuiEvent.Post e) {
-        if (!on && flash == 0) return;
+        boolean vf = viewfinder();
+        if (!vf && flash == 0) return;
         GuiGraphics g = e.getGuiGraphics();
         int w = g.guiWidth(), h = g.guiHeight();
-        if (on) {
+        if (vf) {
             int[] f = frame(w, h);
             int x0 = f[0], y0 = f[1], x1 = f[0] + f[2], y1 = f[1] + f[3];
-            int black = 0xFF000000;
-            g.fill(0, 0, w, y0, black);
-            g.fill(0, y1, w, h, black);
-            g.fill(0, y0, x0, y1, black);
-            g.fill(x1, y0, w, y1, black);
-            int c = 0xD0FFFFFF, L = 14, m = 10;
-            g.fill(x0 + m, y0 + m, x0 + m + L, y0 + m + 1, c); g.fill(x0 + m, y0 + m, x0 + m + 1, y0 + m + L, c);
-            g.fill(x1 - m - L, y0 + m, x1 - m, y0 + m + 1, c); g.fill(x1 - m - 1, y0 + m, x1 - m, y0 + m + L, c);
-            g.fill(x0 + m, y1 - m - 1, x0 + m + L, y1 - m, c); g.fill(x0 + m, y1 - m - L, x0 + m + 1, y1 - m, c);
-            g.fill(x1 - m - L, y1 - m - 1, x1 - m, y1 - m, c); g.fill(x1 - m - 1, y1 - m - L, x1 - m, y1 - m, c);
-            int cx = w / 2, cy = h / 2;
-            g.fill(cx - 4, cy, cx + 5, cy + 1, 0x90FFFFFF);
-            g.fill(cx, cy - 4, cx + 1, cy + 5, 0x90FFFFFF);
+            g.fill(0, 0, w, y0, 0xFF000000);
+            g.fill(0, y1, w, h, 0xFF000000);
+            g.fill(0, y0, x0, y1, 0xFF000000);
+            g.fill(x1, y0, w, y1, 0xFF000000);
+            int L = Math.max(16, f[2] / 22), m = Math.max(10, f[2] / 36);
+            g.fill(x0 + m, y0 + m, x0 + m + L, y0 + m + 1, WHITE); g.fill(x0 + m, y0 + m, x0 + m + 1, y0 + m + L, WHITE);
+            g.fill(x1 - m - L, y0 + m, x1 - m, y0 + m + 1, WHITE); g.fill(x1 - m - 1, y0 + m, x1 - m, y0 + m + L, WHITE);
+            g.fill(x0 + m, y1 - m - 1, x0 + m + L, y1 - m, WHITE); g.fill(x0 + m, y1 - m - L, x0 + m + 1, y1 - m, WHITE);
+            g.fill(x1 - m - L, y1 - m - 1, x1 - m, y1 - m, WHITE); g.fill(x1 - m - 1, y1 - m - L, x1 - m, y1 - m, WHITE);
+            int cx = (x0 + x1) / 2, cy = (y0 + y1) / 2, a = Math.max(8, f[3] / 14);
+            g.fill(cx - a, cy, cx + a + 1, cy + 1, 0xC0FFFFFF);
+            g.fill(cx, cy - a, cx + 1, cy + a + 1, 0xC0FFFFFF);
             Minecraft mc = Minecraft.getInstance();
+            flashIcon(g, x0 + m + L / 2 + 4, y0 + m + 3);
             int n = mc.player == null ? 0 : CameraItem.photos(camera(mc.player)).size();
-            g.drawString(mc.font, String.format("x%.1f", zoom), x0 + m + 4, y1 - m - 12, 0xE0FFFFFF);
-            String cnt = n + " / " + CameraItem.MAX;
-            g.drawString(mc.font, cnt, x1 - m - 4 - mc.font.width(cnt), y1 - m - 12, n >= CameraItem.MAX ? 0xFFFF6060 : 0xE0FFFFFF);
+            String cnt = (CameraItem.MAX - n) + "";
+            g.drawString(mc.font, cnt, x1 - m - L / 2 - 6 - mc.font.width(cnt), y0 + m + 4, n >= CameraItem.MAX ? 0xFFFF6060 : WHITE, false);
+            LocalDateTime t = LocalDateTime.now();
+            String date = String.format("%04d.%02d.%02d.%02d.%02d", t.getYear() + 1200, t.getMonthValue(), t.getDayOfMonth(), t.getHour(), t.getMinute());
+            segText(g, date, x1 - m - L / 2 - 4, y1 - m - 14, WHITE);
+            g.drawString(mc.font, String.format("x%.1f", zoom), x0 + m + L / 2 + 4, y1 - m - 13, WHITE, false);
         }
-        if (flash > 0) g.fill(0, 0, w, h, (flash * 70) << 24 | 0xFFFFFF);
+        if (flash > 0) g.fill(0, 0, w, h, (Math.min(255, flash * (flashOn ? 50 : 70))) << 24 | 0xFFFFFF);
     }
 
     @SubscribeEvent
     public static void onLogout(ClientPlayerNetworkEvent.LoggingOut e) {
         on = false;
         shoot = false;
+        raise = raiseO = 0.0F;
     }
 }

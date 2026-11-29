@@ -34,6 +34,12 @@ public class CameraItem extends Item {
         s.getOrCreateTag().put(TAG, l);
     }
 
+    /** 1인칭 들기·얼굴에 대기(client/CameraHand), 3인칭 자세. */
+    @Override
+    public void initializeClient(java.util.function.Consumer<net.minecraftforge.client.extensions.common.IClientItemExtensions> consumer) {
+        consumer.accept(new com.example.tiercity.client.CameraHand());
+    }
+
     @Override
     public void appendHoverText(ItemStack stack, @Nullable Level level, List<Component> tooltip, TooltipFlag flag) {
         tooltip.add(Component.translatable("tiercity.camera.count", photos(stack).size(), MAX).withStyle(ChatFormatting.GRAY));

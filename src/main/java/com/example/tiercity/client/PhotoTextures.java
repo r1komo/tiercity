@@ -23,10 +23,18 @@ import java.util.Set;
 public final class PhotoTextures {
     private PhotoTextures() {}
 
-    public static final int W = 160, H = 120;
+    /** 새로 찍는 사진 크기(16:9). 예전 160x120 사진도 제 크기대로 보인다(size). */
+    public static final int W = 192, H = 108;
     public static final ResourceLocation BLANK = new ResourceLocation(TierCityMod.MODID, "textures/item/photo_blank.png");
     private static final Map<String, ResourceLocation> LOADED = new HashMap<>();
     private static final Set<String> ASKED = new HashSet<>();
+    private static final Map<String, int[]> SIZE = new HashMap<>();
+
+    /** 받은 사진의 가로·세로(아직 없으면 기본 크기). */
+    public static int[] size(@Nullable String id) {
+        int[] r = id == null ? null : SIZE.get(id);
+        return r != null ? r : new int[]{W, H};
+    }
 
     /** 텍스처(아직 없으면 요청하고 null). */
     @Nullable
@@ -41,9 +49,11 @@ public final class PhotoTextures {
         if (data.length == 0 || LOADED.containsKey(id)) return;
         try {
             NativeImage img = NativeImage.read(new ByteArrayInputStream(data));
+            int iw = img.getWidth(), ih = img.getHeight();
             ResourceLocation loc = new ResourceLocation(TierCityMod.MODID, "photo/" + id);
             Minecraft.getInstance().getTextureManager().register(loc, new DynamicTexture(img));
             LOADED.put(id, loc);
+            SIZE.put(id, new int[]{iw, ih});
         } catch (Exception e) {
             TierCityMod.LOGGER.warn("photo {} unreadable", id);
         }
@@ -54,5 +64,6 @@ public final class PhotoTextures {
         for (ResourceLocation r : LOADED.values()) Minecraft.getInstance().getTextureManager().release(r);
         LOADED.clear();
         ASKED.clear();
+        SIZE.clear();
     }
 }

@@ -81,20 +81,23 @@ both((TX0, 15, TFZ), (TX1, 16, TBZ), "tread", outer="u")
 both((TX0, 23, TFZ), (TX1, 24, TBZ), "tread", outer="d")
 for i in range(5):
     a = 18 + 36 * i
-    both((TX0, -TR, -1.5), (TX1, -TR + 1, 1.5), "tread", outer="u", pivot=(0, TCY, TFZ), rot=(a, 0, 0))
-    both((TX0, -TR, -1.5), (TX1, -TR + 1, 1.5), "tread", outer="u", pivot=(0, TCY, TBZ), rot=(-a, 0, 0))
+    # 조각은 바깥쪽에서 서로 닿지 않게 조금 짧게(마디 사이 홈처럼 보이고, 거의 같은 평면끼리 겹쳐 깜빡이지 않음)
+    both((TX0, -TR, -1.25), (TX1, -TR + 1, 1.25), "tread", outer="u", pivot=(0, TCY, TFZ), rot=(a, 0, 0))
+    both((TX0, -TR, -1.25), (TX1, -TR + 1, 1.25), "tread", outer="u", pivot=(0, TCY, TBZ), rot=(-a, 0, 0))
 both((6.5, 16.5, -6), (7, 22.5, 12), "backing")                         # 바퀴 뒤 그늘(현가장치)
 # 바퀴: 층마다 x를 띄워 겹치는 면이 없게(안쪽 살 바퀴 / 바깥 구멍 바퀴 / 맨 앞 기동륜·유동륜)
-for cz in (-3.5, 3.5):
+for cz in (-4, 3):
     wheel(7.5, 8, cz, TCY, 7, "wheel_spoke")
-for cz in (0, 7):
+for cz in (-0.5, 6.5):
     wheel(8.5, 9.5, cz, TCY, 7, "wheel_holed")
     both((9.5, TCY - 0.75, cz - 0.75), (10, TCY + 0.75, cz + 0.75), "steel")   # 바퀴 축 머리
-wheel(9.5, 10, TFZ, TCY, 6, "sprocket")
-wheel(9.5, 10, TBZ, TCY, 6, "wheel_spoke")
+wheel(10, 10.5, TFZ, TCY, 6, "sprocket")                                # 축 머리(9.5~10)와 다른 층
+wheel(10, 10.5, TBZ, TCY, 6, "wheel_spoke")
 box((-5.5, 17.5, -9), (5.5, 18.5, 14.5), "steel")                        # 바닥판
 # 앞 오토바이부
-box((-1, 15, -24), (1, 24, -15), "front_tire")
+box((-1, 15, -24), (1, 24, -15), "front_tire")                           # 바퀴 살·테(옆면만 그림)
+for i in range(12):                                                      # 타이어: 둥글게 12조각
+    box((-1, -4.5, -1.25), (1, -3.5, 1.25), "tire", pivot=(0, 19.5, -19.5), rot=(15 + 30 * i, 0, 0))
 for sx in (1.75, -1.75):
     box((-0.5, -11, -0.5), (0.5, 0, 0.5), "rail", pivot=(sx, 19.5, -19.5), rot=(-20, 0, 0))
 box((-1.5, 8, -17), (1.5, 10.5, -14.5), "hull")                          # 핸들 머리
@@ -134,7 +137,7 @@ def circle_tex(du, dv, kind):
     ang = math.atan2(dv, du)
     if r > 1.0: return None
     if kind == "front_tire":
-        if r > 0.74: return (30, 30, 32)
+        if r > 0.77: return None                              # 타이어는 따로(둥근 조각)
         if r > 0.64: return mix(SAND, (90, 80, 60), 0.4)
         if r < 0.18: return (120, 106, 78)
         k = (ang * 8 / (2 * math.pi)) % 1
@@ -212,6 +215,8 @@ def paint(bx, face, lp, uv01):
         if face == bx["outer"]:
             return (66, 64, 60) if int(z * K) % 3 == 0 else (40, 40, 42)
         return (34, 34, 36)
+    if m == "tire":
+        return (36, 36, 38) if face == "u" and int(z * K) % 2 == 0 else (28, 28, 30)
     if m == "backing":
         return (30, 30, 30)
     if m == "track":
@@ -236,7 +241,7 @@ def paint(bx, face, lp, uv01):
             else:
                 du, dv = (z - (a[2] + b[2]) / 2) / ((b[2] - a[2]) / 2), (y - (a[1] + b[1]) / 2) / ((b[1] - a[1]) / 2)
             return circle_tex(du, dv, m)
-        if m == "front_tire": return (30, 30, 32)
+        if m == "front_tire": return None                     # 네모난 테두리 없음
         if m == "lamp": return (90, 82, 64)
         return None                                           # 바퀴 테두리는 비움(원판처럼 보이게)
     return SAND

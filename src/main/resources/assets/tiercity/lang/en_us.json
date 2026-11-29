@@ -79,7 +79,7 @@
   "message.tiercity.cargo": "Cargo: %s slots",
   "item.tiercity.camera": "Camera",
   "item.tiercity.photo": "Photo",
-  "item.tiercity.camera.hint": "Right-click: viewfinder / Left-click: shutter / Wheel: zoom / Sneak + right-click: browse, print (1 paper), delete",
+  "item.tiercity.camera.hint": "Right-click: raise to eye (viewfinder) / Left-click: shutter / Wheel: zoom / Middle-click: flash / Sneak + right-click: browse, print (1 paper), delete",
   "item.tiercity.photo.hint": "Right-click to view. Can be hung in an item frame.",
   "tiercity.camera.count": "Film %s / %s",
   "tiercity.camera.print": "Print (1 paper)",
