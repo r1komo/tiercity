@@ -232,6 +232,17 @@
           "type": "minecraft:item",
           "name": "minecraft:bowl",
           "weight": 3
+        },
+        {
+          "type": "minecraft:item",
+          "name": "tiercity:note",
+          "weight": 8,
+          "functions": [
+            {
+              "function": "tiercity:note",
+              "layer": "city"
+            }
+          ]
         }
       ]
     }

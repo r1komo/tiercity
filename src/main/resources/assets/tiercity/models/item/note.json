@@ -1,0 +1,26 @@
+{
+ "parent": "minecraft:item/generated",
+ "textures": {
+  "layer0": "tiercity:item/note_paper"
+ },
+ "overrides": [
+  {
+   "predicate": {
+    "tiercity:kind": 0.05
+   },
+   "model": "tiercity:item/note_diary"
+  },
+  {
+   "predicate": {
+    "tiercity:kind": 0.15
+   },
+   "model": "tiercity:item/note_notice"
+  },
+  {
+   "predicate": {
+    "tiercity:kind": 0.25
+   },
+   "model": "tiercity:item/note_log"
+  }
+ ]
+}

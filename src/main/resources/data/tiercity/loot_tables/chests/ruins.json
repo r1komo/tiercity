@@ -202,6 +202,17 @@
               }
             }
           ]
+        },
+        {
+          "type": "minecraft:item",
+          "name": "tiercity:note",
+          "weight": 7,
+          "functions": [
+            {
+              "function": "tiercity:note",
+              "layer": "ruins"
+            }
+          ]
         }
       ]
     }

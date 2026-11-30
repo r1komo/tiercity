@@ -11,6 +11,14 @@ import net.minecraftforge.fml.common.Mod;
 public final class TierCityClientSetup {
     private TierCityClientSetup() {}
 
+    /** 쪽지 종류(0~3)별 그림: models/item/note.json의 overrides. */
+    @SubscribeEvent
+    public static void setup(net.minecraftforge.fml.event.lifecycle.FMLClientSetupEvent event) {
+        event.enqueueWork(() -> net.minecraft.client.renderer.item.ItemProperties.register(TierCityMod.NOTE.get(),
+                new net.minecraft.resources.ResourceLocation(TierCityMod.MODID, "kind"),
+                (stack, level, entity, seed) -> com.example.tiercity.NoteItem.kind(stack) / 10.0F));
+    }
+
     @SubscribeEvent
     public static void layers(EntityRenderersEvent.RegisterLayerDefinitions event) {
         event.registerLayerDefinition(HalftrackModel.LAYER, HalftrackModel::createLayer);

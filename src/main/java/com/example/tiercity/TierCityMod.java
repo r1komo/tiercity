@@ -79,6 +79,12 @@ public class TierCityMod {
 
     public static final RegistryObject<Item> CAMERA = ITEMS.register("camera", () -> new CameraItem(new Item.Properties().stacksTo(1)));
     public static final RegistryObject<Item> PHOTO = ITEMS.register("photo", () -> new PhotoItem(new Item.Properties().stacksTo(1)));
+    /** 쪽지·일기(옛 사람들이 남긴 글, 연작은 순서대로). 루트 함수 tiercity:note가 층과 연작을 정한다. */
+    public static final RegistryObject<Item> NOTE = ITEMS.register("note", () -> new NoteItem(new Item.Properties().stacksTo(1)));
+    public static final DeferredRegister<net.minecraft.world.level.storage.loot.functions.LootItemFunctionType> LOOT_FUNCTIONS =
+            DeferredRegister.create(Registries.LOOT_FUNCTION_TYPE, MODID);
+    public static final RegistryObject<net.minecraft.world.level.storage.loot.functions.LootItemFunctionType> NOTE_LOOT = LOOT_FUNCTIONS.register("note",
+            () -> new net.minecraft.world.level.storage.loot.functions.LootItemFunctionType(new NoteItem.Loot.Serializer()));
     public static final org.slf4j.Logger LOGGER = com.mojang.logging.LogUtils.getLogger();
 
     /**
@@ -376,6 +382,7 @@ public class TierCityMod {
         BLOCK_ENTITIES.register(bus);
         ENTITIES.register(bus);
         TABS.register(bus);
+        LOOT_FUNCTIONS.register(bus);
         TierCityNetwork.register();
         ModLoadingContext.get().registerConfig(ModConfig.Type.COMMON, TierCityConfig.SPEC);
     }

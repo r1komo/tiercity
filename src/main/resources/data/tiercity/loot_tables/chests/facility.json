@@ -162,6 +162,17 @@
               }
             }
           ]
+        },
+        {
+          "type": "minecraft:item",
+          "name": "tiercity:note",
+          "weight": 6,
+          "functions": [
+            {
+              "function": "tiercity:note",
+              "layer": "facility"
+            }
+          ]
         }
       ]
     }
