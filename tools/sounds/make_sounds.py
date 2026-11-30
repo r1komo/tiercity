@@ -205,7 +205,7 @@ def facility_clang(seed):
     base = F0 * r.choice((1.5, 1.75, 2.0)) * r.uniform(0.97, 1.03)
     sec = 3.0
     x = zeros(sec)
-    for ratio, amp, tau in ((1, 1.0, 1.6), (1.59, 0.7, 1.2), (2.14, 0.55, 0.9), (2.83, 0.4, 0.7), (3.6, 0.3, 0.5), (4.4, 0.2, 0.4), (6.1, 0.12, 0.25)):
+    for ratio, amp, tau in ((1, 1.0, 1.6), (1.59, 0.7, 1.2), (2.14, 0.55, 0.9), (2.83, 0.4, 0.7), (3.6, 0.3, 0.5), (4.4, 0.12, 0.35), (6.1, 0.05, 0.2)):
         add_at(x, mode(base * ratio * r.uniform(0.99, 1.01), amp, tau, sec, r.random() * TAU), 0)
     hit = lowpass(white(int(0.05 * SR), seed), 1200)
     add_at(x, [v * math.exp(-i / (0.012 * SR)) for i, v in enumerate(hit)], 0, 2.0)
@@ -243,7 +243,7 @@ def facility_steam(seed):
     sec = r.uniform(3.0, 4.2)
     n = int(sec * SR)
     hiss = highpass(white(n, seed), 900)
-    hiss = biquad_bp(hiss, r.uniform(2200, 3200), 0.7)
+    hiss = biquad_bp(hiss, r.uniform(1300, 1800), 0.6)
     att, hold = 0.08, r.uniform(1.0, 1.8)
     env = []
     for i in range(n):
@@ -253,7 +253,7 @@ def facility_steam(seed):
     x = [hiss[i] * env[i] for i in range(n)]
     thump = mode(F0 * 2, 0.8, 0.15, 0.6)                                          # 밸브 여는 쿵
     add_at(x, thump, 0)
-    return normalize(trim_silence(fade_out(far(x, 2400, 0.7, 1.6), 1.0)), 0.8)
+    return normalize(trim_silence(fade_out(far(x, 1500, 0.72, 1.6), 1.0)), 0.75)
 
 
 def facility_flow(seed):
@@ -283,20 +283,29 @@ def facility_flow(seed):
 
 # ---------------- 비와 바람 ----------------
 def rain_deck():
-    """위층 판(거대한 쇠·콘크리트 판)을 때리는 빗소리가 아래에서 둔하게: 촘촘한 두드림 + 낮은 울림."""
+    """위층 판에 내리는 가벼운 비가 아래에서 들리는 소리: 성기고 부드러운 톡톡 + 아주 작은 쉬- 소리(폭풍 느낌이 나지 않게)."""
     L, F = 8 * SR, 2 * SR
     n = L + F
     r = random.Random(21)
     pat = [0.0] * n
     for i in range(n):
-        if r.random() < 0.06:
-            pat[i] = r.uniform(-1, 1)
-    pat = lowpass(biquad_bp(pat, 520, 0.6), 900)
-    bed = lowpass(biquad_bp(white(n, 22), 300, 0.7), 700)
-    rum = normalize(lowpass(brown(n, 23), 90), 0.5)
-    y = mix(gain(normalize(pat), 0.6), gain(normalize(bed), 0.5), rum)
-    y = reverb(y, wet=0.4, size=1.4, fb=0.8, damp=0.5, tail=0.0)[:n]
-    return normalize(loop(y, L), 0.5)
+        if r.random() < 0.004:                                                    # 성긴 빗방울
+            pat[i] = r.uniform(0.3, 1.0) * (1 if r.random() < 0.5 else -1)
+    taps = [0.0] * n
+    for i, v in enumerate(pat):                                                   # 빗방울 하나 = 짧고 둥근 톡(높은 소리 없이)
+        if v:
+            f = r.uniform(380, 700)
+            m = int(0.025 * SR)
+            for j in range(m):
+                if i + j < n:
+                    taps[i + j] += v * math.sin(TAU * f * j / SR) * math.exp(-j / (0.006 * SR))
+    taps = lowpass(taps, 1400)
+    bed = lowpass(biquad_bp(white(n, 22), 700, 0.5), 1600)
+    t = [i / SR for i in range(n)]
+    swell = [0.8 + 0.2 * math.sin(TAU * 0.125 * x) for x in t]                   # 8초에 한 번 살짝 오르내림
+    y = [(0.75 * a + 0.12 * b) * w for a, b, w in zip(normalize(taps), normalize(bed), swell)]
+    y = reverb(y, wet=0.2, size=0.9, fb=0.7, damp=0.6, tail=0.0)[:n]
+    return normalize(loop(y, L), 0.4)
 
 
 def summit_wind():
@@ -307,12 +316,12 @@ def summit_wind():
     lo = biquad_bp(white(n, 31), 320, 0.6)
     hi = biquad_bp(white(n, 32), 900, 2.5)
     whistle = biquad_bp(white(n, 33), 690, 25)
-    y = [lo[i] * gust[i] + 0.35 * hi[i] * gust[i] ** 2 + 0.5 * whistle[i] * max(0, gust[i] - 0.6) for i in range(n)]
-    y = lowpass(y, 2200)
+    y = [lo[i] * gust[i] + 0.25 * hi[i] * gust[i] ** 2 + 0.3 * whistle[i] * max(0, gust[i] - 0.6) for i in range(n)]
+    y = lowpass(y, 1500)
     return normalize(loop(y, L), 0.5)
 
 
-def plip(x, at, f0=900, f1=1500, d=0.02, g=0.25):
+def plip(x, at, f0=520, f1=760, d=0.018, g=0.2):
     m = int(d * SR)
     ph = 0.0
     s = []
@@ -322,22 +331,28 @@ def plip(x, at, f0=900, f1=1500, d=0.02, g=0.25):
     add_at(x, s, at, g)
 
 
-def drip(partials, seed, sec, plip_g=0.25, wet=0.15):
+def drip(partials, seed, sec, plip_g=0.2, wet=0.1, lp=2400, thud=0.0):
+    """빗방울이 물건에 떨어지는 소리: 고유 진동 몇 개 + 둥근 톡. thud = 둔탁한 충격(짧은 저음 잡음) 비중, lp = 높은 소리 깎기."""
     r = random.Random(seed)
     x = zeros(sec)
-    k = r.uniform(0.96, 1.04)
+    k = r.uniform(0.95, 1.05)
     for f, a, tau in partials:
         add_at(x, mode(f * k, a, tau, sec, r.random() * TAU), 0)
+    if thud:
+        h = lowpass(lowpass(white(int(0.03 * SR), seed + 7), 900), 900)
+        add_at(x, [v * math.exp(-i / (0.006 * SR)) for i, v in enumerate(h)], 0, thud)
     plip(x, 0, g=plip_g)
-    x = reverb(x, wet=wet, size=0.6, fb=0.75, damp=0.4, tail=0.4)
-    return normalize(trim_silence(fade_out(x, 0.1)), 0.85)
+    x = lowpass(lowpass(x, lp), lp * 1.5)
+    x = reverb(x, wet=wet, size=0.5, fb=0.7, damp=0.5, tail=0.3)
+    return normalize(trim_silence(fade_out(x, 0.08)), 0.8)
 
 
 DRIPS = {
-    "drip_can": [((2150, 1.0, 0.12), (3420, 0.7, 0.09), (5230, 0.5, 0.06), (6900, 0.3, 0.04)), 0.6],
-    "drip_drum": [((96, 1.0, 0.45), (152, 0.7, 0.35), (231, 0.45, 0.25), (370, 0.2, 0.15)), 1.0],
-    "drip_metal": [((620, 1.0, 0.45), (1530, 0.6, 0.3), (2650, 0.35, 0.18)), 0.9],
-    "drip_glass": [((3120, 1.0, 0.08), (4870, 0.6, 0.06), (7300, 0.3, 0.04)), 0.4],
+    # 이름: (고유 진동 (Hz, 크기, 감쇠초), 길이, 추가 인자). 깡통은 공명이 거의 없는 둔탁한 톡, 나머지도 높은 소리를 깎아 날카롭지 않게
+    "drip_can": [((430, 1.0, 0.025), (690, 0.6, 0.018), (1010, 0.3, 0.012)), 0.25, dict(thud=1.2, lp=1600, plip_g=0.1, wet=0.05)],
+    "drip_drum": [((96, 1.0, 0.4), (152, 0.7, 0.3), (231, 0.4, 0.2), (370, 0.15, 0.12)), 1.0, dict(thud=0.6, lp=1200)],
+    "drip_metal": [((540, 1.0, 0.22), (1180, 0.45, 0.12), (1900, 0.15, 0.06)), 0.7, dict(thud=0.3, lp=2000)],
+    "drip_glass": [((1650, 1.0, 0.05), (2480, 0.45, 0.035)), 0.3, dict(thud=0.2, lp=2600, plip_g=0.12)],
 }
 
 
@@ -388,9 +403,9 @@ def main():
         save("ruins_collapse_%d" % i, ruins_collapse(500 + i))
     save("rain_deck", rain_deck())
     save("summit_wind", summit_wind())
-    for name, (parts, sec) in DRIPS.items():
+    for name, (parts, sec, kw) in DRIPS.items():
         for i in range(len(EVENTS["rain." + name][0])):
-            save("%s_%d" % (name, i), drip(parts, sum(map(ord, name)) + i, sec))
+            save("%s_%d" % (name, i), drip(parts, sum(map(ord, name)) + i, sec, **kw))
     sj = {}
     for ev, (files, att) in EVENTS.items():
         sounds = []
