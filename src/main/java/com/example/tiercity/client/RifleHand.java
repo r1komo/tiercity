@@ -95,7 +95,7 @@ public final class RifleHand implements IClientItemExtensions {
     private static Matrix4f blend(Matrix4f a, Matrix4f b, float t) {
         Vector3f ta = a.getTranslation(new Vector3f()), tb = b.getTranslation(new Vector3f());
         Vector3f sa = a.getScale(new Vector3f()), sb = b.getScale(new Vector3f());
-        Quaternionf ra = a.getNormalizedRotation(new Quaternionf()), rb = b.getNormalizedRotation(new Quaternionf());
-        return new Matrix4f().translationRotateScale(ta.lerp(tb, t), ra.slerp(rb, t), sa.lerp(sb, t));
+        Quaternionf ra = a.getUnnormalizedRotation(new Quaternionf()).normalize(), rb = b.getUnnormalizedRotation(new Quaternionf()).normalize();
+        return new Matrix4f().translationRotateScale(ta.lerp(tb, t), ra.slerp(rb, t).normalize(), sa.lerp(sb, t));
     }
 }
