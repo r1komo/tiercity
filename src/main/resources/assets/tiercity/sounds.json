@@ -1,0 +1,147 @@
+{
+  "facility.drone": {
+    "sounds": [
+      {
+        "name": "tiercity:facility_drone"
+      }
+    ]
+  },
+  "facility.clang": {
+    "sounds": [
+      {
+        "name": "tiercity:facility_clang_0",
+        "attenuation_distance": 64
+      },
+      {
+        "name": "tiercity:facility_clang_1",
+        "attenuation_distance": 64
+      },
+      {
+        "name": "tiercity:facility_clang_2",
+        "attenuation_distance": 64
+      }
+    ]
+  },
+  "facility.groan": {
+    "sounds": [
+      {
+        "name": "tiercity:facility_groan_0",
+        "attenuation_distance": 24
+      },
+      {
+        "name": "tiercity:facility_groan_1",
+        "attenuation_distance": 24
+      },
+      {
+        "name": "tiercity:facility_groan_2",
+        "attenuation_distance": 24
+      }
+    ]
+  },
+  "facility.steam": {
+    "sounds": [
+      {
+        "name": "tiercity:facility_steam_0",
+        "attenuation_distance": 64
+      },
+      {
+        "name": "tiercity:facility_steam_1",
+        "attenuation_distance": 64
+      }
+    ]
+  },
+  "facility.flow": {
+    "sounds": [
+      {
+        "name": "tiercity:facility_flow_0",
+        "attenuation_distance": 14
+      },
+      {
+        "name": "tiercity:facility_flow_1",
+        "attenuation_distance": 14
+      }
+    ]
+  },
+  "rain.deck": {
+    "sounds": [
+      {
+        "name": "tiercity:rain_deck"
+      }
+    ]
+  },
+  "rain.drip_can": {
+    "sounds": [
+      {
+        "name": "tiercity:drip_can_0",
+        "attenuation_distance": 14
+      },
+      {
+        "name": "tiercity:drip_can_1",
+        "attenuation_distance": 14
+      },
+      {
+        "name": "tiercity:drip_can_2",
+        "attenuation_distance": 14
+      }
+    ]
+  },
+  "rain.drip_drum": {
+    "sounds": [
+      {
+        "name": "tiercity:drip_drum_0",
+        "attenuation_distance": 16
+      },
+      {
+        "name": "tiercity:drip_drum_1",
+        "attenuation_distance": 16
+      }
+    ]
+  },
+  "rain.drip_metal": {
+    "sounds": [
+      {
+        "name": "tiercity:drip_metal_0",
+        "attenuation_distance": 16
+      },
+      {
+        "name": "tiercity:drip_metal_1",
+        "attenuation_distance": 16
+      },
+      {
+        "name": "tiercity:drip_metal_2",
+        "attenuation_distance": 16
+      }
+    ]
+  },
+  "rain.drip_glass": {
+    "sounds": [
+      {
+        "name": "tiercity:drip_glass_0",
+        "attenuation_distance": 12
+      },
+      {
+        "name": "tiercity:drip_glass_1",
+        "attenuation_distance": 12
+      }
+    ]
+  },
+  "summit.wind": {
+    "sounds": [
+      {
+        "name": "tiercity:summit_wind"
+      }
+    ]
+  },
+  "ruins.collapse": {
+    "sounds": [
+      {
+        "name": "tiercity:ruins_collapse_0",
+        "attenuation_distance": 64
+      },
+      {
+        "name": "tiercity:ruins_collapse_1",
+        "attenuation_distance": 64
+      }
+    ]
+  }
+}

@@ -81,6 +81,25 @@ public class TierCityMod {
     public static final RegistryObject<Item> PHOTO = ITEMS.register("photo", () -> new PhotoItem(new Item.Properties().stacksTo(1)));
     /** 쪽지·일기(옛 사람들이 남긴 글, 연작은 순서대로). 루트 함수 tiercity:note가 층과 연작을 정한다. */
     public static final RegistryObject<Item> NOTE = ITEMS.register("note", () -> new NoteItem(new Item.Properties().stacksTo(1)));
+    /** 환경음(tools/sounds/make_sounds.py로 합성한 OGG, sounds.json). client/AmbientSounds가 튼다. */
+    public static final DeferredRegister<net.minecraft.sounds.SoundEvent> SOUNDS = DeferredRegister.create(Registries.SOUND_EVENT, MODID);
+    public static final RegistryObject<net.minecraft.sounds.SoundEvent> SND_FACILITY_DRONE = sound("facility.drone");
+    public static final RegistryObject<net.minecraft.sounds.SoundEvent> SND_FACILITY_CLANG = sound("facility.clang");
+    public static final RegistryObject<net.minecraft.sounds.SoundEvent> SND_FACILITY_GROAN = sound("facility.groan");
+    public static final RegistryObject<net.minecraft.sounds.SoundEvent> SND_FACILITY_STEAM = sound("facility.steam");
+    public static final RegistryObject<net.minecraft.sounds.SoundEvent> SND_FACILITY_FLOW = sound("facility.flow");
+    public static final RegistryObject<net.minecraft.sounds.SoundEvent> SND_RAIN_DECK = sound("rain.deck");
+    public static final RegistryObject<net.minecraft.sounds.SoundEvent> SND_RAIN_DRIP_CAN = sound("rain.drip_can");
+    public static final RegistryObject<net.minecraft.sounds.SoundEvent> SND_RAIN_DRIP_DRUM = sound("rain.drip_drum");
+    public static final RegistryObject<net.minecraft.sounds.SoundEvent> SND_RAIN_DRIP_METAL = sound("rain.drip_metal");
+    public static final RegistryObject<net.minecraft.sounds.SoundEvent> SND_RAIN_DRIP_GLASS = sound("rain.drip_glass");
+    public static final RegistryObject<net.minecraft.sounds.SoundEvent> SND_SUMMIT_WIND = sound("summit.wind");
+    public static final RegistryObject<net.minecraft.sounds.SoundEvent> SND_RUINS_COLLAPSE = sound("ruins.collapse");
+
+    private static RegistryObject<net.minecraft.sounds.SoundEvent> sound(String name) {
+        return SOUNDS.register(name, () -> net.minecraft.sounds.SoundEvent.createVariableRangeEvent(new net.minecraft.resources.ResourceLocation(MODID, name)));
+    }
+
     public static final DeferredRegister<net.minecraft.world.level.storage.loot.functions.LootItemFunctionType> LOOT_FUNCTIONS =
             DeferredRegister.create(Registries.LOOT_FUNCTION_TYPE, MODID);
     public static final RegistryObject<net.minecraft.world.level.storage.loot.functions.LootItemFunctionType> NOTE_LOOT = LOOT_FUNCTIONS.register("note",
@@ -383,6 +402,7 @@ public class TierCityMod {
         ENTITIES.register(bus);
         TABS.register(bus);
         LOOT_FUNCTIONS.register(bus);
+        SOUNDS.register(bus);
         TierCityNetwork.register();
         ModLoadingContext.get().registerConfig(ModConfig.Type.COMMON, TierCityConfig.SPEC);
     }
