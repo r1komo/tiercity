@@ -18,7 +18,8 @@
           "condition": "minecraft:block_state_property",
           "block": "tiercity:bunk_bed",
           "properties": {
-            "half": "lower"
+            "half": "lower",
+            "part": "head"
           }
         }
       ]

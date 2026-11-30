@@ -1,33 +1,63 @@
 {
  "variants": {
-  "facing=north,half=lower": {
-   "model": "tiercity:block/bunk_bed_lower"
+  "facing=north,half=lower,part=head": {
+   "model": "tiercity:block/bunk_bed_lower_head"
   },
-  "facing=north,half=upper": {
-   "model": "tiercity:block/bunk_bed_upper"
+  "facing=north,half=lower,part=foot": {
+   "model": "tiercity:block/bunk_bed_lower_foot"
   },
-  "facing=east,half=lower": {
-   "model": "tiercity:block/bunk_bed_lower",
+  "facing=north,half=upper,part=head": {
+   "model": "tiercity:block/bunk_bed_upper_head"
+  },
+  "facing=north,half=upper,part=foot": {
+   "model": "tiercity:block/bunk_bed_upper_foot"
+  },
+  "facing=east,half=lower,part=head": {
+   "model": "tiercity:block/bunk_bed_lower_head",
    "y": 90
   },
-  "facing=east,half=upper": {
-   "model": "tiercity:block/bunk_bed_upper",
+  "facing=east,half=lower,part=foot": {
+   "model": "tiercity:block/bunk_bed_lower_foot",
    "y": 90
   },
-  "facing=south,half=lower": {
-   "model": "tiercity:block/bunk_bed_lower",
+  "facing=east,half=upper,part=head": {
+   "model": "tiercity:block/bunk_bed_upper_head",
+   "y": 90
+  },
+  "facing=east,half=upper,part=foot": {
+   "model": "tiercity:block/bunk_bed_upper_foot",
+   "y": 90
+  },
+  "facing=south,half=lower,part=head": {
+   "model": "tiercity:block/bunk_bed_lower_head",
    "y": 180
   },
-  "facing=south,half=upper": {
-   "model": "tiercity:block/bunk_bed_upper",
+  "facing=south,half=lower,part=foot": {
+   "model": "tiercity:block/bunk_bed_lower_foot",
    "y": 180
   },
-  "facing=west,half=lower": {
-   "model": "tiercity:block/bunk_bed_lower",
+  "facing=south,half=upper,part=head": {
+   "model": "tiercity:block/bunk_bed_upper_head",
+   "y": 180
+  },
+  "facing=south,half=upper,part=foot": {
+   "model": "tiercity:block/bunk_bed_upper_foot",
+   "y": 180
+  },
+  "facing=west,half=lower,part=head": {
+   "model": "tiercity:block/bunk_bed_lower_head",
    "y": 270
   },
-  "facing=west,half=upper": {
-   "model": "tiercity:block/bunk_bed_upper",
+  "facing=west,half=lower,part=foot": {
+   "model": "tiercity:block/bunk_bed_lower_foot",
+   "y": 270
+  },
+  "facing=west,half=upper,part=head": {
+   "model": "tiercity:block/bunk_bed_upper_head",
+   "y": 270
+  },
+  "facing=west,half=upper,part=foot": {
+   "model": "tiercity:block/bunk_bed_upper_foot",
    "y": 270
   }
  }

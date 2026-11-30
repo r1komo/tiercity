@@ -1,16 +1,150 @@
 {
- "variants": {
-  "axis=y": {
-   "model": "tiercity:block/fossil_limb"
+ "multipart": [
+  {
+   "apply": {
+    "model": "tiercity:block/fossil_limb_core"
+   }
   },
-  "axis=z": {
-   "model": "tiercity:block/fossil_limb",
-   "x": 90
+  {
+   "when": {
+    "up": "true",
+    "down": "false"
+   },
+   "apply": {
+    "model": "tiercity:block/fossil_limb_foot"
+   }
   },
-  "axis=x": {
-   "model": "tiercity:block/fossil_limb",
-   "x": 90,
-   "y": 90
+  {
+   "when": {
+    "up": "false",
+    "down": "true"
+   },
+   "apply": {
+    "model": "tiercity:block/fossil_limb_end"
+   }
+  },
+  {
+   "when": {
+    "north": "side"
+   },
+   "apply": {
+    "model": "tiercity:block/fossil_limb_arm"
+   }
+  },
+  {
+   "when": {
+    "north": "up"
+   },
+   "apply": {
+    "model": "tiercity:block/fossil_limb_arm_up"
+   }
+  },
+  {
+   "when": {
+    "north": "down"
+   },
+   "apply": {
+    "model": "tiercity:block/fossil_limb_arm_down"
+   }
+  },
+  {
+   "when": {
+    "east": "side"
+   },
+   "apply": {
+    "model": "tiercity:block/fossil_limb_arm",
+    "y": 90
+   }
+  },
+  {
+   "when": {
+    "east": "up"
+   },
+   "apply": {
+    "model": "tiercity:block/fossil_limb_arm_up",
+    "y": 90
+   }
+  },
+  {
+   "when": {
+    "east": "down"
+   },
+   "apply": {
+    "model": "tiercity:block/fossil_limb_arm_down",
+    "y": 90
+   }
+  },
+  {
+   "when": {
+    "south": "side"
+   },
+   "apply": {
+    "model": "tiercity:block/fossil_limb_arm",
+    "y": 180
+   }
+  },
+  {
+   "when": {
+    "south": "up"
+   },
+   "apply": {
+    "model": "tiercity:block/fossil_limb_arm_up",
+    "y": 180
+   }
+  },
+  {
+   "when": {
+    "south": "down"
+   },
+   "apply": {
+    "model": "tiercity:block/fossil_limb_arm_down",
+    "y": 180
+   }
+  },
+  {
+   "when": {
+    "west": "side"
+   },
+   "apply": {
+    "model": "tiercity:block/fossil_limb_arm",
+    "y": 270
+   }
+  },
+  {
+   "when": {
+    "west": "up"
+   },
+   "apply": {
+    "model": "tiercity:block/fossil_limb_arm_up",
+    "y": 270
+   }
+  },
+  {
+   "when": {
+    "west": "down"
+   },
+   "apply": {
+    "model": "tiercity:block/fossil_limb_arm_down",
+    "y": 270
+   }
+  },
+  {
+   "when": {
+    "up": "true"
+   },
+   "apply": {
+    "model": "tiercity:block/fossil_limb_arm",
+    "x": 270
+   }
+  },
+  {
+   "when": {
+    "down": "true"
+   },
+   "apply": {
+    "model": "tiercity:block/fossil_limb_arm",
+    "x": 90
+   }
   }
- }
+ ]
 }

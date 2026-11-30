@@ -171,9 +171,11 @@ public class TierCityMod {
             .lightLevel(st -> 4), FurnitureBlocks.shapes(new double[]{0, 0, 4, 16, 12, 16}, new double[]{0, 12, 12, 16, 16, 16})));
 
     // ---------------- 박물관 화석 ----------------
-    public static final RegistryObject<Block> FOSSIL_SPINE = BLOCKS.register("fossil_spine", () -> new FurnitureBlocks.Axial(fossilProps(), 6));
-    public static final RegistryObject<Block> FOSSIL_LIMB = BLOCKS.register("fossil_limb", () -> new FurnitureBlocks.Axial(fossilProps(), 3));
-    public static final RegistryObject<Block> FOSSIL_RIB = BLOCKS.register("fossil_rib", () -> new FurnitureBlocks.Facing(fossilProps(),
+    public static final RegistryObject<Block> FOSSIL_SPINE = BLOCKS.register("fossil_spine", () -> new FurnitureBlocks.Bone(fossilProps(), 3.5,
+            st -> st.is(Blocks.BONE_BLOCK) || st.getBlock() == TierCityMod.FOSSIL_SKULL.get()));
+    public static final RegistryObject<Block> FOSSIL_LIMB = BLOCKS.register("fossil_limb", () -> new FurnitureBlocks.Bone(fossilProps(), 2.5,
+            st -> st.is(Blocks.BONE_BLOCK)));
+    public static final RegistryObject<Block> FOSSIL_RIB = BLOCKS.register("fossil_rib", () -> new FurnitureBlocks.Rib(fossilProps(),
             FurnitureBlocks.shapes(new double[]{2, 0, 2, 14, 15, 16})));
     public static final RegistryObject<Block> FOSSIL_SKULL = BLOCKS.register("fossil_skull", () -> new FurnitureBlocks.Facing(fossilProps(),
             FurnitureBlocks.shapes(new double[]{3, 0, 0, 13, 13, 16})));
@@ -307,10 +309,15 @@ public class TierCityMod {
                 Fixtures.wallSconce, Fixtures.postLantern);
         Landmarks.metalPlant = Blocks.IRON_BARS.defaultBlockState().setValue(BlockStateProperties.WATERLOGGED, true);
         // 잠수함 가구(방향 0 남, 1 북, 2 동, 3 서 = 정면이 보는 쪽)
-        BlockState[][] bunk = new BlockState[2][4];
+        BlockState[][] bunk = new BlockState[4][4];           // [위 칸 * 2 + 발 칸][방향]
         for (int i = 0; i < 4; i++) {
-            bunk[0][i] = BUNK_BED.get().defaultBlockState().setValue(HorizontalDirectionalBlock.FACING, dirs[i]);
-            bunk[1][i] = bunk[0][i].setValue(FurnitureBlocks.Bunk.HALF, net.minecraft.world.level.block.state.properties.DoubleBlockHalf.UPPER);
+            BlockState b0 = BUNK_BED.get().defaultBlockState().setValue(HorizontalDirectionalBlock.FACING, dirs[i]);
+            for (int k = 0; k < 4; k++) {
+                bunk[k][i] = b0.setValue(FurnitureBlocks.Bunk.HALF, k >= 2 ? net.minecraft.world.level.block.state.properties.DoubleBlockHalf.UPPER
+                        : net.minecraft.world.level.block.state.properties.DoubleBlockHalf.LOWER)
+                        .setValue(FurnitureBlocks.Bunk.PART, (k & 1) == 1 ? net.minecraft.world.level.block.state.properties.BedPart.FOOT
+                        : net.minecraft.world.level.block.state.properties.BedPart.HEAD);
+            }
         }
         Fixtures.bunk = bunk;
         Fixtures.cabinet = faced(CABINET.get(), dirs);
@@ -319,15 +326,28 @@ public class TierCityMod {
         Fixtures.chair = faced(CHAIR.get(), dirs);
         Fixtures.console = faced(CONSOLE.get(), dirs);
         Fixtures.ladder = faced(Blocks.LADDER, dirs);
-        Direction.Axis[] axes = {Direction.Axis.X, Direction.Axis.Y, Direction.Axis.Z};
-        BlockState[] fs = new BlockState[3], fl = new BlockState[3];
-        for (int i = 0; i < 3; i++) {
-            fs[i] = FOSSIL_SPINE.get().defaultBlockState().setValue(RotatedPillarBlock.AXIS, axes[i]);
-            fl[i] = FOSSIL_LIMB.get().defaultBlockState().setValue(RotatedPillarBlock.AXIS, axes[i]);
+        // 이어지는 뼈: mask = 방향(0 남, 1 북, 2 동, 3 서)마다 2비트(0 없음, 1 수평, 2 대각선 위, 3 대각선 아래) + 위(256) + 아래(512)
+        BlockState[] fs = new BlockState[1024], fl = new BlockState[1024];
+        FurnitureBlocks.BoneSide[] kinds = FurnitureBlocks.BoneSide.values();
+        for (int m = 0; m < 1024; m++) {
+            BlockState a = FOSSIL_SPINE.get().defaultBlockState(), b = FOSSIL_LIMB.get().defaultBlockState();
+            for (int i = 0; i < 4; i++) {
+                FurnitureBlocks.BoneSide k = kinds[(m >> (2 * i)) & 3];
+                a = a.setValue(FurnitureBlocks.Bone.SIDES.get(i), k);
+                b = b.setValue(FurnitureBlocks.Bone.SIDES.get(i), k);
+            }
+            boolean up = (m & 256) != 0, dn = (m & 512) != 0;
+            fs[m] = a.setValue(FurnitureBlocks.Bone.UP, up).setValue(FurnitureBlocks.Bone.DOWN, dn);
+            fl[m] = b.setValue(FurnitureBlocks.Bone.UP, up).setValue(FurnitureBlocks.Bone.DOWN, dn);
         }
         Fixtures.fossilSpine = fs;
         Fixtures.fossilLimb = fl;
-        Fixtures.fossilRib = faced(FOSSIL_RIB.get(), dirs);
+        BlockState[] rib = new BlockState[16];                // [방향 * 4 + 위 * 2 + 아래]
+        for (int i = 0; i < 16; i++) {
+            rib[i] = FOSSIL_RIB.get().defaultBlockState().setValue(HorizontalDirectionalBlock.FACING, dirs[i >> 2])
+                    .setValue(FurnitureBlocks.Rib.UP, (i & 2) != 0).setValue(FurnitureBlocks.Rib.DOWN, (i & 1) != 0);
+        }
+        Fixtures.fossilRib = rib;
         Fixtures.fossilSkull = faced(FOSSIL_SKULL.get(), dirs);
         Fixtures.fossilPlate = faced(FOSSIL_PLATE.get(), dirs);
         Landmarks.statueFace = faced(STATUE_FACE.get(), dirs);

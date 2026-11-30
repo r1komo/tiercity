@@ -1,18 +1,63 @@
 {
  "variants": {
-  "facing=north": {
+  "down=false,facing=north,up=false": {
    "model": "tiercity:block/fossil_rib"
   },
-  "facing=east": {
+  "down=true,facing=north,up=false": {
+   "model": "tiercity:block/fossil_rib_top"
+  },
+  "down=false,facing=north,up=true": {
+   "model": "tiercity:block/fossil_rib_bottom"
+  },
+  "down=true,facing=north,up=true": {
+   "model": "tiercity:block/fossil_rib_mid"
+  },
+  "down=false,facing=east,up=false": {
    "model": "tiercity:block/fossil_rib",
    "y": 90
   },
-  "facing=south": {
+  "down=true,facing=east,up=false": {
+   "model": "tiercity:block/fossil_rib_top",
+   "y": 90
+  },
+  "down=false,facing=east,up=true": {
+   "model": "tiercity:block/fossil_rib_bottom",
+   "y": 90
+  },
+  "down=true,facing=east,up=true": {
+   "model": "tiercity:block/fossil_rib_mid",
+   "y": 90
+  },
+  "down=false,facing=south,up=false": {
    "model": "tiercity:block/fossil_rib",
    "y": 180
   },
-  "facing=west": {
+  "down=true,facing=south,up=false": {
+   "model": "tiercity:block/fossil_rib_top",
+   "y": 180
+  },
+  "down=false,facing=south,up=true": {
+   "model": "tiercity:block/fossil_rib_bottom",
+   "y": 180
+  },
+  "down=true,facing=south,up=true": {
+   "model": "tiercity:block/fossil_rib_mid",
+   "y": 180
+  },
+  "down=false,facing=west,up=false": {
    "model": "tiercity:block/fossil_rib",
+   "y": 270
+  },
+  "down=true,facing=west,up=false": {
+   "model": "tiercity:block/fossil_rib_top",
+   "y": 270
+  },
+  "down=false,facing=west,up=true": {
+   "model": "tiercity:block/fossil_rib_bottom",
+   "y": 270
+  },
+  "down=true,facing=west,up=true": {
+   "model": "tiercity:block/fossil_rib_mid",
    "y": 270
   }
  }

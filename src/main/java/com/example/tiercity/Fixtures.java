@@ -65,12 +65,19 @@ final class Fixtures {
 
     static BlockState barrel() { BlockState b = barrel; return b != null ? b : Blocks.BARREL.defaultBlockState(); }
 
-    /** 잠수함 가구(방향 0 남, 1 북, 2 동, 3 서 = 정면이 보는 쪽). bunk[0] 아래 칸, [1] 위 칸. 비어 있으면 시험용 대체 블록. */
+    /** 잠수함 가구(방향 0 남, 1 북, 2 동, 3 서 = 정면이 보는 쪽). bunk[위 칸 * 2 + 발 칸][방향]. 비어 있으면 시험용 대체 블록. */
     static volatile BlockState[][] bunk = null;
     static volatile BlockState[] cabinet = null, ammoCrate = null, chair = null, console = null, ladder = null;
     static volatile BlockState messTable = null;
 
-    static BlockState bunk(boolean upper, int dir) { BlockState[][] a = bunk; return a != null ? a[upper ? 1 : 0][dir] : Blocks.WHITE_WOOL.defaultBlockState(); }
+    /** foot = 발 칸(머리 칸에서 정면의 시계 방향 옆). */
+    static BlockState bunk(boolean upper, boolean foot, int dir) {
+        BlockState[][] a = bunk;
+        return a != null ? a[(upper ? 2 : 0) + (foot ? 1 : 0)][dir] : Blocks.WHITE_WOOL.defaultBlockState();
+    }
+
+    /** 방향(0 남, 1 북, 2 동, 3 서)의 시계 방향(위에서 볼 때). */
+    static int clockwise(int dir) { return new int[]{3, 2, 0, 1}[dir]; }
 
     static BlockState cabinet(int dir) { BlockState[] a = cabinet; return a != null ? a[dir] : Blocks.IRON_BLOCK.defaultBlockState(); }
 
@@ -84,16 +91,19 @@ final class Fixtures {
 
     static BlockState messTable() { BlockState b = messTable; return b != null ? b : Blocks.SMOOTH_STONE_SLAB.defaultBlockState(); }
 
-    /** 박물관 화석(축 0 x, 1 y, 2 z / 방향 0 남, 1 북, 2 동, 3 서). 비어 있으면 뼈 블록. */
+    /**
+     * 박물관 화석. 척추·다리뼈는 이어짐 mask(FacilityLayout.boneMask: 방향 0 남, 1 북, 2 동, 3 서마다 2비트 + 위 256 + 아래 512),
+     * 갈비뼈는 [방향 * 4 + 위 * 2 + 아래], 머리뼈·화석 판은 방향. 비어 있으면 뼈 블록.
+     */
     static volatile BlockState[] fossilSpine = null, fossilLimb = null, fossilRib = null, fossilSkull = null, fossilPlate = null;
 
     private static BlockState bone(BlockState[] a, int i) { return a != null ? a[i] : Blocks.BONE_BLOCK.defaultBlockState(); }
 
-    static BlockState fossilSpine(int axis) { return bone(fossilSpine, axis); }
+    static BlockState fossilSpine(int mask) { return bone(fossilSpine, mask); }
 
-    static BlockState fossilLimb(int axis) { return bone(fossilLimb, axis); }
+    static BlockState fossilLimb(int mask) { return bone(fossilLimb, mask); }
 
-    static BlockState fossilRib(int dir) { return bone(fossilRib, dir); }
+    static BlockState fossilRib(int dir, boolean up, boolean down) { return bone(fossilRib, dir * 4 + (up ? 2 : 0) + (down ? 1 : 0)); }
 
     static BlockState fossilSkull(int dir) { return bone(fossilSkull, dir); }
 

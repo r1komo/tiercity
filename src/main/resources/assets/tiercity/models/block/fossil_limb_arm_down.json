@@ -1,0 +1,164 @@
+{
+ "parent": "minecraft:block/block",
+ "textures": {
+  "b": "tiercity:block/fossil_bone",
+  "d": "tiercity:block/fossil_dark",
+  "particle": "tiercity:block/fossil_bone"
+ },
+ "elements": [
+  {
+   "from": [
+    5.5,
+    5.5,
+    -3.3100000000000005
+   ],
+   "to": [
+    10.5,
+    10.5,
+    8
+   ],
+   "faces": {
+    "north": {
+     "texture": "#b",
+     "uv": [
+      5.5,
+      5.5,
+      10.5,
+      10.5
+     ]
+    },
+    "south": {
+     "texture": "#b",
+     "uv": [
+      5.5,
+      5.5,
+      10.5,
+      10.5
+     ]
+    },
+    "east": {
+     "texture": "#b",
+     "uv": [
+      0,
+      5.5,
+      8,
+      10.5
+     ]
+    },
+    "west": {
+     "texture": "#b",
+     "uv": [
+      0,
+      5.5,
+      8,
+      10.5
+     ]
+    },
+    "up": {
+     "texture": "#b",
+     "uv": [
+      5.5,
+      0,
+      10.5,
+      8
+     ]
+    },
+    "down": {
+     "texture": "#b",
+     "uv": [
+      5.5,
+      0,
+      10.5,
+      8
+     ]
+    }
+   },
+   "rotation": {
+    "angle": -45,
+    "axis": "x",
+    "origin": [
+     8,
+     8,
+     8
+    ]
+   }
+  },
+  {
+   "from": [
+    6,
+    4.75,
+    2.5
+   ],
+   "to": [
+    10,
+    5.5,
+    6
+   ],
+   "faces": {
+    "north": {
+     "texture": "#b",
+     "uv": [
+      6,
+      10.5,
+      10,
+      11.25
+     ]
+    },
+    "south": {
+     "texture": "#b",
+     "uv": [
+      6,
+      10.5,
+      10,
+      11.25
+     ]
+    },
+    "east": {
+     "texture": "#b",
+     "uv": [
+      2.5,
+      10.5,
+      6,
+      11.25
+     ]
+    },
+    "west": {
+     "texture": "#b",
+     "uv": [
+      2.5,
+      10.5,
+      6,
+      11.25
+     ]
+    },
+    "up": {
+     "texture": "#b",
+     "uv": [
+      6,
+      2.5,
+      10,
+      6
+     ]
+    },
+    "down": {
+     "texture": "#b",
+     "uv": [
+      6,
+      2.5,
+      10,
+      6
+     ]
+    }
+   },
+   "rotation": {
+    "angle": -45,
+    "axis": "x",
+    "origin": [
+     8,
+     8,
+     8
+    ]
+   }
+  }
+ ]
+}

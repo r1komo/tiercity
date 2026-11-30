@@ -202,35 +202,55 @@ def item_model(name, parent):
 def models():
     P, S, M, B, W = "#p", "#s", "#m", "#b", "#w"
     tx = {"p": MOD + "furn_paint", "s": MOD + "furn_steel", "m": MOD + "furn_mattress", "b": MOD + "furn_blanket", "w": MOD + "furn_pillow"}
-    # 2층 침대(정면 = 북쪽이 통로 쪽, 남쪽은 벽판). 길게 이어 놓으면 긴 침대가 된다
-    model("bunk_bed_lower", tx, [
-        box([0, 0, 14.5], [16, 16, 16], P),                       # 벽판
-        box([0, 3, 1], [16, 5, 14.5], S),                         # 침대 틀
-        box([0, 5, 1.5], [16, 7.5, 14.5], M),                     # 매트리스
-        box([10, 7.5, 2], [15, 8.5, 14], B),                      # 접은 모포
-        box([1, 7.5, 9.5], [5, 9, 14], W),                        # 베개
-        box([0, 4.5, 0.5], [16, 6, 1.5], S),                      # 앞 테두리
-        box([0, 0, 1], [1, 3, 2], S), box([15, 0, 1], [16, 3, 2], S),
-    ])
-    model("bunk_bed_upper", tx, [
-        box([0, 0, 14.5], [16, 12, 16], P),
-        box([0, 3, 1], [16, 5, 14.5], S),
-        box([0, 5, 1.5], [16, 7.5, 14.5], M),
-        box([2, 7.5, 2], [8, 8.5, 14], B),
-        box([11, 7.5, 9.5], [15, 9, 14], W),
-        box([0, 8, 0.5], [16, 9, 1.5], S),                        # 떨어지지 않게 난간
-        box([0, 3, 0.5], [1, 9, 1.5], S), box([15, 3, 0.5], [16, 9, 1.5], S),
-        box([0.5, 9, 0.75], [1.5, 16, 1.75], S),                  # 천장에 매단 막대
-    ])
+    # 2층 침대: 정면 = 북쪽(통로), 남쪽은 벽판. 머리 칸(서쪽 끝에 머리판·베개) + 발 칸(동쪽 끝에 발판·사다리) = 침대 하나
+    def bunk(half, part):
+        head = part == "head"
+        x0, x1 = (1, 16) if head else (0, 15)                    # 끝판 안쪽
+        ex = (0, 1) if head else (15, 16)                        # 끝판·기둥 x
+        els = [box([0, 0, 14.5], [16, 16 if half == "lower" else 12, 16], P),   # 벽판
+               box([x0, 3, 1], [x1, 5, 14.5], S),                # 침대 틀
+               box([x0, 5, 1.5], [x1, 7.5, 14.5], M),            # 매트리스(두 칸이 이어짐)
+               box([ex[0], 0, 0.5], [ex[1], 16, 1.5], S),        # 모서리 기둥(위아래로 이어짐, 천장까지)
+               box([ex[0], 3, 1.5], [ex[1], 11, 14.5], P),       # 머리판/발판
+               box([ex[0], 9.5, 1.5], [ex[1], 11, 14.5], S)]     # 끝판 윗테
+        if head:
+            els += [box([1.5, 7.5, 3], [5.5, 9.5, 13.5], W),     # 베개
+                    box([6, 7.5, 1.5], [16, 8.25, 14.5], B)]     # 펼친 모포
+        else:
+            els += [box([0, 7.5, 1.5], [10, 8.25, 14.5], B),
+                    box([10, 7.5, 2], [14.5, 9.25, 14], B)]      # 발치에 접은 모포
+        if half == "lower":
+            els.append(box([x0, 4.5, 0.5], [x1, 6, 1.5], S))     # 앞 테두리
+            if not head:                                         # 위 칸으로 오르는 사다리(앞면)
+                els += [box([10.5, 6, 0], [11, 16, 0.5], S), box([14, 6, 0], [14.5, 16, 0.5], S)]
+                els += [box([11, y, 0], [14, y + 1, 0.5], S) for y in (9, 13)]
+        else:
+            els.append(box([x0, 3, 0.5], [x1, 5, 1.5], S))
+            gx1 = x1 if head else 10                             # 떨어지지 않게 난간(발 칸은 사다리 자리를 비움)
+            els += [box([x0, 8, 0.5], [gx1, 9, 1.5], S)]
+            if not head:
+                els += [box([9.5, 5, 0.5], [10, 9, 1.5], S),
+                        box([10.5, 0, 0], [11, 9, 0.5], S), box([14, 0, 0], [14.5, 9, 0.5], S),
+                        box([11, 1, 0], [14, 2, 0.5], S), box([11, 5, 0], [14, 6, 0.5], S)]
+        model("bunk_bed_%s_%s" % (half, part), tx, els)
+
+    for h in ("lower", "upper"):
+        for pt in ("head", "foot"):
+            bunk(h, pt)
+    for old in ("bunk_bed_lower", "bunk_bed_upper"):
+        q = os.path.join(ASSETS, "models", "block", old + ".json")
+        if os.path.exists(q):
+            os.remove(q)
     with open(os.path.join(ASSETS, "blockstates", "bunk_bed.json"), "w", encoding="utf-8") as f:
         rots = {"north": 0, "east": 90, "south": 180, "west": 270}
         v = {}
         for d, r in rots.items():
             for h in ("lower", "upper"):
-                e = {"model": MOD + "bunk_bed_" + h}
-                if r:
-                    e["y"] = r
-                v["facing=%s,half=%s" % (d, h)] = e
+                for pt in ("head", "foot"):
+                    e = {"model": MOD + "bunk_bed_%s_%s" % (h, pt)}
+                    if r:
+                        e["y"] = r
+                    v["facing=%s,half=%s,part=%s" % (d, h, pt)] = e
         json.dump({"variants": v}, f, indent=1)
     # 캐비닛
     model("cabinet", {"f": MOD + "cabinet_front", "s": MOD + "cabinet_side", "t": MOD + "furn_steel"}, [
@@ -267,7 +287,7 @@ def models():
     for n in ("cabinet", "ammo_crate", "mess_table", "chair", "console"):
         facing_state(n)
         item_model(n, MOD + n)
-    item_model("bunk_bed", MOD + "bunk_bed_lower")
+    item_model("bunk_bed", MOD + "bunk_bed_lower_head")
 
 
 # ---------------- 개량어 ----------------
@@ -431,50 +451,136 @@ def fossil_textures():
     block_tex("fossil_plate", t)
 
 
-def axis_state(name, along_z):
-    """기본 모델이 z(along_z) 또는 y 방향일 때 축별 회전."""
-    if along_z:
-        v = {"axis=z": {"model": MOD + name}, "axis=x": {"model": MOD + name, "y": 90}, "axis=y": {"model": MOD + name, "x": 90}}
-    else:
-        v = {"axis=y": {"model": MOD + name}, "axis=z": {"model": MOD + name, "x": 90}, "axis=x": {"model": MOD + name, "x": 90, "y": 90}}
+def rot(els, angle, origin=(8, 8, 8), axis="x"):
+    """요소들을 한 축으로 돌림(마인크래프트는 -45~45, 22.5 단위)."""
+    for e in els:
+        e["rotation"] = {"angle": angle, "axis": axis, "origin": list(origin)}
+    return els
+
+
+def multipart(name, parts):
     with open(os.path.join(ASSETS, "blockstates", name + ".json"), "w", encoding="utf-8") as f:
-        json.dump({"variants": v}, f, indent=1)
+        json.dump({"multipart": parts}, f, indent=1)
+
+
+SIDE_ROT = {"north": 0, "east": 90, "south": 180, "west": 270}
+
+
+def bone_parts(name, center_parts):
+    """이어지는 뼈의 multipart: 가운데 + 옆(수평/대각선 위/아래, 북쪽 모델을 y로 돌림) + 위아래(북쪽 모델을 x로 돌림)."""
+    parts = list(center_parts)
+    for d, r in SIDE_ROT.items():
+        for k in ("side", "up", "down"):
+            ap = {"model": MOD + "%s_%s" % (name, {"side": "arm", "up": "arm_up", "down": "arm_down"}[k])}
+            if r:
+                ap["y"] = r
+            parts.append({"when": {d: k}, "apply": ap})
+    parts.append({"when": {"up": "true"}, "apply": {"model": MOD + name + "_arm", "x": 270}})
+    parts.append({"when": {"down": "true"}, "apply": {"model": MOD + name + "_arm", "x": 90}})
+    multipart(name, parts)
+
+
+D45 = 11.31   # 가운데에서 모서리까지(대각선)
 
 
 def fossil_models():
     tx = {"b": MOD + "fossil_bone", "d": MOD + "fossil_dark"}
-    els = [box([5.5, 5.5, 0], [10.5, 10.5, 16], "#b")]   # 척추: 가는 중심 + 마디 셋(위로 가시, 옆으로 돌기)
-    for z0 in (0.5, 6, 11.5):
-        els += [box([4, 4, z0], [12, 12, z0 + 3.5], "#b"),
-                box([7, 12, z0 + 0.5], [9, 16, z0 + 2.5], "#b"),
-                box([1, 7.5, z0 + 0.75], [4, 9, z0 + 2.75], "#b"),
-                box([12, 7.5, z0 + 0.75], [15, 9, z0 + 2.75], "#b")]
-    model("fossil_spine", tx, els)
-    axis_state("fossil_spine", True)
-    model("fossil_limb", tx, [box([6, 0, 6], [10, 16, 10], "#b"), box([5, 0, 5], [11, 3, 11], "#b"),
-                              box([5, 13, 5], [11, 16, 11], "#b"), box([5.5, 7, 6], [10.5, 9, 10], "#b")])
-    axis_state("fossil_limb", False)
-    rib = []                                             # 갈비뼈 둘(척추 방향 x), 안쪽 위(남)에서 바깥 아래(북)로 굽음
-    for x in (3, 11):
-        for frm, to in (([x, 13, 12], [x + 2, 15, 16]), ([x, 10, 8], [x + 2, 14, 12]), ([x, 6, 5], [x + 2, 11, 8]),
-                        ([x, 2, 3], [x + 2, 7, 5]), ([x, 0, 2.5], [x + 2, 3, 4.5])):
-            rib.append(box(frm, to, "#b"))
-    model("fossil_rib", tx, rib)
-    model("fossil_skull", tx, [                          # 주둥이가 북쪽
-        box([3, 5, 8], [13, 13, 16], "#b"),              # 머리
-        box([3.5, 9, 9], [5, 11.5, 12], "#d"), box([11, 9, 9], [12.5, 11.5, 12], "#d"),   # 눈구멍
-        box([4.5, 4, 1], [11.5, 10, 8], "#b"),           # 주둥이
-        box([5.5, 5, 0], [10.5, 9, 1], "#b"),
-        box([6.5, 8.5, 0.5], [9.5, 10.5, 2.5], "#d"),    # 콧구멍
-        box([5, 0, 2], [11, 2.5, 13], "#b"),             # 아래턱
-        box([4, 1, 11], [12, 5, 15], "#b"),
-    ] + [box([x, 2.5, 2.5], [x + 1, 4, 3.5], "#b") for x in (5, 7, 9.5)]
-      + [box([x, 2.5, 5.5], [x + 1, 4, 6.5], "#b") for x in (5, 10)])
+    B, D = "#b", "#d"
+    # ---- 척추: 가운데 = 척추뼈 몸통(이어진 쪽마다 팔이 붙음), 위가 비면 등 가시. 팔 = 가는 축 + 끝의 추간판 + 몸통 옆 가로 돌기 ----
+    model("fossil_spine_core", tx, [box([5, 5, 5], [11, 11, 11], B), box([4.5, 6.5, 6.5], [11.5, 9.5, 9.5], B)])
+    model("fossil_spine_spike", tx, [box([7, 11, 6.5], [9, 14, 9.5], B), box([7.25, 14, 7], [8.75, 16, 9], B)])
+
+    def spine_arm(z0):
+        return [box([6, 6, z0], [10, 10, 5], B),
+                box([5, 5, z0], [11, 11, z0 + 1.5], D),                              # 추간판(이웃 칸 것과 붙어 마디가 됨)
+                box([1.5, 7.5, 2.5], [5, 9, 4.5], B), box([11, 7.5, 2.5], [14.5, 9, 4.5], B),   # 가로 돌기
+                box([7.25, 10, 2.5], [8.75, 13, 4.5], B)]                              # 작은 가시
+    model("fossil_spine_arm", tx, spine_arm(0))
+    model("fossil_spine_arm_up", tx, rot(spine_arm(8 - D45), 45))
+    model("fossil_spine_arm_down", tx, rot(spine_arm(8 - D45), -45))
+    bone_parts("fossil_spine", [{"apply": {"model": MOD + "fossil_spine_core"}},
+                                {"when": {"up": "false"}, "apply": {"model": MOD + "fossil_spine_spike"}}])
+    # 아이템: 앞뒤로 이어진 한 토막
+    model("fossil_spine_item", tx, [box([5, 5, 5], [11, 11, 11], B), box([7, 11, 6.5], [9, 14, 9.5], B)]
+          + spine_arm(0) + [dict(e, **{"from": [e["from"][0], e["from"][1], 16 - e["to"][2]], "to": [e["to"][0], e["to"][1], 16 - e["from"][2]]})
+                            for e in spine_arm(0)])
+    # ---- 다리뼈: 굵은 축, 끝에 관절 머리. 아래가 비고 위가 이어지면 발(발가락) ----
+    model("fossil_limb_core", tx, [box([5.5, 5.5, 5.5], [10.5, 10.5, 10.5], B)])
+
+    def limb_arm(z0):
+        return [box([5.5, 5.5, z0], [10.5, 10.5, 8], B), box([6, 4.75, 2.5], [10, 5.5, 6], B)]   # 축 + 근육 자국 능선
+    model("fossil_limb_arm", tx, limb_arm(0))
+    model("fossil_limb_arm_up", tx, rot(limb_arm(8 - D45), 45))
+    model("fossil_limb_arm_down", tx, rot(limb_arm(8 - D45), -45))
+    model("fossil_limb_foot", tx, [box([4.5, 0, 3.5], [11.5, 2.5, 12.5], B), box([5, 2.5, 5], [11, 5.5, 11], B)]
+          + [box([x, 0, 0.5], [x + 1.5, 1.5, 3.5], B) for x in (4.5, 7.25, 10)]      # 발가락 셋
+          + [box([x, 0, -0.5], [x + 1.5, 1, 0.5], D) for x in (4.5, 7.25, 10)])      # 발톱
+    model("fossil_limb_end", tx, [box([4.5, 4.5, 4.5], [11.5, 11.5, 11.5], B)])        # 이어지지 않은 끝의 관절 머리
+    bone_parts("fossil_limb", [{"apply": {"model": MOD + "fossil_limb_core"}},
+                               {"when": {"up": "true", "down": "false"}, "apply": {"model": MOD + "fossil_limb_foot"}},
+                               {"when": {"up": "false", "down": "true"}, "apply": {"model": MOD + "fossil_limb_end"}}])
+    model("fossil_limb_item", tx, [box([5.5, 0, 5.5], [10.5, 16, 10.5], B), box([4.5, 0, 4.5], [11.5, 3, 11.5], B),
+                                   box([4.5, 13, 4.5], [11.5, 16, 11.5], B)])
+    # ---- 갈비뼈(정면 = 바깥 = 북쪽): 두 가닥. 혼자 / 위 끝(척추 쪽에서 굽어 내려옴) / 가운데(곧게) / 아래 끝(안으로 굽은 끝) ----
+    shapes = {
+        "fossil_rib": [([13, 12], [15, 16]), ([10, 8], [14, 12]), ([6, 5], [11, 8]), ([2, 3], [7, 5]), ([0, 2.5], [3, 4.5])],
+        "fossil_rib_top": [([13, 12], [15, 16]), ([10, 8], [14, 12]), ([5, 4.5], [11, 8]), ([0, 2.5], [6, 4.5])],
+        "fossil_rib_mid": [([0, 2], [16, 4]), ([5, 1.5], [11, 2])],
+        "fossil_rib_bottom": [([9, 2], [16, 4]), ([5, 3], [9, 5.5]), ([2, 5], [5, 8]), ([0, 7.5], [2.5, 10])],
+    }
+    for n, segs in shapes.items():
+        els = []
+        for x in (3, 11):
+            for (y0, z0), (y1, z1) in segs:
+                els.append(box([x, y0, z0], [x + 2, y1, z1], B))
+        model(n, tx, els)
+    with open(os.path.join(ASSETS, "blockstates", "fossil_rib.json"), "w", encoding="utf-8") as f:
+        v = {}
+        for d, r in SIDE_ROT.items():
+            for up in ("false", "true"):
+                for dn in ("false", "true"):
+                    m = {("false", "false"): "fossil_rib", ("false", "true"): "fossil_rib_top",
+                         ("true", "true"): "fossil_rib_mid", ("true", "false"): "fossil_rib_bottom"}[(up, dn)]
+                    e = {"model": MOD + m}
+                    if r:
+                        e["y"] = r
+                    v["down=%s,facing=%s,up=%s" % (dn, d, up)] = e
+        json.dump({"variants": v}, f, indent=1)
+    # ---- 머리뼈(용각류, 주둥이 = 북쪽, 블록 앞으로 4픽셀 나옴): 둥근 뒤통수와 목에 닿는 후두 관절, 높이 솟은 코뼈 아치와 큰 콧구멍,
+    #      깊은 눈구멍, 눈앞 구멍, 광대뼈 막대, 윗니 줄, 살짝 벌린 아래턱(-22.5도, 앞이 내려감)과 아랫니 ----
+    skull = [
+        box([3.5, 6, 9], [12.5, 13, 15], B),                 # 뒤통수
+        box([4.5, 7, 15], [11.5, 12, 16], B),
+        box([6.5, 8, 16], [9.5, 11, 18], B),                 # 후두 관절(목 쪽)
+        box([4, 12, 5], [12, 15, 11], B),                    # 코뼈 아치(높이 솟음)
+        box([5, 15, 6], [11, 16.5, 10], B),
+        box([5.5, 16.5, 6.5], [7.5, 16.7, 9.5], D), box([8.5, 16.5, 6.5], [10.5, 16.7, 9.5], D),   # 콧구멍(위)
+        box([4.5, 6, -1], [11.5, 11, 9], B),                 # 주둥이
+        box([5, 6, -4], [11, 10, -1], B),                    # 주둥이 끝(넓적함)
+        box([3.3, 9, 9.5], [3.5, 12, 12.5], D), box([12.5, 9, 9.5], [12.7, 12, 12.5], D),          # 눈구멍
+        box([3.5, 9.5, 10], [4, 11.5, 12], D), box([12, 9.5, 10], [12.5, 11.5, 12], D),
+        box([4.3, 7.5, 3], [4.5, 10, 7.5], D), box([11.5, 7.5, 3], [11.7, 10, 7.5], D),            # 눈앞 구멍
+        box([3, 6, 4], [4, 7.5, 13], B), box([12, 6, 4], [13, 7.5, 13], B),                         # 광대뼈
+        box([12.4, 6.3, 13], [12.6, 9, 14.5], D), box([3.4, 6.3, 13], [3.6, 9, 14.5], D),          # 옆머리 구멍
+    ]
+    skull += [box([x, 4.5, -3.5], [x + 1, 6, -2.5], B) for x in (5.25, 6.75, 8.25, 9.75)]          # 앞 윗니
+    skull += [box([x, 4.5, z], [x + 1, 6, z + 1], B) for x in (4.75, 10.25) for z in (-1.5, 0.5, 2.5)]
+    jaw = [box([4.5, 2.5, -3], [11.5, 4, 11], B), box([4, 2, 9], [12, 5.5, 14], B),
+           box([5, 2, -3.5], [11, 3.5, -1], B)]
+    jaw += [box([x, 4, -2.75], [x + 1, 5.25, -1.75], B) for x in (5.5, 7, 8.5, 10)]
+    jaw += [box([x, 4, z], [x + 1, 5.25, z + 1], B) for x in (4.75, 10.25) for z in (0, 2)]
+    model("fossil_skull", tx, skull + rot(jaw, -22.5, (8, 4, 12)))
     model("fossil_plate", {"p": MOD + "fossil_plate", "b": MOD + "fossil_bone"}, [box([0, 0, 14], [16, 16, 16], "#b", {"north": "#p"})])
-    for n in ("fossil_rib", "fossil_skull", "fossil_plate"):
+    for n in ("fossil_skull", "fossil_plate"):
         facing_state(n)
-    for n in ("fossil_spine", "fossil_limb", "fossil_rib", "fossil_skull", "fossil_plate"):
+    for n in ("fossil_skull", "fossil_plate", "fossil_rib"):
         item_model(n, MOD + n)
+    item_model("fossil_spine", MOD + "fossil_spine_item")
+    item_model("fossil_limb", MOD + "fossil_limb_item")
+    for old in ("fossil_spine", "fossil_limb"):
+        q = os.path.join(ASSETS, "models", "block", old + ".json")
+        if os.path.exists(q):
+            os.remove(q)
 
 
 if __name__ == "__main__":

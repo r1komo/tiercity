@@ -617,8 +617,8 @@ final class FacilityLayout {
     static int[] trainSlot(long seed, int key, int along, int lo, int hi, boolean single) {
         if (along < lo || along >= hi) return null;
         if (single) {
-            if (CityLayout.hash01(seed, key, 0, 9520) >= 0.35) return null;
-            int n = 3 + CityLayout.rand(seed, key, 1, 9521, 12);
+            if (CityLayout.hash01(seed, key, 0, 9520) >= 0.12) return null;              // 큰길: 드물게, 대신 긴 열차
+            int n = 9 + CityLayout.rand(seed, key, 1, 9521, 14);
             if (n * CAR > hi - lo) n = (hi - lo) / CAR;
             if (n < 2) return null;
             int s = lo + CityLayout.rand(seed, key, 2, 9522, hi - lo - n * CAR + 1);
@@ -1394,10 +1394,10 @@ final class FacilityLayout {
         int wv = v + 20, aw = Math.abs(wv);
         if (aw <= 4 && u >= -19 && u <= 18) {
             if (wv == 0 && (u == -10 || u == 0 || u == 9) && r >= 16 && r < H) return CHAIN;
-            if (wv == 0 && r == 15 && u >= -16 && u <= 12) return Fixtures.fossilSpine(s.ux ? 0 : 2);   // 등뼈
-            if (u >= -9 && u <= 7 && aw >= 1 && aw <= 3) {                                  // 갈비뼈(아래로 굽음)
-                int out = fdir(s, wv > 0 ? 0 : 1);
-                if (r == 15 - aw || (aw == 3 && r >= 11 && r <= 12)) return Fixtures.fossilRib(out);
+            int wk = whaleKind(u, wv, r);
+            if (wk == B_SPINE) return Fixtures.fossilSpine(boneMask(s, B_SPINE, u, wv, r, FacilityLayout::whaleKind));   // 등뼈
+            if (whaleRib(u, wv, r)) {                                                       // 갈비뼈(아래로 굽음)
+                return Fixtures.fossilRib(fdir(s, wv > 0 ? 0 : 1), whaleRib(u, wv, r + 1), whaleRib(u, wv, r - 1));
             }
             if (u >= 13 && u <= 17 && aw <= 1 && (r == 14 || r == 15)) return BONE;        // 머리
             if (u >= 13 && u <= 18 && wv == 0 && r == 12) return BONE;                    // 아래턱
@@ -1428,39 +1428,84 @@ final class FacilityLayout {
         return null;
     }
 
+    // 이어지는 뼈의 종류(boneMask): 없음, 척추, 다리뼈, 머리뼈, 관절(뼈 블록)
+    static final int B_NONE = 0, B_SPINE = 1, B_LIMB = 2, B_SKULL = 3, B_JOINT = 4;
+
+    interface BoneKind { int at(int u, int v, int y); }
+
+    private static boolean boneJoins(int kind, int o) {
+        return o == kind || o == B_JOINT || kind == B_SPINE && o == B_SKULL;
+    }
+
     /**
-     * 공룡 골격(가운데 홀, 목이 긴 용각류): 받침 위 네 다리(다리뼈), 엉덩이·어깨, 살짝 휜 등뼈(척추 블록)와 갈비뼈 우리,
-     * 천장 쪽으로 높이 들어 올린 긴 목과 머리뼈, 아래로 늘어진 긴 꼬리, 받쳐 주는 쇠막대. r은 박물관 바닥 위 높이.
+     * 이어지는 뼈의 상태 mask(게임 안 뼈 블록의 connect와 같은 규칙): 세계 방향(0 남, 1 북, 2 동, 3 서)마다 2비트
+     * (1 같은 높이 옆, 2 옆 칸의 한 칸 위 = 대각선 위, 3 대각선 아래) + 위 256 + 아래 512. u, v는 지역 좌표, y는 높이.
+     */
+    static int boneMask(FacSite s, int kind, int u, int v, int y, BoneKind f) {
+        boolean up = boneJoins(kind, f.at(u, v, y + 1)), dn = boneJoins(kind, f.at(u, v, y - 1));
+        int m = (up ? 256 : 0) | (dn ? 512 : 0);
+        int[][] d = {{0, 1}, {0, -1}, {1, 0}, {-1, 0}};                  // 지역 방향 0 +v, 1 -v, 2 +u, 3 -u
+        for (int l = 0; l < 4; l++) {
+            int nu = u + d[l][0], nv = v + d[l][1];
+            int k = boneJoins(kind, f.at(nu, nv, y)) ? 1 : !up && boneJoins(kind, f.at(nu, nv, y + 1)) ? 2
+                    : !dn && boneJoins(kind, f.at(nu, nv, y - 1)) ? 3 : 0;
+            m |= k << (2 * fdir(s, l));
+        }
+        return m;
+    }
+
+    /** 고래 골격(지역 u, 등뼈 줄에서의 v 거리 wv, 박물관 바닥 위 높이 r): 등뼈 줄과 머리·꼬리의 뼈 블록. */
+    private static int whaleKind(int u, int wv, int r) {
+        if (wv == 0 && r == 15 && u >= -16 && u <= 12) return B_SPINE;
+        if (u >= 13 && u <= 17 && Math.abs(wv) <= 1 && (r == 14 || r == 15)) return B_JOINT;
+        if (u == -17 && wv == 0 && r == 15) return B_JOINT;
+        return B_NONE;
+    }
+
+    private static boolean whaleRib(int u, int wv, int r) {
+        int aw = Math.abs(wv);
+        return u >= -9 && u <= 7 && aw >= 1 && aw <= 3 && (r == 15 - aw || aw == 3 && r == 11);
+    }
+
+    /** 공룡 골격의 이어지는 뼈(u, v 지역 좌표, sr = 받침 위 높이). */
+    private static int skelKind(int u, int v, int sr) {
+        int av = Math.abs(v);
+        int spine = spineY(u);
+        if (v == 0 && spine != Integer.MIN_VALUE && sr == spine) return B_SPINE;           // 등뼈(목·꼬리는 대각선으로 이어짐)
+        if (u == 19 && v == 0 && sr == spineY(18)) return B_SKULL;
+        if ((u == 7 || u == -6) && av == 2) {                                                // 다리
+            if (sr >= 1 && sr <= 8) return B_LIMB;
+            if (sr == 9) return B_JOINT;                                                     // 어깨·엉덩이 관절
+        }
+        if (sr == 9 && av <= 1 && (u >= -7 && u <= -5 || u >= 6 && u <= 8)) return B_JOINT;  // 골반·어깨뼈
+        return B_NONE;
+    }
+
+    /** 갈비뼈 우리: 등뼈 바로 옆 아래 한 칸, 그 바깥으로 세 칸 내려가는 굽은 뼈. */
+    private static boolean skelRib(int u, int v, int sr) {
+        if (u < -4 || u > 5) return false;
+        int av = Math.abs(v), sp = spineY(u);
+        return av == 1 && sr == sp - 1 || av == 2 && sr >= sp - 4 && sr <= sp - 2;
+    }
+
+    /**
+     * 공룡 골격(가운데 홀, 목이 긴 용각류): 받침 위 네 다리(다리뼈), 엉덩이·어깨, 살짝 휜 등뼈와 갈비뼈 우리,
+     * 대각선으로 매끈하게 오르는 긴 목과 머리뼈, 아래로 늘어진 긴 꼬리, 받쳐 주는 쇠막대. r은 박물관 바닥 위 높이.
      */
     private static BlockState skeleton(FacSite s, int u, int v, int r) {
         int av = Math.abs(v);
-        int alongU = s.ux ? 0 : 2;
         if (Math.abs(u) <= 18 && av <= 5 && r == 1) return FLOOR_B;                          // 받침
         int sr = r - 1;
         if (sr < 1) return null;
-        int spine = spineY(u);
-        if (v == 0 && spine != Integer.MIN_VALUE) {
-            int prev = spineY(u > 9 ? u - 1 : u < -9 ? u + 1 : u);
-            if (u >= 10) {                                                                   // 목: 계단처럼 오르는 척추(세운 것 + 누운 것)
-                if (sr == spine) return Fixtures.fossilSpine(1);
-                if (sr == spine - 1) return Fixtures.fossilSpine(alongU);
-            } else {
-                if (sr == spine) return Fixtures.fossilSpine(alongU);
-                if (u <= -10 && sr < prev && sr > spine) return Fixtures.fossilSpine(1);     // 꼬리가 내려가는 곳
-            }
+        switch (skelKind(u, v, sr)) {
+            case B_SPINE: return Fixtures.fossilSpine(boneMask(s, B_SPINE, u, v, sr, FacilityLayout::skelKind));
+            case B_LIMB: return Fixtures.fossilLimb(boneMask(s, B_LIMB, u, v, sr, FacilityLayout::skelKind));
+            case B_SKULL: return Fixtures.fossilSkull(fdir(s, 2));                         // 머리뼈(앞을 봄)
+            case B_JOINT: return BONE;
+            default: break;
         }
-        if (u == 19 && v == 0 && sr == spineY(18)) return Fixtures.fossilSkull(fdir(s, 2));  // 머리뼈(앞을 봄)
-        if ((u == 7 || u == -6) && av == 2) {                                                // 다리
-            if (sr <= 8) return Fixtures.fossilLimb(1);
-            if (sr == 9) return BONE;                                                        // 어깨·엉덩이 관절
-        }
-        if (sr == 9 && av <= 1 && (u >= -7 && u <= -5 || u >= 6 && u <= 8)) return BONE;    // 골반·어깨뼈
-        if (u >= -4 && u <= 5) {                                                             // 갈비뼈 우리
-            int out = fdir(s, v > 0 ? 0 : 1);
-            if (av == 1 && sr == spineY(u) - 1) return Fixtures.fossilRib(out);
-            if (av == 2 && sr >= spineY(u) - 4 && sr <= spineY(u) - 2) return Fixtures.fossilRib(out);
-        }
-        if (v == 0 && (u == 0 || u == 14) && sr >= 1 && sr < (u == 0 ? spineY(0) : spineY(14))) return GRILL;   // 받침 쇠막대
+        if (skelRib(u, v, sr)) return Fixtures.fossilRib(fdir(s, v > 0 ? 0 : 1), skelRib(u, v, sr + 1), skelRib(u, v, sr - 1));
+        if (v == 0 && (u == 0 || u == 14) && sr >= 1 && sr < spineY(u)) return GRILL;     // 받침 쇠막대
         return null;
     }
 
@@ -1469,7 +1514,7 @@ final class FacilityLayout {
         if (u < -21 || u > 18) return Integer.MIN_VALUE;
         if (u <= -10) return 10 - (int) Math.round((-9 - u) * 0.6);
         if (u <= 9) return Math.abs(u - 0.5) <= 4.5 ? 11 : 10;
-        return 11 + (u - 9);
+        return 10 + (u - 9);                                                              // 목: 한 칸에 한 칸씩(대각선)
     }
 
     /**
@@ -1606,7 +1651,10 @@ final class FacilityLayout {
             int c = Math.floorMod(u + 29, 4);                                                   // 0 = 칸막이
             if (av >= 1 && c == 0) return rel <= 9 ? CLAD_B : null;
             if (av == 1) return c == 2 && rel <= 5 ? null : (rel <= 9 ? CLAD_B : null);         // 선실 앞벽과 문
-            if (av == 3 && rel <= 5 && c <= 2 && c >= 1) return Fixtures.bunk(rel == 5, toAisle); // 2층 침대(2칸 길이)
+            if (av == 3 && rel <= 5 && c <= 2 && c >= 1) {                                     // 2층 침대(머리·발 두 칸이 한 침대)
+                boolean footPlusU = Fixtures.clockwise(toAisle) == fdir(s, 2);
+                return Fixtures.bunk(rel == 5, footPlusU == (c == 2), toAisle);
+            }
             if (av == 3 && rel == 4 && c == 3) {
                 boolean locker = CityLayout.hash01(seed, u * 3 + (v > 0 ? 1 : 0), s.id, 9632) < 0.45;
                 return locker ? Fixtures.cabinet(toAisle) : Fixtures.chair(toAisle);
