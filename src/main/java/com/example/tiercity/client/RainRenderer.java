@@ -16,6 +16,7 @@ import net.minecraft.client.renderer.LevelRenderer;
 import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.core.BlockPos;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.util.Mth;
 import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.client.event.RenderLevelStageEvent;
@@ -24,17 +25,16 @@ import net.minecraftforge.fml.common.Mod;
 import org.joml.Matrix4f;
 
 /**
- * 판 아래 층의 비 줄기(바닐라 비 그림과 같은 방식·텍스처). 바닐라 비는 맨 위 판 높이에서 멈추므로, 여기서는 기둥마다
- * '위층 판 아랫면 ~ 그 아래 처음 막히는 블록'을 따로 구해 카메라 둘레(빠른 그래픽 6칸, 화려하게 10칸)에만 그린다.
- * 기둥 높이는 0.5초마다 또는 카메라가 한 칸 움직일 때만 다시 구한다(블록 조회 최대 약 1만 번).
+ * 판 아래 층의 비 줄기(바닐라 비 그림 방식). 기둥마다 RainMap의 '비가 닿는 높이'(지붕 아래에는 안 내림) ~ 위층 판 아랫면 사이를
+ * 카메라 둘레(빠른 그래픽 6칸, 화려하게 10칸)에만 그린다.
+ * 텍스처 rain_streaks.png(tools/textures/make_rain.py): 왼쪽 절반 = 가랑비(가늘고 짧고 성긴 방울, 천천히), 오른쪽 = 소나기(조금 길고 촘촘, 빠르게).
+ * 비 굵기(RainState)에 따라 두 겹을 섞고 그리는 기둥 수를 줄이며, 바람에 날려 살짝 비스듬하다(가랑비가 더). 줄기는 세계 높이에 붙어 있어 위아래로 움직여도 미끄러지지 않는다.
  */
 @Mod.EventBusSubscriber(modid = TierCityMod.MODID, value = Dist.CLIENT)
 public final class RainRenderer {
-    private static final ResourceLocation RAIN = new ResourceLocation("textures/environment/rain.png");
+    private static final ResourceLocation STREAKS = new ResourceLocation(TierCityMod.MODID, "textures/environment/rain_streaks.png");
     private static final float[] SX = new float[1024], SZ = new float[1024];
-    private static int[] tops = new int[0];
-    private static int cx = Integer.MIN_VALUE, cy, cz, cr;
-    private static long built = -100;
+    private static final BlockPos.MutableBlockPos POS = new BlockPos.MutableBlockPos();
 
     static {
         for (int i = 0; i < 32; i++) {
@@ -53,18 +53,22 @@ public final class RainRenderer {
         if (e.getStage() != RenderLevelStageEvent.Stage.AFTER_WEATHER) return;
         Minecraft mc = Minecraft.getInstance();
         ClientLevel level = mc.level;
-        if (level == null || !TierCityEffects.ID.equals(level.dimensionType().effectsLocation())) return;
+        if (!RainState.ours(level)) return;
         float pt = e.getPartialTick();
         float rain = level.getRainLevel(pt);
         if (rain <= 0.01F) return;
         Vec3 cam = e.getCamera().getPosition();
         int k = LayeredCityChunkGenerator.layerAt(cam.y);
-        if (k < 0 || !LayeredCityChunkGenerator.deckAbove(k)) return;
+        if (k < 0 || !LayeredCityChunkGenerator.deckAbove(k) || k != RainMap.layer) return;
+        float inten = RainState.intensity(level, pt), shower = RainState.shower(level, pt);
         int ceil = CityLayout.layerBottom(k + 1);
         int R = Minecraft.useFancyGraphics() ? 10 : 6;
-        int bx = BlockPos.containing(cam).getX(), by = BlockPos.containing(cam).getY(), bz = BlockPos.containing(cam).getZ();
-        long now = level.getGameTime();
-        if (bx != cx || by != cy || bz != cz || R != cr || now - built >= 10) rebuild(level, bx, by, bz, R, ceil, now);
+        int bx = Mth.floor(cam.x), by = Mth.floor(cam.y), bz = Mth.floor(cam.z);
+        double t = level.getGameTime() + pt;
+        double wind = t / 20.0 / 240.0 + 0.6 * Math.sin(t / 20.0 / 47.0);             // 바람 방향(천천히 돎)
+        float slant = 0.07F * (1 - shower) + 0.035F * shower;
+        float wx = (float) Math.cos(wind) * slant, wz = (float) Math.sin(wind) * slant;
+        float density = 0.45F + 0.55F * inten;                                      // 그리는 기둥 비율
 
         LightTexture lt = mc.gameRenderer.lightTexture();
         lt.turnOnLightLayer();
@@ -74,7 +78,7 @@ public final class RainRenderer {
         RenderSystem.enableDepthTest();
         RenderSystem.depthMask(Minecraft.useShaderTransparency());
         RenderSystem.setShader(GameRenderer::getParticleShader);
-        RenderSystem.setShaderTexture(0, RAIN);
+        RenderSystem.setShaderTexture(0, STREAKS);
         PoseStack mv = RenderSystem.getModelViewStack();
         mv.pushPose();
         mv.setIdentity();
@@ -82,54 +86,50 @@ public final class RainRenderer {
         Matrix4f m = e.getPoseStack().last().pose();
         BufferBuilder bb = Tesselator.getInstance().getBuilder();
         bb.begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.PARTICLE);
-        BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
-        int w = 2 * R + 1;
+        int quads = 0;
         for (int dz = -R; dz <= R; dz++) {
             for (int dx = -R; dx <= R; dx++) {
                 int x = bx + dx, z = bz + dz;
-                int top = tops[(dz + R) * w + dx + R];
-                int lo = Math.max(by - R, top), hi = Math.min(by + R, ceil);
+                float surf = RainMap.surface(x, z);
+                if (Float.isNaN(surf)) continue;
+                int h = RainMap.hash(x, z);
+                if ((h >>> 4 & 1023) / 1023F > density) continue;
+                float lo = (float) Math.max(cam.y - R, surf), hi = (float) Math.min(cam.y + R, ceil);
                 if (lo >= hi) continue;
                 int idx = (dz + 16) * 32 + dx + 16;
-                double sx = SX[idx] * 0.5, sz = SZ[idx] * 0.5;
-                long seed = (long) x * x * 3121L + x * 45238971L ^ (long) z * z * 418711L + z * 13761L;
-                float jitter = 3.0F + (float) ((seed >>> 7) & 1023) / 1023.0F;
-                int phase = (int) ((now + seed) & 31L);
-                float v0 = -((float) phase + pt) / 32.0F * jitter;
+                float sx = SX[idx] * 0.5F, sz = SZ[idx] * 0.5F;
                 double ddx = x + 0.5 - cam.x, ddz = z + 0.5 - cam.z;
                 float dist = (float) Math.sqrt(ddx * ddx + ddz * ddz) / R;
-                float a = ((1.0F - dist * dist) * 0.5F + 0.5F) * rain;
-                if (a <= 0) continue;
-                int light = LevelRenderer.getLightColor(level, pos.set(x, Math.max(by, top), z));
-                float x0 = (float) (x - cam.x - sx + 0.5), x1 = (float) (x - cam.x + sx + 0.5);
-                float z0 = (float) (z - cam.z - sz + 0.5), z1 = (float) (z - cam.z + sz + 0.5);
+                float a0 = ((1.0F - dist * dist) * 0.5F + 0.5F) * rain;
+                if (a0 <= 0) continue;
+                int light = LevelRenderer.getLightColor(level, POS.set(x, Math.max(by, Mth.ceil(lo)), z));
+                float hr = (h >>> 16 & 1023) / 1023F;
+                float cx0 = (float) (x + 0.5 - cam.x), cz0 = (float) (z + 0.5 - cam.z);
                 float yl = (float) (lo - cam.y), yh = (float) (hi - cam.y);
-                bb.vertex(m, x0, yh, z0).uv(0.0F, lo * 0.25F + v0).color(1.0F, 1.0F, 1.0F, a).uv2(light).endVertex();
-                bb.vertex(m, x1, yh, z1).uv(1.0F, lo * 0.25F + v0).color(1.0F, 1.0F, 1.0F, a).uv2(light).endVertex();
-                bb.vertex(m, x1, yl, z1).uv(1.0F, hi * 0.25F + v0).color(1.0F, 1.0F, 1.0F, a).uv2(light).endVertex();
-                bb.vertex(m, x0, yl, z0).uv(0.0F, hi * 0.25F + v0).color(1.0F, 1.0F, 1.0F, a).uv2(light).endVertex();
+                float ox = wx * (hi - lo), oz = wz * (hi - lo);
+                for (int layer = 0; layer < 2; layer++) {
+                    float w = layer == 0 ? 1 - shower : shower;
+                    if (w < 0.02F) continue;
+                    float a = a0 * w * (layer == 0 ? 0.6F : 0.85F);
+                    float speed = (layer == 0 ? 0.05F : 0.105F) * (0.85F + 0.3F * hr);  // 텍스처 높이(4칸)/틱
+                    float v0 = (float) -((t * speed + hr * 7.31) % 1.0);
+                    float u0 = layer * 0.5F, u1 = u0 + 0.5F;
+                    float vt = -hi * 0.25F + v0, vb = -lo * 0.25F + v0;
+                    bb.vertex(m, cx0 - sx + ox, yh, cz0 - sz + oz).uv(u0, vt).color(1.0F, 1.0F, 1.0F, a).uv2(light).endVertex();
+                    bb.vertex(m, cx0 + sx + ox, yh, cz0 + sz + oz).uv(u1, vt).color(1.0F, 1.0F, 1.0F, a).uv2(light).endVertex();
+                    bb.vertex(m, cx0 + sx, yl, cz0 + sz).uv(u1, vb).color(1.0F, 1.0F, 1.0F, a).uv2(light).endVertex();
+                    bb.vertex(m, cx0 - sx, yl, cz0 - sz).uv(u0, vb).color(1.0F, 1.0F, 1.0F, a).uv2(light).endVertex();
+                    quads++;
+                }
             }
         }
-        Tesselator.getInstance().end();
+        if (quads > 0) Tesselator.getInstance().end();
+        else bb.end().release();
         mv.popPose();
         RenderSystem.applyModelViewMatrix();
         RenderSystem.enableCull();
         RenderSystem.disableBlend();
         RenderSystem.depthMask(true);
         lt.turnOffLightLayer();
-    }
-
-    /** 기둥마다 비가 멈추는 높이(처음 막히는 블록 윗면). 카메라 위아래 R+2칸 안에 없으면 그 아래 끝. */
-    private static void rebuild(ClientLevel level, int bx, int by, int bz, int R, int ceil, long now) {
-        int w = 2 * R + 1;
-        if (tops.length != w * w) tops = new int[w * w];
-        int y0 = Math.min(ceil - 1, by + R + 2), y1 = by - R - 2;
-        for (int dz = -R; dz <= R; dz++) {
-            for (int dx = -R; dx <= R; dx++) {
-                BlockPos hit = AmbientSounds.landing(level, bx + dx, y0, bz + dz, y1);
-                tops[(dz + R) * w + dx + R] = hit == null ? y1 : hit.getY() + 1;
-            }
-        }
-        cx = bx; cy = by; cz = bz; cr = R; built = now;
     }
 }

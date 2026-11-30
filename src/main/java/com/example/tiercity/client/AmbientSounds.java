@@ -1,7 +1,6 @@
 package com.example.tiercity.client;
 
 import com.example.tiercity.CanBlock;
-import com.example.tiercity.CityLayout;
 import com.example.tiercity.FixtureBlocks;
 import com.example.tiercity.LayeredCityChunkGenerator;
 import com.example.tiercity.TierCityMod;
@@ -14,9 +13,9 @@ import net.minecraft.client.resources.sounds.SoundInstance;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.sounds.SoundEvent;
-import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
-import net.minecraft.tags.FluidTags;
+import net.minecraft.tags.BlockTags;
+import net.minecraft.util.Mth;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
@@ -29,16 +28,28 @@ import net.minecraftforge.fml.common.Mod;
 
 /**
  * 층상 도시의 환경음(클라이언트). 소리는 tools/sounds/make_sounds.py로 합성한 것(tiercity:facility.*, rain.*, summit.wind, ruins.collapse).
- * - 비(세계 날씨) + 판 아래 층: 층 전체에 비가 내린다(위층 판의 배수 = 판에서 떨어지는 빗물, 그림은 RainRenderer).
- *   위층 판을 때리는 둔한 빗소리(고리), 가까운 땅의 빗소리와 튀는 물방울, 떨어진 물건마다 다른 소리(깡통·드럼통·쇠·유리).
+ * - 비(세계 날씨) + 판 아래 층: 층 전체에 비가 내린다(위층 판의 배수, 굵기는 RainState: 대부분 가랑비, 가끔 소나기).
+ *   고리 소리: 위층 판을 때리는 먼 빗소리, 둘레의 가랑비·소나기(둘이 굵기에 따라 섞임, 지붕 아래면 줄어듦), 머리 위 지붕의 먹먹한 빗소리.
+ *   빗방울 하나하나: 둘레 21칸에서 매 틱 2~8개를 골라 실제로 닿는 블록(작은 블록은 모양에 맞을 때만)에 따라 확률로 소리를 낸다.
+ *   늘 들릴 법한 소리(땅·웅덩이·물·잎)는 자주, 귀에 튀는 소리(깡통·유리·쇠)는 드물게(PROB). 웅덩이·물에 떨어지면 물결.
  *   맨 위층은 비 대신 눈송이 + 바람(고리, 맑아도 약하게).
  * - 시설층: 계속 도는 낮은 기계 웅웅거림(고리), 멀리(24~44칸) 큰 홀에 울리는 쇠 충격·김 빠지는 소리, 가까운 배관의 삐걱임·물 흐름.
  *   모두 같은 저음 계열과 잔향이라 '아직 돌아가는 설비 하나'처럼 들린다. 1층 폐허는 멀리서 무너지는 소리, 배관 공간은 물방울.
  */
 @Mod.EventBusSubscriber(modid = TierCityMod.MODID, value = Dist.CLIENT)
 public final class AmbientSounds {
-    private static Loop drone, deck, wind;
-    private static int patter, distant, steam, pipeCd;
+    // 빗방울이 떨어진 곳의 재질
+    static final byte M_SOFT = 0, M_PUDDLE = 1, M_WATER = 2, M_LEAF = 3, M_WOOD = 4, M_METAL = 5, M_DRUM = 6, M_CAN = 7, M_GLASS = 8;
+    /** 빗방울 하나가 소리를 낼 확률(재질별): 흔하고 부드러운 소리는 높게, 튀는 소리는 낮게. */
+    private static final float[] PROB = {0.09F, 0.16F, 0.14F, 0.08F, 0.06F, 0.05F, 0.08F, 0.10F, 0.03F};
+    /** 재질별 크기. */
+    private static final float[] VOL = {0.5F, 0.75F, 0.7F, 0.5F, 0.75F, 0.8F, 0.9F, 0.8F, 0.6F};
+
+    private static Loop drone, deck, wind, nearLight, nearShower, roof;
+    private static int distant, steam, pipeCd;
+    /** 둘레가 트였는지(1 = 머리 위가 비어 있음), 머리 위 12칸 안에 지붕이 있는지(천천히 바뀜). */
+    private static float open = 1F, roofed;
+    private static final BlockPos.MutableBlockPos POS = new BlockPos.MutableBlockPos();
 
     private AmbientSounds() {}
 
@@ -49,22 +60,31 @@ public final class AmbientSounds {
         ClientLevel level = mc.level;
         LocalPlayer p = mc.player;
         if (level == null || p == null || mc.isPaused()) return;
-        if (!TierCityEffects.ID.equals(level.dimensionType().effectsLocation())) {
+        if (!RainState.ours(level)) {
             drone = Loop.to(mc, drone, TierCityMod.SND_FACILITY_DRONE.get(), SoundSource.AMBIENT, 0);
             deck = Loop.to(mc, deck, TierCityMod.SND_RAIN_DECK.get(), SoundSource.WEATHER, 0);
             wind = Loop.to(mc, wind, TierCityMod.SND_SUMMIT_WIND.get(), SoundSource.WEATHER, 0);
+            nearLight = Loop.to(mc, nearLight, TierCityMod.SND_RAIN_NEAR_LIGHT.get(), SoundSource.WEATHER, 0);
+            nearShower = Loop.to(mc, nearShower, TierCityMod.SND_RAIN_NEAR_SHOWER.get(), SoundSource.WEATHER, 0);
+            roof = Loop.to(mc, roof, TierCityMod.SND_RAIN_ROOF.get(), SoundSource.WEATHER, 0);
             return;
         }
         RandomSource r = level.random;
         int k = LayeredCityChunkGenerator.layerAt(p.getEyeY());
         String role = LayeredCityChunkGenerator.roleAt(k);
         float rain = level.getRainLevel(1.0F);
+        float inten = RainState.intensity(level, 1.0F), shower = RainState.shower(level, 1.0F);
         boolean under = k >= 0 && LayeredCityChunkGenerator.deckAbove(k), summit = k >= 0 && !under;
         float deep = under && LayeredCityChunkGenerator.deckAbove(k + 1) ? 0.6F : 1.0F;          // 판이 여러 겹이면 더 멀게
+        boolean wetDeck = under && rain > 0.01F;
+        float o = 0.2F + 0.8F * open;
         drone = Loop.to(mc, drone, TierCityMod.SND_FACILITY_DRONE.get(), SoundSource.AMBIENT, role.equals("facility") ? 0.45F : 0);
-        deck = Loop.to(mc, deck, TierCityMod.SND_RAIN_DECK.get(), SoundSource.WEATHER, under ? 0.6F * rain * deep : 0);
+        deck = Loop.to(mc, deck, TierCityMod.SND_RAIN_DECK.get(), SoundSource.WEATHER, wetDeck ? 0.45F * rain * (0.55F + 0.45F * shower) * deep : 0);
+        nearLight = Loop.to(mc, nearLight, TierCityMod.SND_RAIN_NEAR_LIGHT.get(), SoundSource.WEATHER, wetDeck ? 0.55F * rain * (1 - shower) * o : 0);
+        nearShower = Loop.to(mc, nearShower, TierCityMod.SND_RAIN_NEAR_SHOWER.get(), SoundSource.WEATHER, wetDeck ? 0.6F * rain * shower * o : 0);
+        roof = Loop.to(mc, roof, TierCityMod.SND_RAIN_ROOF.get(), SoundSource.WEATHER, wetDeck ? 0.5F * rain * (0.45F + 0.55F * shower) * roofed : 0);
         wind = Loop.to(mc, wind, TierCityMod.SND_SUMMIT_WIND.get(), SoundSource.WEATHER, summit ? 0.12F + 0.5F * rain : 0);
-        if (under && rain > 0.05F) rainUnderDeck(mc, level, p, r, k, rain);
+        if (under && rain > 0.05F && RainMap.layer == k) rainUnderDeck(mc, level, p, r, inten);
         if (summit && rain > 0.05F) snow(level, p, r, rain);
         if (k < 0) pipeDrips(mc, level, p, r);
         if (role.equals("facility")) facility(mc, level, p, r);
@@ -76,49 +96,95 @@ public final class AmbientSounds {
 
     // ---------------- 판 아래의 비 ----------------
 
-    private static void rainUnderDeck(Minecraft mc, ClientLevel level, LocalPlayer p, RandomSource r, int k, float rain) {
-        int ceil = CityLayout.layerBottom(k + 1) - 1;
-        int n = 3 + Math.round(5 * rain);
-        BlockPos last = null;
+    private static void rainUnderDeck(Minecraft mc, ClientLevel level, LocalPlayer p, RandomSource r, float inten) {
+        double eye = p.getEyeY();
+        int seen = 0, openN = 0, roofN = 0;                                       // 둘레 4칸: 머리 위가 막혔는지
+        for (int i = 0; i < 4; i++) {
+            float surf = RainMap.surface(p.getBlockX() + r.nextInt(9) - 4, p.getBlockZ() + r.nextInt(9) - 4);
+            if (Float.isNaN(surf)) continue;
+            seen++;
+            if (surf <= eye) openN++;
+            else if (surf - eye < 12) roofN++;
+        }
+        if (seen > 0) {
+            open += (openN / (float) seen - open) * 0.05F;
+            roofed += (roofN / (float) seen - roofed) * 0.05F;
+        }
+
+        int n = 2 + Math.round(6 * inten), sounds = 0;
         for (int i = 0; i < n; i++) {
             int x = p.getBlockX() + r.nextInt(21) - 10, z = p.getBlockZ() + r.nextInt(21) - 10;
-            BlockPos hit = landing(level, x, Math.min(ceil, p.getBlockY() + 16), z, p.getBlockY() - 10);
-            if (hit == null) continue;
-            last = hit;
-            BlockState s = level.getBlockState(hit);
-            double px = x + r.nextDouble(), pz = z + r.nextDouble();
-            net.minecraft.world.phys.shapes.VoxelShape sh = s.getCollisionShape(level, hit);
-            double top = hit.getY() + (!s.getFluidState().isEmpty() ? 0.9 : sh.isEmpty() ? 1.0 : sh.max(net.minecraft.core.Direction.Axis.Y));
-            level.addParticle(s.getFluidState().isEmpty() ? ParticleTypes.RAIN : ParticleTypes.SPLASH, px, top, pz, 0, 0, 0);
-            if (r.nextFloat() < 0.3F) {
-                SoundEvent d = drop(s);
-                if (d != null) mc.getSoundManager().play(new SimpleSoundInstance(d, SoundSource.WEATHER, 0.35F + 0.3F * rain,
-                        0.9F + r.nextFloat() * 0.25F, r, px, top, pz));
+            if (!RainMap.known(x, z)) continue;
+            double fx = r.nextDouble(), fz = r.nextDouble();
+            int y = RainMap.hitAt(level, x, z, fx, fz);
+            if (y == RainMap.NONE) continue;
+            double px = x + fx, pz = z + fz, top = y + RainMap.lastTop;
+            if (top > eye + 12 || top < eye - 14) continue;
+            byte m = material(level.getBlockState(POS.set(x, y, z)));
+            int s = RainMap.slot(x, z);
+            if (m != M_WATER && y == RainMap.hitY[s] && (RainMap.flags[s] & RainMap.PUDDLE) != 0 && PuddleRenderer.waterAt(px, pz) > 0.4F) m = M_PUDDLE;
+            boolean water = m == M_WATER || m == M_PUDDLE;
+            level.addParticle(water ? ParticleTypes.SPLASH : ParticleTypes.RAIN, px, top, pz, 0, 0, 0);
+            if (water) PuddleRenderer.ripple(px, top, pz, 0, 0.8F + 0.4F * r.nextFloat());
+            if (sounds < 2 && r.nextFloat() < PROB[m]) {
+                SoundEvent ev = dropSound(m);
+                if (ev == null) continue;
+                sounds++;
+                mc.getSoundManager().play(new SimpleSoundInstance(ev, SoundSource.WEATHER, 0.32F * VOL[m] * (0.55F + 0.45F * inten),
+                        0.85F + r.nextFloat() * 0.35F, r, px, top, pz));
             }
         }
-        if (last != null && --patter <= 0) {                                    // 가까운 빗소리(바닐라처럼 땅에 떨어지는 곳에서)
-            patter = 3 + r.nextInt(4);
-            boolean above = last.getY() > p.getY() + 1;
-            mc.getSoundManager().play(new SimpleSoundInstance(above ? SoundEvents.WEATHER_RAIN_ABOVE : SoundEvents.WEATHER_RAIN, SoundSource.WEATHER,
-                    (above ? 0.08F : 0.16F) * rain, above ? 0.5F : 1.0F, r, last.getX() + 0.5, last.getY() + 1.0, last.getZ() + 0.5));
+        int ripples = Math.round(10 * inten);                                     // 웅덩이 물결(소리 없이 더)
+        for (int i = 0; i < ripples; i++) {
+            double px = p.getX() + r.nextDouble() * 18 - 9, pz = p.getZ() + r.nextDouble() * 18 - 9;
+            if (PuddleRenderer.waterAt(px, pz) < 0.5F) continue;
+            float surf = RainMap.surface(Mth.floor(px), Mth.floor(pz));
+            if (!(surf > eye - 14 && surf < eye + 6)) continue;
+            PuddleRenderer.ripple(px, surf, pz, r.nextInt(3), 0.7F + 0.5F * r.nextFloat());
         }
     }
 
-    /** 빗물이 떨어진 물건의 소리(깡통·드럼통·쇠·유리만, 나머지는 빗소리에 묻힘). */
-    private static SoundEvent drop(BlockState s) {
+    /** 빗방울이 떨어진 블록의 재질. */
+    static byte material(BlockState s) {
+        if (!s.getFluidState().isEmpty()) return M_WATER;
         Block b = s.getBlock();
+        if (b instanceof CanBlock) return M_CAN;
+        if (b == Blocks.BARREL) return M_DRUM;
         SoundType t = s.getSoundType();
-        if (b instanceof CanBlock) return TierCityMod.SND_RAIN_DRIP_CAN.get();
-        if (b == Blocks.BARREL) return TierCityMod.SND_RAIN_DRIP_DRUM.get();
         if (b instanceof FixtureBlocks.Pipe || b == Blocks.CAULDRON || b == Blocks.WATER_CAULDRON || t == SoundType.METAL || t == SoundType.ANVIL
                 || t == SoundType.CHAIN || t == SoundType.COPPER || t == SoundType.LANTERN || t == SoundType.NETHERITE_BLOCK) {
-            return TierCityMod.SND_RAIN_DRIP_METAL.get();
+            return M_METAL;
         }
-        if (t == SoundType.GLASS) return TierCityMod.SND_RAIN_DRIP_GLASS.get();
-        return null;
+        if (t == SoundType.GLASS) return M_GLASS;
+        if (s.is(BlockTags.LEAVES) || t == SoundType.GRASS || t == SoundType.WOOL || t == SoundType.MOSS || t == SoundType.MOSS_CARPET
+                || t == SoundType.AZALEA_LEAVES || t == SoundType.CHERRY_LEAVES || t == SoundType.VINE || t == SoundType.CROP) {
+            return M_LEAF;
+        }
+        if (t == SoundType.WOOD || t == SoundType.BAMBOO_WOOD || t == SoundType.CHERRY_WOOD || t == SoundType.NETHER_WOOD
+                || t == SoundType.SCAFFOLDING || t == SoundType.LADDER) {
+            return M_WOOD;
+        }
+        return M_SOFT;
     }
 
-    /** 위에서 내려가며 처음 막히는 블록(물 포함). 없으면 null. */
+    static SoundEvent dropSound(byte m) {
+        return switch (m) {
+            case M_PUDDLE, M_WATER -> TierCityMod.SND_RAIN_DRIP_PUDDLE.get();
+            case M_LEAF -> TierCityMod.SND_RAIN_DRIP_LEAF.get();
+            case M_WOOD -> TierCityMod.SND_RAIN_DRIP_WOOD.get();
+            case M_METAL -> TierCityMod.SND_RAIN_DRIP_METAL.get();
+            case M_DRUM -> TierCityMod.SND_RAIN_DRIP_DRUM.get();
+            case M_CAN -> TierCityMod.SND_RAIN_DRIP_CAN.get();
+            case M_GLASS -> TierCityMod.SND_RAIN_DRIP_GLASS.get();
+            default -> TierCityMod.SND_RAIN_DRIP_SOFT.get();
+        };
+    }
+
+    static float dropVolume(byte m) {
+        return VOL[m];
+    }
+
+    /** 위에서 내려가며 처음 막히는 블록(물 포함). 없으면 null(배관 공간 물방울). */
     static BlockPos landing(ClientLevel level, int x, int y0, int z, int y1) {
         BlockPos.MutableBlockPos m = new BlockPos.MutableBlockPos();
         for (int y = y0; y >= y1; y--) {

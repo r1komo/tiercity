@@ -1,11 +1,11 @@
 """층상 도시 환경음 합성(순수 파이썬) → ffmpeg(libvorbis)로 OGG, sounds.json 생성.
 
-사용: python tools/sounds/make_sounds.py        (ffmpeg가 PATH에 있어야 함)
+사용: python tools/sounds/make_sounds.py [이름 앞부분 ...]   (ffmpeg가 PATH에 있어야 함. 이름을 주면 그 소리만 다시 만든다)
 - 시설층 소리는 같은 저음 계열(기계 웅웅거림 41.25Hz)과 같은 큰 홀 잔향을 공유해서 '아직 돌아가는 거대한 설비 하나'처럼 들리게 한다.
   먼 소리(쇠 충격, 김, 붕괴)는 높은 소리를 깎고 잔향 비중을 크게 해서 멀고 무겁게.
 - 고리(loop) 소리는 끝과 처음을 교차 페이드로 이어 붙여 끊김 없이 돈다.
 """
-import json, math, os, random, struct, subprocess, tempfile, wave
+import json, math, os, random, struct, subprocess, sys, tempfile, wave
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 ASSETS = os.path.join(ROOT, "src", "main", "resources", "assets", "tiercity")
@@ -157,18 +157,31 @@ def trim_silence(x, thr=0.003):
     return x[:i + int(0.02 * SR)]
 
 
-def save(name, x):
+ONLY = None          # 명령줄에 이름 앞부분을 주면 그것만 다시 만든다(나머지 OGG는 그대로)
+
+
+def wanted(name):
+    return ONLY is None or any(name.startswith(o) for o in ONLY)
+
+
+def save(name, x, right=None):
+    """모노(x) 또는 스테레오(x = 왼쪽, right = 오른쪽). 스테레오는 위치 없이 도는 고리 소리에만 쓴다."""
     os.makedirs(OUT, exist_ok=True)
     tmp = os.path.join(tempfile.gettempdir(), "tiercity_" + name + ".wav")
+    ch = 1 if right is None else 2
+    q = lambda v: struct.pack("<h", max(-32767, min(32767, int(v * 32767))))
     with wave.open(tmp, "wb") as w:
-        w.setnchannels(1)
+        w.setnchannels(ch)
         w.setsampwidth(2)
         w.setframerate(SR)
-        w.writeframes(b"".join(struct.pack("<h", max(-32767, min(32767, int(v * 32767)))) for v in x))
+        if right is None:
+            w.writeframes(b"".join(q(v) for v in x))
+        else:
+            w.writeframes(b"".join(q(a) + q(b) for a, b in zip(x, right)))
     dst = os.path.join(OUT, name + ".ogg")
-    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", tmp, "-c:a", "libvorbis", "-q:a", "4", "-ac", "1", dst], check=True)
+    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", tmp, "-c:a", "libvorbis", "-q:a", "4", "-ac", str(ch), dst], check=True)
     os.remove(tmp)
-    print("  ", name, "%.1fs" % (len(x) / SR))
+    print("  ", name, "%.1fs" % (len(x) / SR), "stereo" if right else "")
 
 
 # ---------------- 시설층 ----------------
@@ -356,6 +369,158 @@ DRIPS = {
 }
 
 
+# ---------------- 둘레의 비(스테레오 고리)와 빗방울 하나하나 ----------------
+def burst(r, f, tau, q=1.2, sec=0.012):
+    """빗방울 하나가 단단한 곳에 닿는 짧은 '톡': 빠르게 사라지는 잡음을 대역 통과."""
+    m = int(sec * SR)
+    k = 1.0 / (tau * SR)
+    raw = [r.uniform(-1, 1) * math.exp(-i * k) for i in range(m)]
+    return biquad_bp(raw, f, q)
+
+
+def bubble(r, f0, rise, d, tau, att=0.0015):
+    """물에 떨어진 방울의 '퐁': 위로 휘는 사인(갇힌 공기 방울의 울림)."""
+    m = int((d + 4 * tau) * SR)
+    ph, out = 0.0, []
+    a = att * SR
+    for i in range(m):
+        t = i / SR
+        f = f0 * (1 + (rise - 1) * min(1.0, t / d))
+        ph += TAU * f / SR
+        e = (i / a if i < a else 1.0) * math.exp(-t / tau)
+        out.append(math.sin(ph) * e)
+    return out
+
+
+def scatter(L, R, r, rate, sec, make, width=1.0):
+    """초당 rate개의 소리를 무작위 때·좌우 위치에 흩뿌린다(먼 귀는 조금 늦고 작게)."""
+    t = r.expovariate(rate)
+    while t < sec:
+        x, amp = make(r)
+        pan = 0.5 + (r.random() - 0.5) * width
+        gl, gr = math.cos(pan * math.pi / 2), math.sin(pan * math.pi / 2)
+        lag = int(abs(pan - 0.5) * 2 * 0.0004 * SR)
+        i = int(t * SR)
+        add_at(L, x, i + (lag if pan > 0.5 else 0), amp * gl)
+        add_at(R, x, i + (lag if pan < 0.5 else 0), amp * gr)
+        t += r.expovariate(rate)
+
+
+def rain_near(shower):
+    """둘레의 비(스테레오 고리 12초). 가랑비: 성긴 작은 '톡'과 옅은 '쉬-', 가끔 웅덩이 '퐁'. 소나기: 더 촘촘하고 조금 굵은 방울, '퐁'이 잦고 바닥 소리가 두꺼움.
+    높은 소리는 3.3~3.6kHz 위를 깎아 날카롭지 않게, 좁은 거리의 작은 잔향."""
+    L, F = 12 * SR, 2 * SR
+    n = L + F
+    sec = n / SR
+    r = random.Random(61 if shower else 51)
+    near = 55 if shower else 16
+    mid = 520 if shower else 150
+    plink = 8 if shower else 2.2
+    fl, fh = (750, 1900) if shower else (1000, 2300)
+    Lc, Rc = [0.0] * n, [0.0] * n
+    scatter(Lc, Rc, r, mid, sec, lambda q: (burst(q, q.uniform(fl * 0.9, fh * 0.85), q.uniform(0.0004, 0.0009), 1.0, 0.006), q.uniform(0.04, 0.16)))
+    scatter(Lc, Rc, r, near, sec, lambda q: (burst(q, q.uniform(fl, fh), q.uniform(0.0006, 0.0014), 1.3), q.uniform(0.25, 1.0) ** 1.5))
+    scatter(Lc, Rc, r, plink, sec, lambda q: (bubble(q, q.uniform(650, 1100), q.uniform(1.3, 1.6), q.uniform(0.02, 0.035), q.uniform(0.008, 0.015)),
+                                               q.uniform(0.05, 0.14)))
+    if shower:                                                                 # 처마·차양에서 떨어지는 굵은 방울
+        scatter(Lc, Rc, r, 1.5, sec, lambda q: (mix(burst(q, q.uniform(900, 1400), 0.0012, 1.0), mode(q.uniform(300, 480), 0.4, 0.008, 0.05)),
+                                                q.uniform(0.3, 0.7)), 0.8)
+    out = []
+    tt = [i / SR for i in range(n)]
+    for ch, seed in ((Lc, 71), (Rc, 72)):
+        bed = lowpass(biquad_bp(white(n, seed + (10 if shower else 0)), 1500 if shower else 1700, 0.45), 3000)
+        bed = normalize(bed, 1.0)
+        g = 0.07 if shower else 0.035
+        y = [ch[i] + bed[i] * g * (0.85 + 0.1 * math.sin(TAU * tt[i] / 6.0 + seed) + 0.05 * math.sin(TAU * tt[i] / 2.4)) for i in range(n)]
+        y = lowpass(lowpass(y, 3400 if shower else 3000), 5000)
+        y = reverb(y, wet=0.14, size=0.75, fb=0.72, damp=0.55, tail=0.0)[:n]
+        out.append(loop(y, L))
+    return level_rms(out, 0.075 if shower else 0.05)
+
+
+def level_rms(chans, target):
+    """크기를 피크가 아니라 평균(RMS)으로 맞추고, 가끔 튀는 가까운 방울은 부드럽게 눌러 0.95를 넘지 않게."""
+    rms = math.sqrt(sum(v * v for c in chans for v in c) / sum(len(c) for c in chans)) or 1.0
+    k = target / rms
+    return tuple([0.95 * math.tanh(v * k / 0.95) for v in c] for c in chans)
+
+
+def rain_roof():
+    """머리 위 지붕(콘크리트·쇠판)에 떨어지는 비를 안에서 들을 때: 먹먹한 '톡톡'과 낮은 울림, 방 잔향. 스테레오 고리 10초."""
+    L, F = 10 * SR, 2 * SR
+    n = L + F
+    sec = n / SR
+    r = random.Random(81)
+    Lc, Rc = [0.0] * n, [0.0] * n
+
+    def tap(q):
+        x = mix(lowpass(lowpass(burst(q, q.uniform(500, 800), 0.002, 0.8, 0.02), 700), 700), mode(q.uniform(120, 230), 0.25, 0.018, 0.08))
+        return x, q.uniform(0.2, 1.0) ** 1.5
+    scatter(Lc, Rc, r, 70, sec, tap, 0.8)
+    out = []
+    for ch, seed in ((Lc, 91), (Rc, 92)):
+        bed = normalize(lowpass(lowpass(white(n, seed), 420), 420), 1.0)
+        y = [ch[i] + bed[i] * 0.05 for i in range(n)]
+        y = lowpass(y, 1100)
+        y = reverb(y, wet=0.3, size=0.6, fb=0.78, damp=0.5, tail=0.0)[:n]
+        out.append(loop(y, L))
+    m = max(max(abs(v) for v in out[0]), max(abs(v) for v in out[1]))
+    return [v * 0.45 / m for v in out[0]], [v * 0.45 / m for v in out[1]]
+
+
+def finish(x, lp, wet, pk=0.75, tail=0.25):
+    x = lowpass(lowpass(x, lp), lp * 1.5)
+    x = reverb(x, wet=wet, size=0.5, fb=0.68, damp=0.55, tail=tail)
+    return normalize(trim_silence(fade_out(x, 0.05)), pk)
+
+
+def drip_soft(seed):
+    """돌·콘크리트에 떨어진 방울: 부드러운 '톡' + 튀어 흩어지는 작은 방울 몇 개 + 짧은 몸통 울림."""
+    r = random.Random(seed)
+    x = zeros(0.16)
+    add_at(x, burst(r, r.uniform(1200, 1800), r.uniform(0.0006, 0.001), 1.0, 0.012), 0, 1.0)
+    add_at(x, mode(r.uniform(380, 520), 0.25, 0.006, 0.04), 0)
+    t = r.uniform(0.004, 0.01)
+    for i in range(r.randint(3, 6)):
+        add_at(x, burst(r, r.uniform(1500, 2400), 0.0004, 1.2, 0.004), int(t * SR), r.uniform(0.12, 0.35) * 0.8 ** i)
+        t += r.uniform(0.004, 0.012)
+    return finish(x, 3000, 0.08)
+
+
+def drip_puddle(seed):
+    """얕은 웅덩이에 떨어진 방울: 작은 '톡' 뒤에 위로 휘는 '퐁', 가끔 작은 두 번째 방울."""
+    r = random.Random(seed)
+    x = zeros(0.3)
+    add_at(x, burst(r, r.uniform(900, 1200), 0.0005, 1.0, 0.006), 0, 0.35)
+    add_at(x, bubble(r, r.uniform(680, 1120), r.uniform(1.35, 1.7), r.uniform(0.02, 0.04), r.uniform(0.01, 0.018)), int(r.uniform(0.002, 0.007) * SR), 1.0)
+    if r.random() < 0.4:
+        add_at(x, bubble(r, r.uniform(900, 1300), 1.4, 0.02, 0.008), int(r.uniform(0.02, 0.05) * SR), 0.35)
+    return finish(x, 2600, 0.1)
+
+
+def drip_wood(seed):
+    """나무에 떨어진 방울: 짧고 속이 빈 '톡'."""
+    r = random.Random(seed)
+    x = zeros(0.25)
+    f0 = r.uniform(190, 260)
+    for ratio, amp, tau in ((1, 1.0, 0.028), (1.62, 0.55, 0.018), (2.6, 0.25, 0.01)):
+        add_at(x, mode(f0 * ratio, amp, tau, 0.2, r.random() * TAU), 0)
+    add_at(x, lowpass(burst(r, 1000, 0.0015, 0.7, 0.01), 1500), 0, 1.5)
+    return finish(x, 2000, 0.08)
+
+
+def drip_leaf(seed):
+    """잎·풀·천에 떨어진 방울: 부드러운 '툭' + 잎이 떠는 짧은 사각임 + 잎에서 다시 떨어지는 작은 방울."""
+    r = random.Random(seed)
+    x = zeros(0.2)
+    add_at(x, burst(r, r.uniform(700, 1100), 0.0025, 0.7, 0.02), 0, 1.0)
+    rust = lowpass(white(int(0.08 * SR), seed + 3), 2000)
+    add_at(x, [v * math.exp(-i / (0.025 * SR)) for i, v in enumerate(rust)], int(0.004 * SR), 0.12)
+    for i in range(2):
+        add_at(x, burst(r, r.uniform(1100, 1600), 0.0006, 1.0, 0.006), int(r.uniform(0.03, 0.09) * SR), r.uniform(0.15, 0.3))
+    return finish(x, 2600, 0.06)
+
+
 def ruins_collapse(seed):
     r = random.Random(seed)
     sec = 3.5
@@ -382,30 +547,56 @@ EVENTS = {
     "facility.steam": (["facility_steam_%d" % i for i in range(2)], 64),
     "facility.flow": (["facility_flow_%d" % i for i in range(2)], 14),
     "rain.deck": (["rain_deck"], None),
-    "rain.drip_can": (["drip_can_%d" % i for i in range(3)], 14),
-    "rain.drip_drum": (["drip_drum_%d" % i for i in range(2)], 16),
-    "rain.drip_metal": (["drip_metal_%d" % i for i in range(3)], 16),
-    "rain.drip_glass": (["drip_glass_%d" % i for i in range(2)], 12),
+    "rain.drip_can": (["drip_can_%d" % i for i in range(4)], 14),
+    "rain.drip_drum": (["drip_drum_%d" % i for i in range(3)], 16),
+    "rain.drip_metal": (["drip_metal_%d" % i for i in range(4)], 16),
+    "rain.drip_glass": (["drip_glass_%d" % i for i in range(3)], 12),
+    "rain.near_light": (["rain_near_light"], None),
+    "rain.near_shower": (["rain_near_shower"], None),
+    "rain.roof": (["rain_roof"], None),
+    "rain.drip_soft": (["drip_soft_%d" % i for i in range(5)], 10),
+    "rain.drip_puddle": (["drip_puddle_%d" % i for i in range(6)], 12),
+    "rain.drip_wood": (["drip_wood_%d" % i for i in range(3)], 12),
+    "rain.drip_leaf": (["drip_leaf_%d" % i for i in range(4)], 10),
     "summit.wind": (["summit_wind"], None),
     "ruins.collapse": (["ruins_collapse_%d" % i for i in range(2)], 64),
 }
 
 
+def job(name, f, *args, **kw):
+    """이름이 골라졌을 때만 합성하고 저장(f가 (왼쪽, 오른쪽)을 돌려주면 스테레오)."""
+    if not wanted(name):
+        return
+    x = f(*args, **kw)
+    if isinstance(x, tuple):
+        save(name, *x)
+    else:
+        save(name, x)
+
+
 def main():
-    print("합성 중…")
-    save("facility_drone", facility_drone())
+    global ONLY
+    ONLY = sys.argv[1:] or None
+    print("합성 중…", "(" + ", ".join(ONLY) + "만)" if ONLY else "")
+    job("facility_drone", facility_drone)
     for i in range(3):
-        save("facility_clang_%d" % i, facility_clang(100 + i))
-        save("facility_groan_%d" % i, facility_groan(200 + i))
+        job("facility_clang_%d" % i, facility_clang, 100 + i)
+        job("facility_groan_%d" % i, facility_groan, 200 + i)
     for i in range(2):
-        save("facility_steam_%d" % i, facility_steam(300 + i))
-        save("facility_flow_%d" % i, facility_flow(400 + i))
-        save("ruins_collapse_%d" % i, ruins_collapse(500 + i))
-    save("rain_deck", rain_deck())
-    save("summit_wind", summit_wind())
+        job("facility_steam_%d" % i, facility_steam, 300 + i)
+        job("facility_flow_%d" % i, facility_flow, 400 + i)
+        job("ruins_collapse_%d" % i, ruins_collapse, 500 + i)
+    job("rain_deck", rain_deck)
+    job("summit_wind", summit_wind)
     for name, (parts, sec, kw) in DRIPS.items():
         for i in range(len(EVENTS["rain." + name][0])):
-            save("%s_%d" % (name, i), drip(parts, sum(map(ord, name)) + i, sec, **kw))
+            job("%s_%d" % (name, i), drip, parts, sum(map(ord, name)) + i, sec, **kw)
+    job("rain_near_light", rain_near, False)
+    job("rain_near_shower", rain_near, True)
+    job("rain_roof", rain_roof)
+    for name, f in (("drip_soft", drip_soft), ("drip_puddle", drip_puddle), ("drip_wood", drip_wood), ("drip_leaf", drip_leaf)):
+        for i in range(len(EVENTS["rain." + name][0])):
+            job("%s_%d" % (name, i), f, 700 + sum(map(ord, name)) * 3 + i)
     sj = {}
     for ev, (files, att) in EVENTS.items():
         sounds = []

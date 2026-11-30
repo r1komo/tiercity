@@ -95,6 +95,13 @@ public class TierCityMod {
     public static final RegistryObject<net.minecraft.sounds.SoundEvent> SND_RAIN_DRIP_GLASS = sound("rain.drip_glass");
     public static final RegistryObject<net.minecraft.sounds.SoundEvent> SND_SUMMIT_WIND = sound("summit.wind");
     public static final RegistryObject<net.minecraft.sounds.SoundEvent> SND_RUINS_COLLAPSE = sound("ruins.collapse");
+    public static final RegistryObject<net.minecraft.sounds.SoundEvent> SND_RAIN_NEAR_LIGHT = sound("rain.near_light");
+    public static final RegistryObject<net.minecraft.sounds.SoundEvent> SND_RAIN_NEAR_SHOWER = sound("rain.near_shower");
+    public static final RegistryObject<net.minecraft.sounds.SoundEvent> SND_RAIN_ROOF = sound("rain.roof");
+    public static final RegistryObject<net.minecraft.sounds.SoundEvent> SND_RAIN_DRIP_SOFT = sound("rain.drip_soft");
+    public static final RegistryObject<net.minecraft.sounds.SoundEvent> SND_RAIN_DRIP_PUDDLE = sound("rain.drip_puddle");
+    public static final RegistryObject<net.minecraft.sounds.SoundEvent> SND_RAIN_DRIP_WOOD = sound("rain.drip_wood");
+    public static final RegistryObject<net.minecraft.sounds.SoundEvent> SND_RAIN_DRIP_LEAF = sound("rain.drip_leaf");
 
     private static RegistryObject<net.minecraft.sounds.SoundEvent> sound(String name) {
         return SOUNDS.register(name, () -> net.minecraft.sounds.SoundEvent.createVariableRangeEvent(new net.minecraft.resources.ResourceLocation(MODID, name)));

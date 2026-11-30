@@ -74,6 +74,17 @@ public final class TierCityEffects extends DimensionSpecialEffects {
     @Override
     public void adjustLightmapColors(ClientLevel level, float partialTicks, float skyDarken, float blockLightRedFlicker,
                                      float skyLight, int pixelX, int pixelY, Vector3f colors) {
+        // 비: 바닐라는 세계 비 세기만큼 하늘빛(판 아래에서는 기본 밝기 0.3까지)을 낮춰 장대비처럼 어두워짐
+        // → 하늘빛 몫을 빼고 RainState.darkRain(가랑비는 거의 0)으로 다시 계산한 몫을 넣는다. 번개가 칠 때는 바닐라 그대로.
+        float r = level.getRainLevel(partialTicks), th = level.getThunderLevel(partialTicks);
+        if ((r > 0 || th > 0) && level.getSkyFlashTime() <= 0) {
+            float raw = Math.min(1F, ((skyDarken - 0.2F) / 0.8F) / ((1 - r * 5F / 16F) * (1 - th * 5F / 16F)));
+            float want = raw * (1 - RainState.darkRain(level, partialTicks) * 5F / 16F) * 0.8F + 0.2F;
+            float sky2 = skyLight * (want * 0.95F + 0.05F) / (skyDarken * 0.95F + 0.05F);
+            colors.sub(skyPart(skyDarken, skyLight)).add(skyPart(want, sky2));
+            skyDarken = want;
+            skyLight = sky2;
+        }
         // 밤: 하늘이 어두워질수록 기본 밝기를 0.3에서 0.1로 낮춤(가로등, 불 켜진 창은 그대로)
         float night = Math.max(0F, Math.min(1F, (1.0F - skyDarken) / 0.8F));
         float amb = AMBIENT_HIGH - (AMBIENT_HIGH - AMBIENT_NIGHT) * night;
@@ -84,6 +95,11 @@ public final class TierCityEffects extends DimensionSpecialEffects {
         if (Math.abs(amb - AMBIENT_HIGH) < 1e-4) return;
         int lv = Math.max(pixelX, Math.round(pixelY * skyLight));   // 밤에는 하늘빛이 약하므로 실제 밝기 기준
         colors.mul(curve(amb, lv) / curve(AMBIENT_HIGH, lv));
+    }
+
+    /** 바닐라 밝기 표에서 하늘빛이 더하는 몫: (어둠, 어둠, 1)을 흰색 쪽으로 0.35 섞은 색 × 하늘 밝기, 회색 0.04 섞기 뒤라 0.96배. */
+    private static Vector3f skyPart(float darken, float sky) {
+        return new Vector3f(darken, darken, 1.0F).lerp(new Vector3f(1.0F, 1.0F, 1.0F), 0.35F).mul(sky * 0.96F);
     }
 
 }
