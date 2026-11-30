@@ -546,7 +546,7 @@ def fossil_models():
                         e["y"] = r
                     v["down=%s,facing=%s,up=%s" % (dn, d, up)] = e
         json.dump({"variants": v}, f, indent=1)
-    # ---- 머리뼈(용각류, 주둥이 = 북쪽, 블록 앞으로 4픽셀 나옴): 둥근 뒤통수와 목에 닿는 후두 관절, 높이 솟은 코뼈 아치와 큰 콧구멍,
+    # ---- 머리뼈(용각류, 주둥이 = 북쪽, 1.5배라 블록 앞으로 약 1칸 나옴): 둥근 뒤통수와 목에 닿는 후두 관절, 높이 솟은 코뼈 아치와 큰 콧구멍,
     #      깊은 눈구멍, 눈앞 구멍, 광대뼈 막대, 윗니 줄, 살짝 벌린 아래턱(-22.5도, 앞이 내려감)과 아랫니 ----
     skull = [
         box([3.5, 6, 9], [12.5, 13, 15], B),                 # 뒤통수
@@ -569,7 +569,18 @@ def fossil_models():
            box([5, 2, -3.5], [11, 3.5, -1], B)]
     jaw += [box([x, 4, -2.75], [x + 1, 5.25, -1.75], B) for x in (5.5, 7, 8.5, 10)]
     jaw += [box([x, 4, z], [x + 1, 5.25, z + 1], B) for x in (4.75, 10.25) for z in (0, 2)]
-    model("fossil_skull", tx, skull + rot(jaw, -22.5, (8, 4, 12)))
+    def big(els, k=1.5, piv=(8, 8, 16)):                  # 1.5배(목에 닿는 뒤통수 가운데 기준), 블록 밖으로 앞뒤·위아래로 나옴
+        out = []
+        for e in els:
+            f = [piv[i] + (e["from"][i] - piv[i]) * k for i in range(3)]
+            t = [piv[i] + (e["to"][i] - piv[i]) * k for i in range(3)]
+            n = box(f, t, next(iter(e["faces"].values()))["texture"])
+            if "rotation" in e:
+                o = e["rotation"]["origin"]
+                n["rotation"] = dict(e["rotation"], origin=[piv[i] + (o[i] - piv[i]) * k for i in range(3)])
+            out.append(n)
+        return out
+    model("fossil_skull", tx, big(skull + rot(jaw, -22.5, (8, 4, 12))))
     model("fossil_plate", {"p": MOD + "fossil_plate", "b": MOD + "fossil_bone"}, [box([0, 0, 14], [16, 16, 16], "#b", {"north": "#p"})])
     for n in ("fossil_skull", "fossil_plate"):
         facing_state(n)

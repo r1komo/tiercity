@@ -150,6 +150,19 @@ public class LayeredCityChunkGenerator extends ChunkGenerator {
         }, Util.backgroundExecutor());
     }
 
+    /** 높이 y가 속한 층(그 층 판 아랫면부터 다음 층 판 아랫면 전까지). 맨 아래 판 아래(배관 공간)면 -1. 클라이언트 환경음용. */
+    public static int layerAt(double y) {
+        if (y < CityLayout.layerBottom(0)) return -1;
+        int k = (int) Math.floor((y - CityLayout.layerBottom(0)) / CityLayout.LAYER_SPACING);
+        return Math.min(k, TierCityConfig.params().layers() - 1);
+    }
+
+    /** 층 역할: "pipe"(판 아래), "ruins", "city", "facility", "summit". */
+    public static String roleAt(int k) { return k < 0 ? "pipe" : lootTable(TierCityConfig.params(), k); }
+
+    /** 이 층 위에 다른 판이 덮여 있는지(맨 위층이 아니면 true). */
+    public static boolean deckAbove(int k) { return k < TierCityConfig.params().layers() - 1; }
+
     /** 층별 루트 테이블: 1층 폐허, 2층 도시, 3층 시설, 맨 위층. */
     static String lootTable(CityLayout.Params p, int k) {
         if (DistrictLayout.isFinalLayer(p, k)) return "summit";

@@ -1470,14 +1470,13 @@ final class FacilityLayout {
     /** 공룡 골격의 이어지는 뼈(u, v 지역 좌표, sr = 받침 위 높이). */
     private static int skelKind(int u, int v, int sr) {
         int av = Math.abs(v);
-        int spine = spineY(u);
-        if (v == 0 && spine != Integer.MIN_VALUE && sr == spine) return B_SPINE;           // 등뼈(목·꼬리는 대각선으로 이어짐)
-        if (u == 19 && v == 0 && sr == spineY(18)) return B_SKULL;
+        if (v == 0 && (u <= 9 ? sr == spineY(u) : isNeck(u, sr))) return B_SPINE;          // 등뼈(목·꼬리는 대각선·세로로 이어짐)
+        if (u == SKULL_U && v == 0 && sr == SKULL_Y) return B_SKULL;
         if ((u == 7 || u == -6) && av == 2) {                                                // 다리
-            if (sr >= 1 && sr <= 8) return B_LIMB;
-            if (sr == 9) return B_JOINT;                                                     // 어깨·엉덩이 관절
+            if (sr >= 1 && sr <= LEG_TOP) return B_LIMB;
+            if (sr == LEG_TOP + 1) return B_JOINT;                                           // 어깨·엉덩이 관절
         }
-        if (sr == 9 && av <= 1 && (u >= -7 && u <= -5 || u >= 6 && u <= 8)) return B_JOINT;  // 골반·어깨뼈
+        if (sr == LEG_TOP + 1 && av <= 1 && (u >= -7 && u <= -5 || u >= 6 && u <= 8)) return B_JOINT;   // 골반·어깨뼈
         return B_NONE;
     }
 
@@ -1490,7 +1489,7 @@ final class FacilityLayout {
 
     /**
      * 공룡 골격(가운데 홀, 목이 긴 용각류): 받침 위 네 다리(다리뼈), 엉덩이·어깨, 살짝 휜 등뼈와 갈비뼈 우리,
-     * 대각선으로 매끈하게 오르는 긴 목과 머리뼈, 아래로 늘어진 긴 꼬리, 받쳐 주는 쇠막대. r은 박물관 바닥 위 높이.
+     * S자로 굽은 긴 목(앞으로 비스듬히 → 곧게 위로 → 앞으로 숙임)과 큰 머리뼈, 아래로 늘어진 긴 꼬리, 받쳐 주는 쇠막대. r은 박물관 바닥 위 높이.
      */
     private static BlockState skeleton(FacSite s, int u, int v, int r) {
         int av = Math.abs(v);
@@ -1505,16 +1504,26 @@ final class FacilityLayout {
             default: break;
         }
         if (skelRib(u, v, sr)) return Fixtures.fossilRib(fdir(s, v > 0 ? 0 : 1), skelRib(u, v, sr + 1), skelRib(u, v, sr - 1));
-        if (v == 0 && (u == 0 || u == 14) && sr >= 1 && sr < spineY(u)) return GRILL;     // 받침 쇠막대
+        if (v == 0 && (u == 0 && sr < spineY(0) || u == 15 && sr < 15) && sr >= 1) return GRILL;   // 받침 쇠막대(몸통, 목 윗부분)
         return null;
     }
 
-    /** 등뼈 높이(받침 위): 꼬리 -21 → 엉덩이 -9 → 등(가운데 살짝 솟음) → 어깨 9 → 목이 올라가 머리(18). 없으면 MIN. */
+    /** 다리뼈 높이(받침 위 1..LEG_TOP), 그 위 관절, 등뼈는 LEG_TOP + 2. */
+    private static final int LEG_TOP = 6, BACK = LEG_TOP + 2;
+    /** S자 목(어깨 u 9 다음부터): {u, 높이}. 앞으로 비스듬히 올라 곧게 서고, 위에서 앞으로 굽어 머리를 숙인다. */
+    private static final int[][] NECK = {{10, 8}, {11, 9}, {12, 10}, {12, 11}, {12, 12}, {12, 13}, {13, 14}, {14, 15}, {15, 15}, {16, 15}, {17, 14}};
+    private static final int SKULL_U = 18, SKULL_Y = 14;
+
+    private static boolean isNeck(int u, int sr) {
+        for (int[] n : NECK) if (n[0] == u && n[1] == sr) return true;
+        return false;
+    }
+
+    /** 등뼈 높이(받침 위, 꼬리 -21 → 엉덩이 -9 → 등(가운데 살짝 솟음) → 어깨 9). 목은 NECK. 없으면 MIN. */
     private static int spineY(int u) {
-        if (u < -21 || u > 18) return Integer.MIN_VALUE;
-        if (u <= -10) return 10 - (int) Math.round((-9 - u) * 0.6);
-        if (u <= 9) return Math.abs(u - 0.5) <= 4.5 ? 11 : 10;
-        return 10 + (u - 9);                                                              // 목: 한 칸에 한 칸씩(대각선)
+        if (u < -21 || u > 9) return Integer.MIN_VALUE;
+        if (u <= -10) return BACK - (int) Math.round((-9 - u) * 0.5);
+        return Math.abs(u - 0.5) <= 4.5 ? BACK + 1 : BACK;
     }
 
     /**
