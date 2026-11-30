@@ -213,6 +213,16 @@ public class LayeredCityChunkGenerator extends ChunkGenerator {
         CityLayout.Params p = TierCityConfig.params();
         long seed = layoutSeed(region.getLevel().getChunkSource().randomState());
         int cx = cp.getMiddleBlockX(), cz = cp.getMiddleBlockZ();
+        // 공사 현장의 건설 기계: 시작 자리가 이 청크에 있으면 하나 놓는다
+        for (int k = 0; k < p.layers(); k++) {
+            for (DistrictLayout.Works w : DistrictLayout.worksNear(p, seed, k, cx, cz)) {
+                if ((w.spawnX() >> 4) != cp.x || (w.spawnZ() >> 4) != cp.z) continue;
+                ConstructionMachine m = TierCityMod.MACHINE.get().create(region.getLevel());
+                if (m == null) continue;
+                m.setJob(w);
+                region.addFreshEntity(m);
+            }
+        }
         for (int k = 0; k < p.layers(); k++) {
             if (!FacilityLayout.facilityLayer(p, k)) continue;
             FacilityLayout.FacSite s = FacilityLayout.siteAt(p, seed, k, cx, cz);

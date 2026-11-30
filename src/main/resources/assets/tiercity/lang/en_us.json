@@ -88,6 +88,8 @@
   "tiercity.camera.full": "The film is full. Sneak + right-click to delete photos.",
   "tiercity.camera.no_paper": "You need paper to print.",
   "entity.tiercity.improved_fish": "Fih",
+  "entity.tiercity.construction_machine": "Construction machine",
+  "tiercity.site.construction": "Construction site",
   "item.tiercity.improved_fish": "Fih",
   "item.tiercity.cooked_improved_fish": "Cooked Fih",
   "item.tiercity.improved_fish_bucket": "Bucket of Fih",

@@ -361,6 +361,7 @@ final class DistrictLayout {
     static final class Lot {
         int district, bx0, bz0, nbx, nbz;
         Building[] buildings = new Building[0];
+        Works[] works = new Works[0];
         Alley[] alleys;
         java.util.ArrayList<Landmarks.Piece>[] buckets;
 
@@ -429,6 +430,7 @@ final class DistrictLayout {
         java.util.SplittableRandom rng;
         java.util.ArrayList<int[]> plots = new java.util.ArrayList<>();
         java.util.ArrayList<Alley> alleys = new java.util.ArrayList<>();
+        java.util.ArrayList<Works> works = new java.util.ArrayList<>();
     }
 
     private static Lot buildLot(CityLayout.Params p, long seed, int k, int ix, int jz) {
@@ -474,6 +476,7 @@ final class DistrictLayout {
             makePlot(c, lot, pl, pi, warped, pieces, list);
         }
         lot.buildings = list.toArray(new Building[0]);
+        lot.works = c.works.toArray(new Works[0]);
         pieces.addAll(c.alleys);
         lot.index(pieces, lx0 - 2, lz0 - 2, lx1 + 2, lz1 + 2);
         for (Alley al : c.alleys) furnishAlley(c, lot, al);
@@ -565,6 +568,7 @@ final class DistrictLayout {
         int w = x1 - x0 + 1, d = z1 - z0 + 1;
         if (w < 8 || d < 8) return;
         if (blockedRect(c, x0, z0, x1, z1, warped)) return;
+        if (works(c, r, x0, z0, x1, z1, pi, pieces)) return;              // 드물게 공사 현장
 
         int dist = district(p, seed, c.k, (x0 + x1) / 2, (z0 + z1) / 2);
         double chance;
@@ -771,6 +775,161 @@ final class DistrictLayout {
             int f = r.nextDouble() < 0.8 ? face : r.nextInt(4);
             pieces.add(new Landmarks.Statue(sx, sz, l.top() + 1, h, big ? 2 : 1, f, broken));
         }
+    }
+
+    // ---------------- 공사 현장 ----------------
+    /** 부지 하나가 공사 현장이 될 확률(긴 변 30, 짧은 변 19 이상인 부지 중에서). */
+    static final double WORKS_CHANCE = 0.005;
+    /** 작업 벽 높이(단). */
+    static final int WORKS_H = 9;
+    private static final BlockState WK_FILL = Blocks.COBBLESTONE.defaultBlockState();
+    private static final BlockState WK_DIRT = Blocks.COARSE_DIRT.defaultBlockState();
+    private static final BlockState WK_GRAVEL = Blocks.GRAVEL.defaultBlockState();
+    private static final BlockState WK_RUT = Blocks.PACKED_MUD.defaultBlockState();
+    private static final BlockState WK_FOUND = Blocks.POLISHED_ANDESITE.defaultBlockState();
+    private static final BlockState WK_COL = Blocks.GRAY_CONCRETE.defaultBlockState();
+    static final BlockState WK_WALL = Blocks.LIGHT_GRAY_CONCRETE.defaultBlockState();
+    private static final BlockState WK_SLAB = Blocks.SMOOTH_STONE.defaultBlockState();
+    private static final BlockState WK_REBAR = Blocks.IRON_BARS.defaultBlockState();
+
+    /**
+     * 공사 현장(1·2층, 드묾): 아직 움직이는 거대 건설 기계(ConstructionMachine 엔티티, 생성 때 하나 놓임)가 아주 느리게 벽을 쌓고 있는 터.
+     * 고른 땅 위에 기초판, 기둥 격자(위로 철근), 1층 바닥판, 군데군데 부어 둔 2층 바닥판, 쌓다 만 바깥벽,
+     * 기계가 쌓는 작업 벽(처음엔 몇 단만), 기계가 다니는 길(바퀴 자국), 자재 더미, 쇠창살 울타리(길 양끝은 열림)와 투광등.
+     * a = 기계가 다니는 방향(긴 변), b = 가로 방향. 건물은 b의 한쪽, 작업 벽(b = wb)에서 sgn 쪽으로 6칸이 기계의 길(laneB).
+     */
+    static final class Works extends Landmarks.Piece {
+        boolean alongX;
+        int A0, A1, B0, B1;            // 부지(a, b 좌표)
+        int a0, a1, wb, farB, laneB, sgn;
+        int base, H, courses, partial, id;
+
+        int a(int x, int z) { return alongX ? x : z; }
+        int b(int x, int z) { return alongX ? z : x; }
+        int wx(int a, int b) { return alongX ? a : b; }
+        int wz(int a, int b) { return alongX ? b : a; }
+
+        /** 기계가 처음 서는 자리(월드 x, z): 작업 벽 시작 쪽 끝, 길 가운데. */
+        int spawnX() { return wx(a0, laneB); }
+        int spawnZ() { return wz(a0, laneB); }
+
+        @Override int floorAt(int x, int z) { return base; }
+        @Override public int maxY() { return base + H + 3; }
+        @Override public BlockState block(long seed, int x, int y, int z, int deckTop) { return worksBlock(seed, this, x, y, z, deckTop); }
+    }
+
+    private static boolean works(Ctx c, java.util.SplittableRandom r, int x0, int z0, int x1, int z1, int pi,
+                                 java.util.List<Landmarks.Piece> pieces) {
+        if (c.k != 0 && !c.city) return false;
+        int w = x1 - x0 + 1, d = z1 - z0 + 1;
+        boolean ax = w >= d;
+        int len = ax ? w : d, wid = ax ? d : w;
+        if (len < 30 || wid < 19) return false;
+        if (CityLayout.hash01(c.seed, c.ix * 977 + pi, c.jz, 846 + c.k) >= WORKS_CHANCE) return false;
+        int med = medianTop(c.p, c.seed, c.k, x0, z0, x1, z1);
+        if (med == Integer.MIN_VALUE) return false;
+        for (int x = x0; x <= x1; x++) {                                    // 판 구멍 위에는 짓지 않음
+            for (int z = z0; z <= z1; z++) if (CityLayout.baseLayer(c.p, c.seed, c.k, x, z) == null) return false;
+        }
+        Works s = new Works();
+        s.x0 = x0; s.z0 = z0; s.x1 = x1; s.z1 = z1;
+        s.alongX = ax;
+        s.A0 = ax ? x0 : z0; s.A1 = ax ? x1 : z1; s.B0 = ax ? z0 : x0; s.B1 = ax ? z1 : x1;
+        int L = Math.min(26, len - 8);
+        s.a0 = s.A0 + (len - L) / 2;
+        s.a1 = s.a0 + L - 1;
+        int bd = Math.min(12, wid - 11);
+        s.sgn = r.nextBoolean() ? 1 : -1;                                // 건물이 b 작은 쪽(+1)이나 큰 쪽(-1)
+        s.farB = s.sgn > 0 ? s.B0 + 2 : s.B1 - 2;
+        s.wb = s.farB + s.sgn * (bd - 1);
+        s.laneB = s.wb + 6 * s.sgn;
+        s.H = WORKS_H;
+        s.base = med + 1;
+        if (s.base + s.H + 14 >= ceilingFor(c.p, c.seed, c.k, x0, z0, x1, z1)) return false;
+        s.courses = 1 + r.nextInt(3);
+        s.partial = r.nextInt(L);
+        s.id = (int) (CityLayout.hash01(c.seed, c.ix * 977 + pi, c.jz, 847 + c.k) * Integer.MAX_VALUE);
+        pieces.add(s);
+        c.works.add(s);
+        return true;
+    }
+
+    private static BlockState worksBlock(long seed, Works s, int x, int y, int z, int deckTop) {
+        if (!s.contains(x, z) || y <= deckTop) return null;
+        if (y < s.base) return WK_FILL;
+        int a = s.a(x, z), b = s.b(x, z), rel = y - s.base;
+        boolean inB = s.sgn > 0 ? (b >= s.farB && b <= s.wb) : (b <= s.farB && b >= s.wb);
+        boolean bld = inB && a >= s.a0 && a <= s.a1;
+        int lb = Math.abs(b - s.laneB);
+        boolean lane = lb <= 3 && a >= s.a0 - 4 && a <= s.a1 + 4;
+        boolean pole = (a == s.A0 + 1 || a == s.A1 - 1) && b == s.farB - s.sgn;
+        boolean yard = !bld && !lane && !pole && a >= s.A0 + 2 && a <= s.A1 - 2 && b >= s.B0 + 2 && b <= s.B1 - 2
+                && (a <= s.a0 - 5 || a >= s.a1 + 5 || (s.sgn > 0 ? b >= s.laneB + 4 : b <= s.laneB - 4));
+        if (rel == 0) {
+            if (bld) return WK_FOUND;
+            if (lane) return lb == 2 ? WK_RUT : WK_DIRT;                      // 궤도 자국 두 줄
+            return CityLayout.hash01(seed, x, z, 850) < 0.3 ? WK_GRAVEL : WK_DIRT;
+        }
+        // 울타리(길 양끝 출입구는 열림)
+        boolean edgeA = a == s.A0 || a == s.A1, edgeB = b == s.B0 || b == s.B1;
+        if (edgeA || edgeB) {
+            if (rel > 2 || (edgeA && lb <= 3)) return null;
+            if (edgeA && edgeB) return WK_REBAR;
+            return Fixtures.bars(edgeB == s.alongX ? 0 : 1);
+        }
+        if (pole) {                                                           // 투광등(건물을 비춤)
+            if (rel <= 7) return Fixtures.pole();
+            return rel == 8 ? Fixtures.floodLight(true) : null;
+        }
+        if (bld) {
+            int da = a - s.a0, db = Math.abs(b - s.wb), depth = Math.abs(s.farB - s.wb);
+            boolean colA = da % 4 == 0 || a == s.a1, colB = db % 4 == 0 || db == depth;
+            if (colA && colB) {                                               // 기둥 + 철근
+                if (rel <= s.H) return WK_COL;
+                return rel <= s.H + 2 && CityLayout.hash01(seed, x, z, 851) < 0.8 ? WK_REBAR : null;
+            }
+            if (db == 0) {                                                    // 작업 벽: 처음엔 몇 단만(나머지는 기계가 쌓음)
+                int course = rel - 1;
+                return rel <= s.H && (course < s.courses || (course == s.courses && da < s.partial)) ? WK_WALL : null;
+            }
+            boolean perim = db == depth || a == s.a0 || a == s.a1;
+            if (rel == 4) return WK_SLAB;                                     // 1층 바닥판(2층 바닥)
+            if (perim) {                                                      // 쌓다 만 바깥벽: 기둥 사이 칸마다 높이, 위는 들쭉날쭉
+                int seg = (a == s.a0 || a == s.a1) ? db / 4 + (a == s.a0 ? 100 : 200) : da / 4;
+                int hs = 1 + CityLayout.rand(seed, s.id, seg, 852, 6);
+                int hh = hs + CityLayout.rand(seed, x, z, 853, 3) - 1;
+                return rel <= hh ? WK_WALL : null;
+            }
+            if (rel == 8 && CityLayout.hash01(seed, s.id + da / 4, db / 4, 854) < 0.5) return WK_SLAB;   // 2층 바닥판은 칸마다 반쯤만
+            return null;
+        }
+        if (yard) {                                                           // 자재 더미: 2x2 묶음, 높이 1~3, 가끔 통
+            int ga = Math.floorDiv(a, 2), gb = Math.floorDiv(b, 2);
+            double h = CityLayout.hash01(seed, ga, gb, 855 + s.id % 97);
+            if (h < 0.05 && rel == 1 && Math.floorMod(a, 2) == 0 && Math.floorMod(b, 2) == 0) return Fixtures.barrel();
+            if (h < 0.38 && rel <= 1 + CityLayout.rand(seed, ga, gb, 856, 3)) return WK_WALL;
+        }
+        return null;
+    }
+
+    /** (x, z) 둘레 구획(3x3)의 공사 현장들. */
+    static java.util.List<Works> worksNear(CityLayout.Params p, long seed, int k, int x, int z) {
+        java.util.ArrayList<Works> out = new java.util.ArrayList<>();
+        if ((k != 0 && !Landmarks.cityLayer(p, k)) || isFinalLayer(p, k)) return out;
+        int[] u = warp(p, seed, k, x, z);
+        int ix = cellX(seed, k, u[0]), jz = cellZ(seed, k, u[1]);
+        for (int a = -1; a <= 1; a++) {
+            for (int b = -1; b <= 1; b++) {
+                for (Works w : lot(p, seed, k, ix + a, jz + b).works) if (!out.contains(w)) out.add(w);
+            }
+        }
+        return out;
+    }
+
+    /** 구획 (ix, jz)의 공사 현장(가장 가까운 것 찾기용). */
+    static Works[] worksInLot(CityLayout.Params p, long seed, int k, int ix, int jz) {
+        if ((k != 0 && !Landmarks.cityLayer(p, k)) || isFinalLayer(p, k)) return new Works[0];
+        return lot(p, seed, k, ix, jz).works;
     }
 
     // ---------------- 골목 설치물: 가로지르는 배관, 벽을 따라가는 배관, 건물 사이 다리, 가로등 ----------------

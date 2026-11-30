@@ -29,5 +29,6 @@ public final class TierCityClientSetup {
     public static void renderers(EntityRenderersEvent.RegisterRenderers event) {
         event.registerEntityRenderer(TierCityMod.HALFTRACK.get(), HalftrackRenderer::new);
         event.registerEntityRenderer(TierCityMod.FISH.get(), ImprovedFishRenderer::new);
+        event.registerEntityRenderer(TierCityMod.MACHINE.get(), MachineRenderer::new);
     }
 }

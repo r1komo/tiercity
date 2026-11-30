@@ -4,7 +4,7 @@ plugins {
     id 'net.minecraftforge.gradle' version '[6.0.16,6.2)'
 }
 
-version = '0.62.0'
+version = '0.63.0'
 group = 'com.example.tiercity'
 base { archivesName = 'tiercity' }
 
@@ -24,7 +24,9 @@ minecraft {
         client { }
         server { args '--nogui' }
         // 모드 로딩 확인용(창 없음, EULA 불필요): gradlew.bat runGameTestServer
-        gameTestServer { }
+        gameTestServer {
+            property 'forge.enabledGameTestNamespaces', 'tiercity'
+        }
     }
 }
 

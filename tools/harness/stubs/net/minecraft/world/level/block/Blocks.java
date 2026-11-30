@@ -56,4 +56,7 @@ public class Blocks {
   public static final Block SKELETON_SKULL=new Block("SKELETON_SKULL");
   public static final Block WAXED_CUT_COPPER=new Block("WAXED_CUT_COPPER");
   public static final Block WAXED_OXIDIZED_COPPER=new Block("WAXED_OXIDIZED_COPPER");
+  public static final Block COARSE_DIRT=new Block("COARSE_DIRT");
+  public static final Block GRAVEL=new Block("GRAVEL");
+  public static final Block PACKED_MUD=new Block("PACKED_MUD");
 }

@@ -123,6 +123,11 @@ final class Fixtures {
 
     static BlockState rail(int axis) { BlockState[] a = rail; return a != null ? a[axis] : Blocks.RAIL.defaultBlockState(); }
 
+    /** 울타리 쇠창살: [0] x 방향으로 이어짐(동서), [1] z 방향(남북). 비어 있으면 기본 쇠창살(기둥만). */
+    static volatile BlockState[] bars = null;
+
+    static BlockState bars(int axis) { BlockState[] a = bars; return a != null ? a[axis] : Blocks.IRON_BARS.defaultBlockState(); }
+
     /** 오르막 철로: [0] 동(+x)으로 오름, [1] 서(-x), [2] 남(+z), [3] 북(-z). */
     static volatile BlockState[] railUp = null;
 

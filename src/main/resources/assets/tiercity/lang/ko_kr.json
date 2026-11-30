@@ -88,6 +88,8 @@
   "tiercity.camera.full": "필름이 다 찼다. 웅크려 우클릭해서 사진을 지우자.",
   "tiercity.camera.no_paper": "인화하려면 종이가 필요하다.",
   "entity.tiercity.improved_fish": "Fih",
+  "entity.tiercity.construction_machine": "건설 기계",
+  "tiercity.site.construction": "공사 현장",
   "item.tiercity.improved_fish": "Fih",
   "item.tiercity.cooked_improved_fish": "구운 Fih",
   "item.tiercity.improved_fish_bucket": "Fih 양동이",

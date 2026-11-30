@@ -521,6 +521,79 @@ def drip_leaf(seed):
     return finish(x, 2600, 0.06)
 
 
+# ---------------- 건설 기계 ----------------
+def machine_hum():
+    """구동음(고리 6초): 50Hz 전동기와 배음, 유압 펌프의 작은 울림, 낮은 덜덜거림. 높은 소리는 1kHz 위를 깎음."""
+    L, F = 6 * SR, SR
+    n = L + F
+    t = [i / SR for i in range(n)]
+    x = [0.0] * n
+    for f, a in ((50, 1.0), (100, 0.6), (150, 0.3), (200, 0.15), (300, 0.06)):
+        for i in range(n):
+            x[i] += a * math.sin(TAU * f * t[i])
+    mod = [1 + 0.15 * math.sin(TAU * 0.5 * t[i]) + 0.05 * math.sin(TAU * 3.0 * t[i]) for i in range(n)]
+    x = [x[i] * mod[i] for i in range(n)]
+    pump = [0.05 * math.sin(TAU * 375 * t[i]) * (0.6 + 0.4 * math.sin(TAU * 1.5 * t[i])) for i in range(n)]
+    rum = normalize(lowpass(lowpass(brown(n, 41), 180), 180), 0.5)
+    band = gain(biquad_bp(white(n, 42), 420, 0.8), 0.12)
+    y = lowpass(mix(gain(x, 0.3), pump, rum, band), 1000)
+    return normalize(loop(y, L), 0.55)
+
+
+def machine_tread():
+    """궤도 덜컹임(고리 4초): 0.2초마다 마디가 부딪는 둔한 쇠 소리(양쪽 궤도가 엇갈림) + 구르는 낮은 소리."""
+    L, F = 4 * SR, SR
+    n = L + F
+    r = random.Random(43)
+    x = [0.0] * n
+    t = 0.0
+    k = 0
+    while t < n / SR:
+        hit = zeros(0.15)
+        for f, a, tau in ((r.uniform(170, 200), 1.0, 0.05), (r.uniform(390, 430), 0.5, 0.035), (r.uniform(660, 720), 0.2, 0.02)):
+            add_at(hit, mode(f, a, tau, 0.15, r.random() * TAU), 0)
+        add_at(hit, lowpass(burst(r, 500, 0.003, 0.7, 0.02), 900), 0, 1.5)
+        add_at(x, hit, int(t * SR), (1.0 if k % 2 == 0 else 0.7) * r.uniform(0.8, 1.0))
+        t += 0.1 + r.uniform(-0.008, 0.008)
+        k += 1
+    roll = normalize(lowpass(lowpass(brown(n, 44), 150), 150), 0.6)
+    y = lowpass(mix(x, roll), 1500)
+    y = reverb(y, wet=0.15, size=0.8, fb=0.7, damp=0.5, tail=0.0)[:n]
+    return normalize(loop(y, L), 0.6)
+
+
+def machine_grab(seed):
+    """집게가 블록을 무는 소리: 유압 '쉬-' 다음 둔한 '철컥'."""
+    r = random.Random(seed)
+    x = zeros(0.9)
+    hs = int(0.28 * SR)
+    hiss = lowpass(biquad_bp(white(hs, seed), r.uniform(800, 1000), 0.7), 1800)
+    add_at(x, [v * math.sin(math.pi * i / hs) ** 0.7 for i, v in enumerate(hiss)], 0, 0.35)
+    at = int(0.3 * SR)
+    for f, a, tau in ((r.uniform(115, 130), 1.0, 0.09), (r.uniform(250, 280), 0.6, 0.06), (r.uniform(520, 560), 0.25, 0.03)):
+        add_at(x, mode(f, a, tau, 0.4, r.random() * TAU), at)
+    add_at(x, lowpass(burst(r, 600, 0.004, 0.7, 0.03), 1000), at, 2.0)
+    return finish(x, 1800, 0.12, 0.8, 0.4)
+
+
+def machine_place(seed):
+    """콘크리트 블록을 내려놓는 소리: 묵직한 '쿵'과 짧게 긁히는 소리, 작은 부스러기."""
+    r = random.Random(seed)
+    x = zeros(0.8)
+    th = lowpass(lowpass(white(int(0.06 * SR), seed), 280), 280)
+    add_at(x, [v * math.exp(-i / (0.02 * SR)) for i, v in enumerate(th)], 0, 3.0)
+    add_at(x, mode(r.uniform(62, 78), 0.8, 0.12, 0.5), 0)
+    add_at(x, mode(r.uniform(140, 170), 0.3, 0.05, 0.3), 0)
+    sc = int(0.16 * SR)
+    scrape = lowpass(biquad_bp(white(sc, seed + 1), 650, 0.6), 1500)
+    add_at(x, [v * math.exp(-i / (0.05 * SR)) for i, v in enumerate(scrape)], int(0.01 * SR), 0.35)
+    tt = 0.03
+    for i in range(r.randint(3, 6)):
+        add_at(x, burst(r, r.uniform(900, 1600), 0.0006, 1.0, 0.006), int(tt * SR), r.uniform(0.05, 0.15))
+        tt += r.uniform(0.02, 0.06)
+    return finish(x, 1600, 0.15, 0.85, 0.5)
+
+
 def ruins_collapse(seed):
     r = random.Random(seed)
     sec = 3.5
@@ -558,6 +631,10 @@ EVENTS = {
     "rain.drip_puddle": (["drip_puddle_%d" % i for i in range(6)], 12),
     "rain.drip_wood": (["drip_wood_%d" % i for i in range(3)], 12),
     "rain.drip_leaf": (["drip_leaf_%d" % i for i in range(4)], 10),
+    "machine.hum": (["machine_hum"], 32),
+    "machine.tread": (["machine_tread"], 24),
+    "machine.grab": (["machine_grab_%d" % i for i in range(2)], 24),
+    "machine.place": (["machine_place_%d" % i for i in range(3)], 32),
     "summit.wind": (["summit_wind"], None),
     "ruins.collapse": (["ruins_collapse_%d" % i for i in range(2)], 64),
 }
@@ -594,8 +671,12 @@ def main():
     job("rain_near_light", rain_near, False)
     job("rain_near_shower", rain_near, True)
     job("rain_roof", rain_roof)
-    for name, f in (("drip_soft", drip_soft), ("drip_puddle", drip_puddle), ("drip_wood", drip_wood), ("drip_leaf", drip_leaf)):
-        for i in range(len(EVENTS["rain." + name][0])):
+    job("machine_hum", machine_hum)
+    job("machine_tread", machine_tread)
+    for name, f in (("drip_soft", drip_soft), ("drip_puddle", drip_puddle), ("drip_wood", drip_wood), ("drip_leaf", drip_leaf),
+                    ("machine_grab", machine_grab), ("machine_place", machine_place)):
+        ev = name.replace("_", ".", 1) if name.startswith("machine") else "rain." + name
+        for i in range(len(EVENTS[ev][0])):
             job("%s_%d" % (name, i), f, 700 + sum(map(ord, name)) * 3 + i)
     sj = {}
     for ev, (files, att) in EVENTS.items():

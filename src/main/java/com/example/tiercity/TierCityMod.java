@@ -64,6 +64,10 @@ public class TierCityMod {
     public static final RegistryObject<EntityType<ImprovedFish>> FISH = ENTITIES.register("improved_fish",
             () -> EntityType.Builder.<ImprovedFish>of(ImprovedFish::new, MobCategory.WATER_AMBIENT).sized(0.7F, 0.4F).clientTrackingRange(4)
                     .build(MODID + ":improved_fish"));
+    /** 아직 움직이는 거대 건설 기계(공사 현장마다 하나). */
+    public static final RegistryObject<EntityType<ConstructionMachine>> MACHINE = ENTITIES.register("construction_machine",
+            () -> EntityType.Builder.<ConstructionMachine>of(ConstructionMachine::new, MobCategory.MISC).sized(5.0F, 3.0F)
+                    .clientTrackingRange(10).updateInterval(2).fireImmune().build(MODID + ":construction_machine"));
     public static final RegistryObject<Item> RAW_FISH = ITEMS.register("improved_fish", () -> new Item(new Item.Properties()
             .food(new FoodProperties.Builder().nutrition(4).saturationMod(0.1F).build())));
     public static final RegistryObject<Item> COOKED_FISH = ITEMS.register("cooked_improved_fish", () -> new Item(new Item.Properties()
@@ -102,6 +106,10 @@ public class TierCityMod {
     public static final RegistryObject<net.minecraft.sounds.SoundEvent> SND_RAIN_DRIP_PUDDLE = sound("rain.drip_puddle");
     public static final RegistryObject<net.minecraft.sounds.SoundEvent> SND_RAIN_DRIP_WOOD = sound("rain.drip_wood");
     public static final RegistryObject<net.minecraft.sounds.SoundEvent> SND_RAIN_DRIP_LEAF = sound("rain.drip_leaf");
+    public static final RegistryObject<net.minecraft.sounds.SoundEvent> SND_MACHINE_HUM = sound("machine.hum");
+    public static final RegistryObject<net.minecraft.sounds.SoundEvent> SND_MACHINE_TREAD = sound("machine.tread");
+    public static final RegistryObject<net.minecraft.sounds.SoundEvent> SND_MACHINE_GRAB = sound("machine.grab");
+    public static final RegistryObject<net.minecraft.sounds.SoundEvent> SND_MACHINE_PLACE = sound("machine.place");
 
     private static RegistryObject<net.minecraft.sounds.SoundEvent> sound(String name) {
         return SOUNDS.register(name, () -> net.minecraft.sounds.SoundEvent.createVariableRangeEvent(new net.minecraft.resources.ResourceLocation(MODID, name)));
@@ -323,6 +331,10 @@ public class TierCityMod {
                 Blocks.RAIL.defaultBlockState().setValue(RailBlock.SHAPE, RailShape.ASCENDING_WEST),
                 Blocks.RAIL.defaultBlockState().setValue(RailBlock.SHAPE, RailShape.ASCENDING_SOUTH),
                 Blocks.RAIL.defaultBlockState().setValue(RailBlock.SHAPE, RailShape.ASCENDING_NORTH)};
+        BlockState bar = Blocks.IRON_BARS.defaultBlockState();
+        Fixtures.bars = new BlockState[]{
+                bar.setValue(net.minecraft.world.level.block.IronBarsBlock.EAST, true).setValue(net.minecraft.world.level.block.IronBarsBlock.WEST, true),
+                bar.setValue(net.minecraft.world.level.block.IronBarsBlock.NORTH, true).setValue(net.minecraft.world.level.block.IronBarsBlock.SOUTH, true)};
         // 조명
         Fixtures.streetLamp = lit(STREET_LAMP.get());
         Fixtures.floodLight = lit(FLOOD_LIGHT.get());

@@ -35,7 +35,54 @@ public final class TierCityCommands {
                         .then(Commands.literal("museum").executes(ctx -> locate(ctx.getSource(), true, FacilityLayout.MUSEUM, "museum")))
                         .then(Commands.literal("aquarium").executes(ctx -> locate(ctx.getSource(), true, FacilityLayout.AQUARIUM, "aquarium")))
                         .then(Commands.literal("submarine").executes(ctx -> locate(ctx.getSource(), true, FacilityLayout.DOCK, "submarine")))
-                        .then(Commands.literal("core").executes(ctx -> locate(ctx.getSource(), true, FacilityLayout.CORE, "core")))));
+                        .then(Commands.literal("core").executes(ctx -> locate(ctx.getSource(), true, FacilityLayout.CORE, "core")))
+                        .then(Commands.literal("construction").executes(ctx -> locateWorks(ctx.getSource())))));
+    }
+
+    /** 가장 가까운 공사 현장(1·2층; 1·2층에 있으면 그 층만). 기계가 다니는 길 끝으로 이동. */
+    private static int locateWorks(CommandSourceStack source) {
+        ServerLevel level = source.getLevel();
+        if (!(level.getChunkSource().getGenerator() instanceof LayeredCityChunkGenerator)) {
+            source.sendFailure(Component.translatable("message.tiercity.not_city"));
+            return 0;
+        }
+        long seed = LayeredCityChunkGenerator.layoutSeed(level.getChunkSource().randomState());
+        CityLayout.Params params = TierCityConfig.params();
+        Component name = Component.translatable("tiercity.site.construction");
+        Vec3 pos = source.getPosition();
+        int here = LayeredCityChunkGenerator.layerAt(pos.y);
+        int[] layers = here == 0 || (here == 1 && Landmarks.cityLayer(params, 1)) ? new int[]{here} : new int[]{0, 1};
+        int bx = 0, by = 0, bz = 0;
+        double bestD = Double.MAX_VALUE;
+        for (int k : layers) {
+            if (k != 0 && !Landmarks.cityLayer(params, k)) continue;
+            int ci = DistrictLayout.cellX(seed, k, (int) Math.floor(pos.x)), cj = DistrictLayout.cellZ(seed, k, (int) Math.floor(pos.z));
+            for (int r = 0; r <= 10; r++) {
+                for (int i = ci - r; i <= ci + r; i++) {
+                    for (int j = cj - r; j <= cj + r; j++) {
+                        if (Math.max(Math.abs(i - ci), Math.abs(j - cj)) != r) continue;
+                        for (DistrictLayout.Works w : DistrictLayout.worksInLot(params, seed, k, i, j)) {
+                            int a = Math.max(w.A0 + 1, w.a0 - 5);
+                            int sx = w.wx(a, w.laneB), sz = w.wz(a, w.laneB);
+                            double d = Math.hypot(sx - pos.x, sz - pos.z);
+                            if (d < bestD) { bestD = d; bx = sx; by = w.base + 1; bz = sz; }
+                        }
+                    }
+                }
+                if (bestD < Double.MAX_VALUE && (r - 1) * DistrictLayout.ROAD_SPACING > bestD) break;
+            }
+        }
+        if (bestD == Double.MAX_VALUE) {
+            source.sendFailure(Component.translatable("message.tiercity.site_not_found", name));
+            return 0;
+        }
+        final int fx = bx, fy = by, fz = bz, dist = (int) Math.round(bestD);
+        String tp = "/tp @s " + fx + " " + fy + " " + fz;
+        source.sendSuccess(() -> Component.translatable("message.tiercity.site_found", name, fx, fy, fz, dist)
+                .withStyle(st -> st.withColor(ChatFormatting.GREEN)
+                        .withClickEvent(new ClickEvent(ClickEvent.Action.SUGGEST_COMMAND, tp))
+                        .withHoverEvent(new HoverEvent(HoverEvent.Action.SHOW_TEXT, Component.literal(tp)))), false);
+        return 1;
     }
 
     /** (x, z)의 k층에서 서 있을 수 있는 높이(장식·돌무더기·눈 포함). 판이 없으면 fallback. */
