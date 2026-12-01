@@ -470,6 +470,19 @@ final class DistrictLayout {
         c.base = maxTop + 1;
         c.ceil = ceilingFor(p, seed, k, lx0, lz0, lx1, lz1);
 
+        // 1층 쇠기둥 숲: 구획 전체가 하나의 숲(골목·건물 없음). 랜드마크·위층 받침 원기둥과 겹치면 보통 구획으로
+        if (city && cityZone(seed, (lx0 + lx1) / 2, (lz0 + lz1) / 2) == Z_FOREST
+                && !Landmarks.overlapsSite(p, seed, k, lx0, lz0, lx1, lz1, 10) && !CityLayout.supportOverlaps(p, seed, k + 1, lx0, lz0, lx1, lz1, 4)) {
+            int med = medianTop(p, seed, k, lx0, lz0, lx1, lz1);
+            PoleForest pf = PoleForest.make(lx0, lz0, lx1, lz1, med != Integer.MIN_VALUE ? med + 1 : c.base);
+            java.util.ArrayList<Landmarks.Piece> one = new java.util.ArrayList<>();
+            one.add(pf);
+            lot.buildings = new Building[0];
+            lot.works = new Works[0];
+            lot.index(one, lx0 - 2, lz0 - 2, lx1 + 2, lz1 + 2);
+            lot.alleys = new Alley[0];
+            return lot;
+        }
         split(c, lx0, lz0, lx1, lz1, 0);
 
         java.util.ArrayList<Landmarks.Piece> pieces = new java.util.ArrayList<>();
@@ -576,6 +589,17 @@ final class DistrictLayout {
         if (w < 8 || d < 8) return;
         if (blockedRect(c, x0, z0, x1, z1, warped)) return;
         if (works(c, r, x0, z0, x1, z1, pi, pieces)) return;              // 드물게 공사 현장
+        if (c.city) {                                                     // 1층 구역: 외기둥 위 아파트(원작 5화), 쇠기둥 숲(5~6화)
+            int zone = cityZone(seed, (x0 + x1) / 2, (z0 + z1) / 2);
+            if (zone != Z_NORMAL) {
+                int med = medianTop(p, seed, c.k, x0, z0, x1, z1);
+                int base = med != Integer.MIN_VALUE ? med + 1 : c.base;
+                Landmarks.Piece pc = zone == Z_FOREST ? PoleForest.make(x0, z0, x1, z1, base)
+                        : StiltHouses.make(r, x0, z0, x1, z1, base, Math.min(c.ceil, ceilingFor(p, seed, c.k, x0, z0, x1, z1)));
+                if (pc != null) pieces.add(pc);
+                return;
+            }
+        }
         if (!c.city && w >= 30 && d >= 30 && r.nextDouble() < FUEL_CHANCE
                 && slabCity(p, seed, c.k, (x0 + x1) / 2, (z0 + z1) / 2)) {   // 드물게 급유탑(원작 3화)
             FuelTower ft = new FuelTower();
@@ -1729,6 +1753,145 @@ final class DistrictLayout {
         private static double angDiff(double a, double b) {
             double d = Math.abs(a - b) % (2 * Math.PI);
             return d > Math.PI ? 2 * Math.PI - d : d;
+        }
+    }
+
+    // ---------------- 1층 구역: 외기둥 위 아파트, 쇠기둥 숲(v0.74) ----------------
+    static final int Z_NORMAL = 0, Z_STILT = 1, Z_FOREST = 2;
+
+    /** 1층 특별 구역(아주 낮은 주파수 잡음): 약 9%는 외기둥 위 아파트 구역, 약 9%는 쇠기둥 숲. */
+    static int cityZone(long seed, int x, int z) {
+        double n = CityLayout.noise(seed, x, z, 700.0, 830) * 0.8 + CityLayout.noise(seed, x, z, 180.0, 831) * 0.2;
+        if (n > 0.74) return Z_STILT;
+        if (n < 0.24) return Z_FOREST;
+        return Z_NORMAL;
+    }
+
+    private static final BlockState ST_POLE = Blocks.POLISHED_ANDESITE.defaultBlockState();
+    private static final BlockState PF_POLE = Blocks.POLISHED_DEEPSLATE.defaultBlockState();
+    private static final BlockState PF_BAND = Blocks.POLISHED_BLACKSTONE.defaultBlockState();
+
+    /**
+     * 외기둥 위 아파트(원작 5화 '住居': 가는 쇠기둥 하나 위에 높이가 제각각인 아파트 덩어리가 올라앉은 구역, 설정자료의 高床式住居).
+     * 부지를 14칸 칸으로 나눠 칸마다 75%로 집 하나: 가는 기둥(작은 집 1칸, 큰 집 +자 5칸)이 판에서 집 바닥(18~60칸 위)까지, 기둥 머리에 받침,
+     * 집은 7~11칸 상자 3~6층(층 4칸), 작은 창 줄과 깨진 창, 옥상 난간, 몇 채는 한 귀퉁이가 무너짐. 모양은 장면을 보고 지어냄.
+     */
+    static final class StiltHouses extends Landmarks.Piece {
+        int base, top;
+        int[][] h;   // {px, pz, hx0, hz0, hx1, hz1, hb, floors, big, broken, id}
+
+        static StiltHouses make(java.util.SplittableRandom r, int x0, int z0, int x1, int z1, int base, int ceil) {
+            java.util.ArrayList<int[]> list = new java.util.ArrayList<>();
+            int top = base;
+            for (int gx = x0 + 1; gx + 12 <= x1; gx += 14) for (int gz = z0 + 1; gz + 12 <= z1; gz += 14) {
+                if (r.nextDouble() >= 0.75) continue;
+                int sw = 7 + r.nextInt(5), sd = 7 + r.nextInt(5);
+                int hx0 = gx + r.nextInt(Math.max(1, 13 - sw)), hz0 = gz + r.nextInt(Math.max(1, 13 - sd));
+                int floors = 3 + r.nextInt(4), hb = base + 18 + r.nextInt(43);
+                if (hb + floors * 4 + 2 > ceil) hb = ceil - floors * 4 - 2;
+                if (hb < base + 10) continue;
+                int big = sw >= 9 && sd >= 9 ? 1 : 0;
+                list.add(new int[]{hx0 + sw / 2, hz0 + sd / 2, hx0, hz0, hx0 + sw - 1, hz0 + sd - 1, hb, floors, big, r.nextDouble() < 0.25 ? 1 + r.nextInt(4) : 0, r.nextInt(1 << 20)});
+                top = Math.max(top, hb + floors * 4 + 2);
+            }
+            if (list.isEmpty()) return null;
+            StiltHouses s = new StiltHouses();
+            s.x0 = x0; s.z0 = z0; s.x1 = x1; s.z1 = z1; s.base = base; s.top = top;
+            s.h = list.toArray(new int[0][]);
+            return s;
+        }
+
+        @Override
+        public int maxY() { return top; }
+
+        @Override
+        public BlockState block(long seed, int x, int y, int z, int deckTop) {
+            if (y <= deckTop) return null;
+            for (int[] q : h) {
+                int dx = x - q[0], dz = z - q[1], hb = q[6], ht = hb + q[7] * 4;
+                boolean pole = q[8] == 1 ? Math.abs(dx) + Math.abs(dz) <= 1 : dx == 0 && dz == 0;
+                if (pole && y < hb - 2) return ST_POLE;
+                if (y >= hb - 2 && y < hb && Math.abs(dx) + Math.abs(dz) <= (y - (hb - 3)) + (q[8] == 1 ? 1 : 0)) return A_FRAME;   // 기둥 머리 받침
+                if (x < q[2] || x > q[4] || z < q[3] || z > q[5] || y < hb || y > ht + 1) continue;
+                if (q[9] != 0) {                                              // 무너진 귀퉁이
+                    int cx = (q[9] & 1) != 0 ? q[2] : q[4], cz = (q[9] & 2) != 0 ? q[3] : q[5];
+                    if (Math.abs(x - cx) + Math.abs(z - cz) + (ht - y) / 2 < 6) return null;
+                }
+                boolean ex = x == q[2] || x == q[4], ez = z == q[3] || z == q[5];
+                int rel = y - hb;
+                if (y == ht + 1) return ex || ez ? A_FRAME : null;          // 옥상 난간
+                if (rel % 4 == 0) return B_SLAB;
+                if (!ex && !ez) return null;
+                if (ex && ez) return A_FRAME;
+                int along = ex ? z : x;
+                if ((rel % 4 == 2 || rel % 4 == 1) && Math.floorMod(along, 3) == 1) {
+                    return CityLayout.hash01(seed, x * 3 + rel, z, 978 + q[10]) < 0.3 ? null : WINDOW;
+                }
+                return A_WALL;
+            }
+            return null;
+        }
+    }
+
+    /**
+     * 쇠기둥 숲(원작 5~6화: 가늘고 검은 쇠기둥이 숲처럼 빽빽이 선 벌판, 몇은 부러지거나 기울어 있음, 비가 오면 쇠에 빗방울).
+     * 큰길 사이 구획 전체가 하나의 숲(골목·건물 없음). 7칸 격자(±2 흔들림)의 75%에 기둥: 높이 25~110(1칸, 15%는 2x2), 15% 부러진 그루터기(철근),
+     * 12% 기울어짐(꼭대기가 최대 9칸 비껴남), 격자 칸 2%에 쓰러져 누운 기둥. 탑 광장 안은 비움. 굵기·간격·높이는 장면을 보고 지어냄.
+     */
+    static final class PoleForest extends Landmarks.Piece {
+        int base;
+
+        static PoleForest make(int x0, int z0, int x1, int z1, int base) {
+            PoleForest f = new PoleForest();
+            f.x0 = x0; f.z0 = z0; f.x1 = x1; f.z1 = z1; f.base = base;
+            return f;
+        }
+
+        @Override
+        public int maxY() { return base + 112; }
+
+        /** 격자 칸 (gx, gz)의 기둥 {x, z, 높이, 굵음, 꼭대기 비껴남 x, z}(없으면 null). */
+        int[] pole(long seed, int gx, int gz) {
+            if (CityLayout.hash01(seed, gx, gz, 832) >= 0.75) return null;
+            int px = gx * 7 + 3 + CityLayout.rand(seed, gx, gz, 833, 5) - 2, pz = gz * 7 + 3 + CityLayout.rand(seed, gx, gz, 834, 5) - 2;
+            if (px < x0 + 1 || px > x1 - 2 || pz < z0 + 1 || pz > z1 - 2 || nearGrid(px, pz, PLAZA_CLEAR)) return null;
+            double t = CityLayout.hash01(seed, gx, gz, 835);
+            int hgt = t < 0.15 ? 4 + CityLayout.rand(seed, gx, gz, 836, 15) : 25 + CityLayout.rand(seed, gx, gz, 837, 86);
+            int ox = 0, oz = 0;
+            if (t >= 0.15 && t < 0.27) {
+                double ang = CityLayout.hash01(seed, gx, gz, 839) * 2 * Math.PI, off = 4 + 5 * CityLayout.hash01(seed, gx, gz, 840);
+                ox = (int) Math.round(Math.cos(ang) * off); oz = (int) Math.round(Math.sin(ang) * off);
+                if (px + ox < x0 + 1 || px + ox > x1 - 2 || pz + oz < z0 + 1 || pz + oz > z1 - 2) { ox = 0; oz = 0; }
+            }
+            return new int[]{px, pz, hgt, CityLayout.hash01(seed, gx, gz, 838) < 0.15 ? 1 : 0, ox, oz};
+        }
+
+        @Override
+        public BlockState block(long seed, int x, int y, int z, int deckTop) {
+            if (y <= deckTop) return null;
+            int rel = y - base, gx0 = Math.floorDiv(x, 7), gz0 = Math.floorDiv(z, 7);
+            for (int gx = gx0 - 2; gx <= gx0 + 2; gx++) for (int gz = gz0 - 2; gz <= gz0 + 2; gz++) {
+                if ((Math.abs(gx - gx0) > 0 || Math.abs(gz - gz0) > 0) && CityLayout.hash01(seed, gx, gz, 835) >= 0.27) {
+                    if (Math.abs(gx - gx0) > 1 || Math.abs(gz - gz0) > 1) continue;   // 기울지 않은 기둥은 제 칸(±1)만
+                }
+                int[] q = pole(seed, gx, gz);
+                if (q == null || rel > q[2]) continue;
+                double f = q[2] > 0 ? Math.max(0, rel) / (double) q[2] : 0;
+                int px = q[0] + (int) Math.round(q[4] * f), pz = q[1] + (int) Math.round(q[5] * f);
+                int dx = x - px, dz = z - pz;
+                boolean in = q[3] == 1 ? dx >= 0 && dx <= 1 && dz >= 0 && dz <= 1 : dx == 0 && dz == 0;
+                if (!in) continue;
+                if (q[2] < 20 && rel >= q[2] - 2 && CityLayout.hash01(seed, x, z, 841) < 0.5) return CityLayout.rodBlock();   // 부러진 끝
+                return Math.floorMod(rel, 23) == 11 ? PF_BAND : PF_POLE;
+            }
+            if (y == deckTop + 1) {                                            // 쓰러져 누운 기둥(격자 칸 2%, 길이 14~33)
+                for (int gx = gx0 - 5; gx <= gx0; gx++) {
+                    if (CityLayout.hash01(seed, gx, gz0, 842) >= 0.02) continue;
+                    int len = 14 + CityLayout.rand(seed, gx, gz0, 843, 20), fz = gz0 * 7 + 3, fx = gx * 7 + 3;
+                    if (z == fz && x >= fx && x < fx + len && x <= x1 - 2 && fx >= x0 + 1 && !nearGrid(x, z, PLAZA_CLEAR)) return PF_POLE;
+                }
+            }
+            return null;
         }
     }
 
