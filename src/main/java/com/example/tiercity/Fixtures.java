@@ -65,6 +65,11 @@ final class Fixtures {
 
     static BlockState barrel() { BlockState b = barrel; return b != null ? b : Blocks.BARREL.defaultBlockState(); }
 
+    /** 연료통(옆으로 누운 통 = 연료 전리품 `chests/fuel`, 급유탑 둘레). */
+    static volatile BlockState fuelBarrel = null;
+
+    static BlockState fuelBarrel() { BlockState b = fuelBarrel; return b != null ? b : Blocks.BARREL.defaultBlockState(); }
+
     /** 잠수함 가구(방향 0 남, 1 북, 2 동, 3 서 = 정면이 보는 쪽). bunk[위 칸 * 2 + 발 칸][방향]. 비어 있으면 시험용 대체 블록. */
     static volatile BlockState[][] bunk = null;
     static volatile BlockState[] cabinet = null, ammoCrate = null, chair = null, console = null, ladder = null;

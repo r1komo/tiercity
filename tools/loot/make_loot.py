@@ -50,6 +50,9 @@ T = {
         item("tiercity:fuel_can", 3), item("minecraft:gunpowder", 6, 1, 3), item("minecraft:paper", 5, 1, 4),
         item("minecraft:copper_ingot", 3, 1, 2), item("minecraft:iron_nugget", 5, 2, 6), item("minecraft:bowl", 2),
         item("minecraft:dried_kelp", 4, 1, 4), item("minecraft:compass", 1), item("minecraft:clock", 1), note("facility", 3), EMPTY | {"weight": 10}]),
+    # 급유탑 둘레의 누운 연료통(원작 3화의 급유소): 연료통이 거의 확실히
+    "fuel": table((1, 2), [
+        item("tiercity:fuel_can", 12, 1, 2), item("tiercity:ration", 1), item("minecraft:iron_nugget", 2, 1, 4), EMPTY | {"weight": 3}]),
     # 맨 위층: 거의 아무것도 없다
     "summit": table((1, 2), [
         item("tiercity:ration", 4), item("minecraft:snowball", 6, 2, 8), item("minecraft:paper", 3, 1, 2),

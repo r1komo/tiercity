@@ -4,6 +4,7 @@ import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import net.minecraft.Util;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.WorldGenRegion;
@@ -15,6 +16,7 @@ import net.minecraft.world.level.biome.BiomeManager;
 import net.minecraft.world.level.biome.BiomeSource;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.chunk.ChunkAccess;
 import net.minecraft.world.level.chunk.ChunkGenerator;
 import net.minecraft.world.level.levelgen.GenerationStep;
@@ -66,15 +68,25 @@ public class LayeredCityChunkGenerator extends ChunkGenerator {
                     int wx = minX + lx, wz = minZ + lz;
                     CityLayout.Column col = CityLayout.column(params, seed, wx, wz);
                     if (col.isEmpty()) continue;
-                    if (col.hasTower() || col.hasElev() || col.hasSupport()) {
+                    if (col.hasTower() || col.hasElev() || col.hasSupport() || col.hasTrench()) {
                         // 탑·승강기 자리: 탑·틀이 판/철근보다 우선하므로 한 칸씩 합쳐서 채운다
                         int topY = Math.min(CityLayout.MIN_Y + CityLayout.HEIGHT - 1, col.topSolid());
                         for (int y = CityLayout.MIN_Y; y <= topY; y++) {
                             BlockState s = CityLayout.block(seed, col, wx, y, wz);
                             if (!s.isAir()) {
                                 chunk.setBlockState(pos.set(wx, y, wz), s, false);
+                                if (s.is(Blocks.BARREL) || Fixtures.isLocker(s)) {
+                                    DistrictLayout.Decor[] ds = col.decor();
+                                    for (int k = 0; k < ds.length; k++) {
+                                        if (ds[k] == null || y < ds[k].top || y > ds[k].maxY) continue;
+                                        if (s.is(Blocks.BARREL)) lootBarrel(chunk, params, seed, k, wx, y, wz, s);
+                                        else lootLocker(chunk, seed, wx, y, wz);
+                                        break;
+                                    }
+                                }
                             }
                         }
+                        writeWires(chunk, col, wx, wz);
                         continue;
                     }
                     // 판은 층별로, 기둥은 그 위에 덮어쓴다(기둥이 아래층 판을 관통)
@@ -97,30 +109,12 @@ public class LayeredCityChunkGenerator extends ChunkGenerator {
                             BlockState s = DistrictLayout.decorBlock(seed, d, wx, y, wz);
                             if (s != null && !s.isAir()) {
                                 chunk.setBlockState(pos.set(wx, y, wz), s, false);
-                                if (s.is(Blocks.BARREL)) lootBarrel(chunk, params, seed, k, wx, y, wz);
+                                if (s.is(Blocks.BARREL)) lootBarrel(chunk, params, seed, k, wx, y, wz, s);
                                 else if (Fixtures.isLocker(s)) lootLocker(chunk, seed, wx, y, wz);
                             }
                         }
                     }
-                    // 전선 연결점: 이어진 상대 좌표를 블록 엔티티 자료로 기록
-                    for (DistrictLayout.Decor d : col.decor()) {
-                        if (d == null) continue;
-                        java.util.TreeMap<Integer, java.util.List<Long>> byY = new java.util.TreeMap<>();
-                        for (int[] link : DistrictLayout.wireLinks(d, wx, wz)) {
-                            byY.computeIfAbsent(link[0], k -> new java.util.ArrayList<>()).add(BlockPos.asLong(link[1], link[2], link[3]));
-                        }
-                        for (java.util.Map.Entry<Integer, java.util.List<Long>> e : byY.entrySet()) {
-                            CompoundTag tag = new CompoundTag();
-                            tag.putString("id", TierCityMod.MODID + ":wire");
-                            tag.putInt("x", wx);
-                            tag.putInt("y", e.getKey());
-                            tag.putInt("z", wz);
-                            long[] arr = new long[e.getValue().size()];
-                            for (int i = 0; i < arr.length; i++) arr[i] = e.getValue().get(i);
-                            tag.putLongArray("Targets", arr);
-                            chunk.setBlockEntityNbt(tag);
-                        }
-                    }
+                    writeWires(chunk, col, wx, wz);
                     for (int ry : col.rodY()) {
                         if (ry < 0) continue;
                         chunk.setBlockState(pos.set(wx, ry, wz), CityLayout.rodBlock(), false);
@@ -150,6 +144,28 @@ public class LayeredCityChunkGenerator extends ChunkGenerator {
         }, Util.backgroundExecutor());
     }
 
+    /** 전선 연결점: 이어진 상대 좌표를 블록 엔티티 자료로 기록. */
+    private static void writeWires(ChunkAccess chunk, CityLayout.Column col, int wx, int wz) {
+        for (DistrictLayout.Decor d : col.decor()) {
+            if (d == null) continue;
+            java.util.TreeMap<Integer, java.util.List<Long>> byY = new java.util.TreeMap<>();
+            for (int[] link : DistrictLayout.wireLinks(d, wx, wz)) {
+                byY.computeIfAbsent(link[0], k -> new java.util.ArrayList<>()).add(BlockPos.asLong(link[1], link[2], link[3]));
+            }
+            for (java.util.Map.Entry<Integer, java.util.List<Long>> e : byY.entrySet()) {
+                CompoundTag tag = new CompoundTag();
+                tag.putString("id", TierCityMod.MODID + ":wire");
+                tag.putInt("x", wx);
+                tag.putInt("y", e.getKey());
+                tag.putInt("z", wz);
+                long[] arr = new long[e.getValue().size()];
+                for (int i = 0; i < arr.length; i++) arr[i] = e.getValue().get(i);
+                tag.putLongArray("Targets", arr);
+                chunk.setBlockEntityNbt(tag);
+            }
+        }
+    }
+
     /** 높이 y가 속한 층(그 층 판 아랫면부터 다음 층 판 아랫면 전까지). 맨 아래 판 아래(배관 공간)면 -1. 클라이언트 환경음용. */
     public static int layerAt(double y) {
         if (y < CityLayout.layerBottom(0)) return -1;
@@ -171,13 +187,14 @@ public class LayeredCityChunkGenerator extends ChunkGenerator {
         return "ruins";
     }
 
-    private static void lootBarrel(ChunkAccess chunk, CityLayout.Params p, long seed, int k, int x, int y, int z) {
+    private static void lootBarrel(ChunkAccess chunk, CityLayout.Params p, long seed, int k, int x, int y, int z, BlockState s) {
+        boolean fuel = s.hasProperty(BlockStateProperties.FACING) && s.getValue(BlockStateProperties.FACING) != Direction.UP;   // 누운 통 = 연료
         CompoundTag tag = new CompoundTag();
         tag.putString("id", "minecraft:barrel");
         tag.putInt("x", x);
         tag.putInt("y", y);
         tag.putInt("z", z);
-        tag.putString("LootTable", TierCityMod.MODID + ":chests/" + lootTable(p, k));
+        tag.putString("LootTable", TierCityMod.MODID + ":chests/" + (fuel ? "fuel" : lootTable(p, k)));
         tag.putLong("LootTableSeed", CityLayout.hash(seed, x * 31 + y, z, 7403));
         chunk.setBlockEntityNbt(tag);
     }

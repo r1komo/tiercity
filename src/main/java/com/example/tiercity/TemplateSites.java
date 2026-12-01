@@ -74,8 +74,8 @@ final class TemplateSites {
         if (DistrictLayout.isFinalLayer(p, k)) return null;
         if (CityLayout.hash01(seed, i * 2 + axis, j, 9810 + k) >= ROAD_CHANCE) return null;
         int line = axis == 0 ? DistrictLayout.lineX(seed, k, i) : DistrictLayout.lineZ(seed, k, j);
-        int a0 = (axis == 0 ? DistrictLayout.lineZ(seed, k, j) : DistrictLayout.lineX(seed, k, i)) + DistrictLayout.ROAD_HALF + HALF_LEN + 6;
-        int a1 = (axis == 0 ? DistrictLayout.lineZ(seed, k, j + 1) : DistrictLayout.lineX(seed, k, i + 1)) - DistrictLayout.ROAD_HALF - HALF_LEN - 6;
+        int a0 = (axis == 0 ? DistrictLayout.lineZ(seed, k, j) : DistrictLayout.lineX(seed, k, i)) + DistrictLayout.roadHalf(k) + HALF_LEN + 6;
+        int a1 = (axis == 0 ? DistrictLayout.lineZ(seed, k, j + 1) : DistrictLayout.lineX(seed, k, i + 1)) - DistrictLayout.roadHalf(k) - HALF_LEN - 6;
         if (a1 <= a0) return null;
         int along = a0 + CityLayout.rand(seed, i * 2 + axis, j, 9811 + k, a1 - a0);
         boolean left = CityLayout.hash01(seed, i * 2 + axis, j, 9812 + k) < 0.5;

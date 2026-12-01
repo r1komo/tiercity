@@ -266,8 +266,10 @@ public final class CityLayout {
      */
     public record Column(Layer[] layers, int pillarTop, int rebarTop, Pillar pillar, int pillarYtop, int[] rodY, Tower tower,
                          DistrictLayout.Decor[] decor, StartComplex.Hall hall, Elev[] elev,
-                         Support sup, int supTop, int supBot, boolean supHeld, boolean supStands) {
+                         Support sup, int supTop, int supBot, boolean supHeld, boolean supStands, int[] tr) {
         public boolean hasElev() { return elev != null; }
+        /** 0층 협곡 자리(벽·바닥·다리를 한 칸씩 합쳐 채움). */
+        public boolean hasTrench() { return tr != null; }
         public boolean hasSupport() { return sup != null; }
         public boolean hasDeck() {
             for (Layer l : layers) if (l != null) return true;
@@ -279,7 +281,7 @@ public final class CityLayout {
         }
         public boolean hasPillar() { return pillar != null; }
         public boolean hasTower() { return tower != null; }
-        public boolean isEmpty() { return pillar == null && tower == null && hall == null && elev == null && sup == null && !hasDeck() && !hasRod(); }
+        public boolean isEmpty() { return pillar == null && tower == null && hall == null && elev == null && sup == null && tr == null && !hasDeck() && !hasRod(); }
         public int topSolid() {
             int t = -1;
             for (Layer l : layers) if (l != null) t = Math.max(t, l.maxY());
@@ -290,6 +292,7 @@ public final class CityLayout {
             if (hall != null) t = Math.max(t, StartComplex.CEIL);
             if (elev != null) for (Elev e : elev) t = Math.max(t, e.headY());
             if (sup != null) t = Math.max(t, supTop);
+            if (tr != null) t = Math.max(t, Math.max(tr[0] == TR_BRIDGE_TOP ? -1 : TR_FLOOR + 8, tr[0] >= TR_BRIDGE ? tr[5] + 1 : -1));
             return t;
         }
     }
@@ -739,6 +742,126 @@ public final class CityLayout {
         return new Layer(top, bottom, topA, talus, slab, 0);
     }
 
+    // ---------------- 0층 협곡(v0.73) ----------------
+    /**
+     * 도시를 가르는 끝없는 콘크리트 협곡(원작 3화: 다리를 찾아 협곡을 따라갔지만 끝없이 이어짐, 카나자와가 건물을 무너뜨려 다리를 만듦).
+     * 3072칸마다(60%) 남북·동서로 거의 곧게(±60 완만히 휨) 지나고, 탑 사이 한가운데(768 격자의 절반 자리)라 광장과 겹치지 않음. 스폰 둘레 900칸은 피함.
+     * 폭 32~52, 판 아래로 콘크리트 벽이 바닥(y 80)까지, 바닥엔 잔해 더미. 1400칸 구간마다 70%로 쓰러진 판상 건물이 가로질러 걸쳐 다리가 됨(윗면 = 판 높이 + 1).
+     * 깊이·폭·다리 간격과 모양은 지어냄.
+     */
+    public static final int TR_SPACING = 3072, TR_FLOOR = 80, TR_SEG = 1400, TR_BW = 7;
+    static final int TR_NONE = 0, TR_IN = 1, TR_WALL = 2, TR_BRIDGE = 3, TR_BRIDGE_TOP = 4;
+
+    /** 협곡 선 (축, 번호)이 있는지. */
+    private static boolean trenchLine(Params p, long seed, int axis, int ii) {
+        if (hash01(seed, ii, axis, 810) >= 0.6) return false;
+        double base = ii * (double) TR_SPACING + 384, sp = axis == 0 ? p.spawnX() : p.spawnZ();
+        return Math.abs(base - sp) >= 900;
+    }
+
+    private static double trenchC(long seed, int axis, int ii, double v) {
+        return ii * (double) TR_SPACING + 384 + 120 * (noise(seed, v, (ii * 5 + axis * 97) * 1100.0, 1100.0, 811) - 0.5);
+    }
+
+    private static double trenchHW(long seed, int axis, int ii, double v) {
+        return 16 + 10 * noise(seed, v, (ii * 7 + axis * 89) * 400.0, 400.0, 812);
+    }
+
+    /** 0층 협곡 판정. out(7칸) = {종류, 다리 가운데로부터 길 방향 거리, 축(0 남북 1 동서), 협곡 가운데로부터 가로 거리, 반폭, 다리 윗면 y, 협곡 가장자리 밖으로 떨어진 거리}. */
+    static int trenchAt(Params p, long seed, int x, int z, int[] out) {
+        int best = TR_NONE;
+        for (int axis = 0; axis < 2; axis++) {
+            int u = axis == 0 ? x : z, v = axis == 0 ? z : x;
+            int ii = Math.floorDiv(u - 384 + TR_SPACING / 2, TR_SPACING);
+            if (!trenchLine(p, seed, axis, ii)) continue;
+            double c = trenchC(seed, axis, ii, v), hw = trenchHW(seed, axis, ii, v);
+            double d = Math.abs(u - c) + 2.5 * (noise(seed, x, z, 6.0, 813) - 0.5) * 2;
+            if (d > hw + 12) continue;
+            int s = Math.floorDiv(v, TR_SEG);
+            int vb = s * TR_SEG + 200 + rand(seed, ii * 31 + s, axis, 815, TR_SEG - 400);
+            boolean bridge = hash01(seed, ii * 31 + s, axis, 814) < 0.7 && Math.abs(v - vb) <= TR_BW;
+            if (bridge) d = Math.abs(u - c);                      // 다리 자리는 들쭉날쭉한 가장자리 대신 곧은 거리(경사로가 한 칸씩 이어지게)
+            int kind;
+            if (d <= hw - 3) kind = bridge ? TR_BRIDGE : TR_IN;
+            else if (d <= hw) kind = bridge ? TR_BRIDGE : TR_WALL;
+            else if (bridge && d <= hw + 10) kind = TR_BRIDGE_TOP;
+            else continue;
+            if (kind > best || best == TR_NONE) {
+                best = kind;
+                out[0] = kind; out[1] = v - vb; out[2] = axis; out[3] = (int) Math.round(u - c); out[4] = (int) Math.round(hw);
+                out[6] = (int) Math.ceil(d - hw);
+                if (bridge) {                                     // 다리 윗면 = 양 끝 판 윗면 중 높은 쪽 + 1(판 끝은 잔해 경사로)
+                    double cb = trenchC(seed, axis, ii, vb), hb = trenchHW(seed, axis, ii, vb);
+                    int top = layerBase(0);
+                    for (int sgn = -1; sgn <= 1; sgn += 2) {
+                        int ue = (int) Math.round(cb + sgn * (hb + 9));
+                        Layer le = baseLayer(p, seed, 0, axis == 0 ? ue : vb, axis == 0 ? vb : ue);
+                        if (le != null) top = Math.max(top, le.top());
+                    }
+                    out[5] = top + 1;
+                }
+            }
+        }
+        return best;
+    }
+
+    /** 사각형이 협곡(margin 칸 여유)에 걸리는지: 0층 건물이 협곡을 피하는 데 씀. */
+    static boolean trenchOverlaps(Params p, long seed, int x0, int z0, int x1, int z1, int margin) {
+        for (int axis = 0; axis < 2; axis++) {
+            int u0 = axis == 0 ? x0 : z0, u1 = axis == 0 ? x1 : z1, v0 = axis == 0 ? z0 : x0, v1 = axis == 0 ? z1 : x1;
+            for (int ii = Math.floorDiv(u0 - 384 - 200, TR_SPACING); ii <= Math.floorDiv(u1 - 384 + 200, TR_SPACING) + 1; ii++) {
+                if (!trenchLine(p, seed, axis, ii)) continue;
+                for (int v = v0; ; v = Math.min(v1, v + 16)) {
+                    double c = trenchC(seed, axis, ii, v), hw = trenchHW(seed, axis, ii, v) + 3 + margin;
+                    if (u1 >= c - hw && u0 <= c + hw) return true;
+                    if (v >= v1) break;
+                }
+            }
+        }
+        return false;
+    }
+
+    private static final BlockState TR_WALL_B = Blocks.GRAY_CONCRETE.defaultBlockState();
+    private static final BlockState TR_SEAM = Blocks.POLISHED_ANDESITE.defaultBlockState();
+    private static final BlockState BR_WALL = Blocks.LIGHT_GRAY_CONCRETE.defaultBlockState();
+    private static final BlockState BR_PLATE = Blocks.GRAY_CONCRETE.defaultBlockState();
+    private static final BlockState BR_GLASS = Blocks.GLASS.defaultBlockState();
+
+    /** 협곡 블록(협곡과 무관한 높이면 null): 바닥과 잔해 더미, 판 아래 벽(12칸마다 이음 띠), 쓰러진 건물 다리. */
+    static BlockState trenchBlock(long seed, Column c, int x, int y, int z) {
+        int[] t = c.tr();
+        int kind = t[0], base = layerBase(0);
+        if (y <= TR_FLOOR) return kind == TR_BRIDGE_TOP ? null : y >= TR_FLOOR - 5 ? (y == TR_FLOOR ? (rand(seed, x, z, 816, 5) == 0 ? COBBLE : DECK_BODY) : DECK_BODY) : null;
+        if (kind != TR_BRIDGE_TOP) {
+            double pn = noise(seed, x, z, 11.0, 817);
+            int pile = pn > 0.55 ? (int) Math.round((pn - 0.55) * 22) : 0;
+            if (Math.abs(t[3]) > t[4] - 5) pile = Math.max(pile, (int) Math.round(6 * noise(seed, x, z, 5.0, 818)));   // 벽 밑 무너져 내린 더미
+            if (y <= TR_FLOOR + pile) return rubble(seed, x, y, z);
+        }
+        if (kind == TR_WALL && y < layerBottom(0)) return Math.floorMod(y - TR_FLOOR, 12) == 0 ? TR_SEAM : TR_WALL_B;
+        if (kind == TR_BRIDGE) {
+            int along = t[1], across = t[3];
+            int y0 = t[5] - 14, y1 = t[5];
+            if (y < y0 || y > y1) return null;
+            int rel = y - y0;
+            boolean shell = Math.abs(along) == TR_BW || y == y0 || y == y1;
+            if (shell) {
+                if (y == y1) return Math.floorMod(across, 3) == 1 && Math.floorMod(along, 5) >= 2 && Math.floorMod(along, 5) <= 3 ? BR_GLASS : BR_WALL;
+                if (y == y0) return BR_WALL;
+                if (Math.floorMod(across, 3) == 1 && (rel % 5 == 2 || rel % 5 == 3)) return hash01(seed, x * 3 + y, z, 819) < 0.45 ? AIR : BR_GLASS;
+                return BR_WALL;
+            }
+            return Math.floorMod(across, 5) == 0 ? BR_PLATE : AIR;     // 쓰러진 건물의 층 바닥판(이제는 세로로 섬)
+        }
+        if (kind == TR_BRIDGE_TOP) {                                    // 판 위로 이어지는 잔해 경사로(한 칸씩)
+            Layer l = c.layers()[0];
+            int top = l != null ? l.top() : base;
+            int rt = t[5] - Math.max(0, t[6]);
+            if (y > top && y <= rt) return Math.abs(t[1]) == TR_BW ? BR_WALL : rubble(seed, x, y, z);
+        }
+        return null;
+    }
+
     /** 가장자리에서 e칸 떨어진 곳의 아랫면 올림: 64칸 안에서 16칸마다 한 단(6칸). */
     private static int stepRise(double e) {
         if (e >= 64) return 0;
@@ -1159,7 +1282,7 @@ public final class CityLayout {
         long r2 = (long) wx * wx + (long) wz * wz;
         long R0 = p.radius();
         long lim0 = R0 + PILLAR_MAX_R + TILT_MARGIN + PILLAR_SPACING + 4L * RIM_STEP;
-        if (r2 > lim0 * lim0) return new Column(layers, -1, -1, null, 0, rodY, null, new DistrictLayout.Decor[n], null, null, null, -1, -1, false, false);
+        if (r2 > lim0 * lim0) return new Column(layers, -1, -1, null, 0, rodY, null, new DistrictLayout.Decor[n], null, null, null, -1, -1, false, false, null);
 
         Hit h = locate(seed, p.fragmentSize(), wx, wz);
         LayerInfo[] infos = new LayerInfo[n];
@@ -1231,12 +1354,22 @@ public final class CityLayout {
                 }
             }
         }
+        // 0층 협곡: 안쪽은 판이 없고(바닥까지 깊은 골), 가장자리 아래로 벽, 다리 자리는 무너진 건물
+        int[] tr = null;
+        if (tw == null && n > 0 && layers[0] != null || (tw == null && n > 0 && insideRim(p, seed, 0, wx, wz))) {
+            int[] o = new int[7];
+            int kind = trenchAt(p, seed, wx, wz, o);
+            if (kind != TR_NONE) {
+                tr = o;
+                if (kind == TR_IN || kind == TR_BRIDGE) { layers[0] = null; rodY[0] = -1; }
+            }
+        }
         // 판 위 도시(도로, 가로등, 건물, 파인 자국, 돌무더기, 눈)
         DistrictLayout.Decor[] decor = new DistrictLayout.Decor[n];
         if (tw == null) {
             for (int k = 0; k < n; k++) {
                 Layer l = layers[k];
-                if (l == null && insideRim(p, seed, k, wx, wz)) {
+                if (l == null && insideRim(p, seed, k, wx, wz) && !(k == 0 && tr != null)) {
                     // 건물 밑을 지나는 균열이나 구멍 가장자리는 건물 기초가 메운다(건물에 틈이 생기지 않게)
                     DistrictLayout.Building b = DistrictLayout.buildingAt(p, seed, k, wx, wz);
                     if (b != null) {
@@ -1272,7 +1405,7 @@ public final class CityLayout {
                 if (supBot <= supTop) sup = s;
             }
         }
-        return new Column(layers, pillarTop, rebarTop, pil, pYtop, rodY, tw, decor, hall, elev, sup, supTop, supBot, held, stands);
+        return new Column(layers, pillarTop, rebarTop, pil, pYtop, rodY, tw, decor, hall, elev, sup, supTop, supBot, held, stands, tr);
     }
 
     /** 판 위 장식을 뺀 k층 판(건물 터 고르기용). */
@@ -1397,6 +1530,10 @@ public final class CityLayout {
         if (c.sup() != null) {
             BlockState ss = supportBlock(seed, c, x, y, z);
             if (ss != null) return ss;
+        }
+        if (c.tr() != null) {
+            BlockState ts = trenchBlock(seed, c, x, y, z);
+            if (ts != null) return ts;
         }
         BlockState s = pillarBlock(seed, c, x, y, z);
         if (!s.isAir()) return s;

@@ -342,6 +342,7 @@ public class TierCityMod {
         }
         Fixtures.elbowH = eh;
         Fixtures.barrel = Blocks.BARREL.defaultBlockState().setValue(BlockStateProperties.FACING, Direction.UP);
+        Fixtures.fuelBarrel = Blocks.BARREL.defaultBlockState().setValue(BlockStateProperties.FACING, Direction.NORTH);
         Fixtures.rail = new BlockState[]{
                 Blocks.RAIL.defaultBlockState().setValue(RailBlock.SHAPE, RailShape.EAST_WEST),
                 Blocks.RAIL.defaultBlockState().setValue(RailBlock.SHAPE, RailShape.NORTH_SOUTH)};

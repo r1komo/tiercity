@@ -21,6 +21,8 @@ final class DistrictLayout {
     static final int ROAD_SPACING = 260;     // 큰길 간격(평균). 큰길 사이 구획은 골목으로 잘게 쪼개진다
     static final int ROAD_JITTER = 36;       // 도로 위치 흔들림
     static final int ROAD_HALF = 5;          // 도로 반폭(가운데 포함 11칸, 양끝 1칸은 연석)
+    /** k층 큰길 반폭: 0층은 원작 3화의 넓은 대로처럼 17칸(반폭 8), 그 밖은 11칸. */
+    static int roadHalf(int k) { return k == 0 ? 8 : ROAD_HALF; }
     static final double WARP_MAX = 55;       // 바깥쪽에서 도로가 격자를 벗어나 휘는 정도
     static final double WARP_CELL = 300;
     static final double ROAD_DROP = 0.18;    // 도로 한 구간이 없는 확률(구획이 합쳐져 보임)
@@ -164,8 +166,8 @@ final class DistrictLayout {
         int dxa = u[0] - lineX(seed, k, ix), dxb = lineX(seed, k, ix + 1) - u[0];
         int dza = u[1] - lineZ(seed, k, jz), dzb = lineZ(seed, k, jz + 1) - u[1];
         int li = dxa <= dxb ? ix : ix + 1, lj = dza <= dzb ? jz : jz + 1;
-        return (Math.min(dxa, dxb) <= ROAD_HALF && nsRoad(p, seed, k, li, jz))
-                || (Math.min(dza, dzb) <= ROAD_HALF && ewRoad(p, seed, k, ix, lj));
+        return (Math.min(dxa, dxb) <= roadHalf(k) && nsRoad(p, seed, k, li, jz))
+                || (Math.min(dza, dzb) <= roadHalf(k) && ewRoad(p, seed, k, ix, lj));
     }
 
     // ---------------- 구역 ----------------
@@ -252,6 +254,8 @@ final class DistrictLayout {
         boolean openSky;
         Vol[] vols;
         int balconySides;                     // 비트: 0 서(-x), 1 동(+x), 2 북(-z), 3 남(+z)
+        boolean dark;                         // 전기가 끊긴 건물(0층 판상 고층): 불 켜진 창·벽등 없음
+        int win;                              // 창 무늬: 0 창틀 기둥 사이 3칸 창, 1 작은 창 줄(원작 3화의 0층 고층 건물)
         int stairX = Integer.MIN_VALUE, stairZ, stairF;
         int[][] doors = new int[0][];         // 다리 출입구 {x0, z0, x1, z1, y}
 
@@ -424,7 +428,7 @@ final class DistrictLayout {
     private static final class Ctx {
         CityLayout.Params p;
         long seed;
-        int k, ix, jz, minPlot, maxPlot, base, fh, ceil;
+        int k, ix, jz, minPlot, maxPlot, base, fh, ceil, lx0, lz0, lx1, lz1;
         double stop;
         boolean city, mega;
         java.util.SplittableRandom rng;
@@ -444,13 +448,14 @@ final class DistrictLayout {
         if ((k != 0 && !city) || isFinalLayer(p, k)) return lot;
         if (merged(p, seed, k, ix - 1, jz)) return lot;           // 서쪽 구획과 합쳐짐: 건물은 서쪽 구획이 지음
         boolean mega = merged(p, seed, k, ix, jz);
-        int margin = city ? ROAD_HALF + 3 : ROAD_HALF + 1;
+        int margin = city ? roadHalf(k) + 3 : roadHalf(k) + 1;
         int lx0 = lineX(seed, k, ix) + margin, lx1 = lineX(seed, k, ix + (mega ? 2 : 1)) - margin;
         int lz0 = lineZ(seed, k, jz) + margin, lz1 = lineZ(seed, k, jz + 1) - margin;
         if (lx1 - lx0 < 24 || lz1 - lz0 < 24) return lot;
 
         Ctx c = new Ctx();
         c.p = p; c.seed = seed; c.k = k; c.ix = ix; c.jz = jz; c.city = city; c.mega = mega;
+        c.lx0 = lx0; c.lz0 = lz0; c.lx1 = lx1; c.lz1 = lz1;
         c.rng = new java.util.SplittableRandom(CityLayout.hash(seed, ix, jz, 7100 + 31 * k));
         if (city) { c.minPlot = 14; c.maxPlot = 56; c.stop = 0.3; c.fh = 5; }
         else { c.minPlot = 16; c.maxPlot = mega ? 180 : 72; c.stop = 0.3; c.fh = 6; }
@@ -539,6 +544,7 @@ final class DistrictLayout {
         if (c.k == 0 && StartComplex.exitOverlaps(p, c.seed, x0, z0, x1, z1, 8)) return true;
         if (c.city && Landmarks.overlapsSite(p, c.seed, c.k, x0, z0, x1, z1, 10)) return true;
         if (CityLayout.supportOverlaps(p, c.seed, c.k + 1, x0, z0, x1, z1, 4)) return true;   // 위층 판 받침 원기둥
+        if (c.k == 0 && CityLayout.trenchOverlaps(p, c.seed, x0, z0, x1, z1, 4)) return true;   // 0층 협곡
         if (warped) {
             for (int t = 0; t <= 2 * ((x1 - x0) + (z1 - z0)); t += 4) {
                 int px, pz, ww = x1 - x0, dd = z1 - z0;
@@ -570,6 +576,18 @@ final class DistrictLayout {
         if (w < 8 || d < 8) return;
         if (blockedRect(c, x0, z0, x1, z1, warped)) return;
         if (works(c, r, x0, z0, x1, z1, pi, pieces)) return;              // 드물게 공사 현장
+        if (!c.city && w >= 30 && d >= 30 && r.nextDouble() < FUEL_CHANCE
+                && slabCity(p, seed, c.k, (x0 + x1) / 2, (z0 + z1) / 2)) {   // 드물게 급유탑(원작 3화)
+            FuelTower ft = new FuelTower();
+            ft.x0 = x0; ft.z0 = z0; ft.x1 = x1; ft.z1 = z1;
+            ft.cx = (x0 + x1) / 2; ft.cz = (z0 + z1) / 2;
+            int med = medianTop(p, seed, c.k, x0, z0, x1, z1);
+            ft.base = med != Integer.MIN_VALUE ? med + 1 : c.base;
+            ft.a0 = r.nextDouble() * 2 * Math.PI;
+            ft.id = r.nextInt(1 << 20);
+            pieces.add(ft);
+            return;
+        }
 
         int dist = district(p, seed, c.k, (x0 + x1) / 2, (z0 + z1) / 2);
         double chance;
@@ -583,11 +601,14 @@ final class DistrictLayout {
 
         Building b = new Building();
         b.k = c.k;
-        b.style = c.city ? APARTMENT : RUIN;
+        boolean slab = !c.city && slabCity(p, seed, c.k, (x0 + x1) / 2, (z0 + z1) / 2);
+        b.style = c.city || slab ? APARTMENT : RUIN;
+        b.dark = slab;
+        if (slab) b.fh = 5;
         b.x0 = x0; b.z0 = z0; b.x1 = x1; b.z1 = z1;
         b.id = (int) (CityLayout.hash01(seed, c.ix * 977 + pi, c.jz, 844 + c.k) * Integer.MAX_VALUE);
         b.base = c.base;
-        b.fh = c.fh;
+        if (!slab) b.fh = c.fh;
         int med = medianTop(p, seed, c.k, x0, z0, x1, z1);
         if (med != Integer.MIN_VALUE) {
             int drop = Math.round((c.base - (med + 1)) / (float) c.fh);
@@ -598,7 +619,13 @@ final class DistrictLayout {
         b.cw = b.cs >= 11 ? 3 : 2;
 
         int minH, maxH;
-        if (c.city) {
+        // 대로를 마주한 부지(구획 가장자리 4칸 안): 0층 판상 고층 도시에서는 양옆이 절벽 같은 대로(원작 3화)
+        boolean front = x0 - c.lx0 < 4 || c.lx1 - x1 < 4 || z0 - c.lz0 < 4 || c.lz1 - z1 < 4;
+        if (slab) {
+            if (dist == DENSE) { minH = front ? 75 : 40; maxH = front ? 150 : 100; }
+            else if (dist == SPARSE) { minH = 25; maxH = 75; }
+            else { minH = 12; maxH = 40; }
+        } else if (c.city) {
             if (dist == DENSE) { minH = 20; maxH = 65; }
             else if (dist == SPARSE) { minH = 12; maxH = 36; }
             else { minH = 8; maxH = 18; }
@@ -616,7 +643,7 @@ final class DistrictLayout {
         int F = h / b.fh;
         if (F < 2) return;
 
-        b.vols = forms(c, r, x0, z0, x1, z1, F, Math.max(1, (ceil - b.base - 4) / b.fh));
+        b.vols = forms(c, r, x0, z0, x1, z1, F, Math.max(1, (ceil - b.base - 4) / b.fh), slab);
         int fl = 0;
         for (Vol v : b.vols) fl = Math.max(fl, v.f1);
         b.floors = fl;
@@ -625,6 +652,12 @@ final class DistrictLayout {
             b.wallKeep = 0.97;
             b.dmg = 0.02 + 0.1 * r.nextDouble() + (b.openSky ? 0.12 : 0);
             for (int s = 0; s < 4; s++) if (r.nextDouble() < 0.35) b.balconySides |= 1 << s;
+            placeStair(b, r);
+        } else if (slab) {                                               // 버려진 판상 고층: 겉은 온전, 창이 많이 깨짐, 군데군데 위층이 무너짐
+            b.wallKeep = 0.97;
+            b.dmg = 0.06 + 0.18 * r.nextDouble() + (b.openSky ? 0.15 : 0);
+            b.win = r.nextDouble() < 0.7 ? 1 : 0;
+            for (int s = 0; s < 4; s++) if (r.nextDouble() < 0.15) b.balconySides |= 1 << s;
             placeStair(b, r);
         } else {
             double kw = r.nextDouble(), kd = r.nextDouble();
@@ -638,12 +671,13 @@ final class DistrictLayout {
     }
 
     /** 건물 모양: 상자, 계단식, 저층부 위 탑, ㄱ자, 중정형, 높이가 다른 조각들. 옥상 증축이 붙기도 한다. */
-    private static Vol[] forms(Ctx c, java.util.SplittableRandom r, int x0, int z0, int x1, int z1, int F, int maxF) {
+    private static Vol[] forms(Ctx c, java.util.SplittableRandom r, int x0, int z0, int x1, int z1, int F, int maxF, boolean slab) {
         java.util.ArrayList<Vol> vs = new java.util.ArrayList<>();
         int w = x1 - x0 + 1, d = z1 - z0 + 1, mn = Math.min(w, d);
         double q = r.nextDouble();
         int form;
-        if (c.city) form = q < 0.22 ? 0 : q < 0.42 ? 5 : q < 0.6 ? 3 : q < 0.7 ? 4 : q < 0.82 ? 1 : 2;
+        if (slab) form = q < 0.45 ? 0 : q < 0.75 ? 5 : q < 0.9 ? 3 : 4;   // 판상 고층: 단순한 상자·높이 다른 조각
+        else if (c.city) form = q < 0.22 ? 0 : q < 0.42 ? 5 : q < 0.6 ? 3 : q < 0.7 ? 4 : q < 0.82 ? 1 : 2;
         else form = q < 0.3 ? 0 : q < 0.5 ? 5 : q < 0.65 ? 3 : q < 0.72 ? 4 : q < 0.86 ? 1 : 2;
         if (form == 4 && mn < 26) form = 0;
         if ((form == 1 || form == 2) && mn < 20) form = 5;
@@ -1451,7 +1485,7 @@ final class DistrictLayout {
         int top = colTop(seed, b, x, z);
         boolean cf = b.cov(x, z, f), cb = f > 0 && b.cov(x, z, f - 1);
         if (!cf && cb && ry == 1 && b.missing(x, z, f - 1) != 0 && y <= top + 1) return A_FRAME;   // 옥상 난간
-        if (y > top) return null;
+        if (y > top) return y <= top + 5 && top == b.base + tf * b.fh ? roofGear(seed, b, x, y, z, tf, top) : null;
         if (ry == 0) {
             if (!cf && !cb) return null;
             if (f > 0 && sc > 5 && CityLayout.noise(seed, x + f * 131, z, 9.0, 970) > 0.92 - 0.3 * b.dmg) return null;
@@ -1489,11 +1523,23 @@ final class DistrictLayout {
             if (Math.floorMod(along, 8) == 0) return A_FRAME;
             return ry == 1 ? RAIL : null;
         }
+        if (b.win == 1) {                                                   // 작은 창 줄(원작 3화의 0층 고층 건물)
+            if (Math.floorMod(along, 6) == 0) return A_FRAME;
+            boolean ent = f == 0 && Math.floorMod(along, 24) >= 9 && Math.floorMod(along, 24) <= 13
+                    && CityLayout.hash01(seed, b.id + dir, Math.floorDiv(along, 24), 973) < 0.7;
+            if (ent && ry <= 3) return null;
+            if (ry >= 2 && ry <= 3 && Math.floorMod(along, 3) != 0) {
+                if (Math.floorMod(along, 3) == 2 && ry == 3) return A_WALL;
+                double r = CityLayout.hash01(seed, x * 3 + f, z, 971);
+                return r < 0.15 + 0.45 * b.dmg ? null : WINDOW;
+            }
+            return A_WALL;
+        }
         if (Math.floorMod(along, 4) == 0) return A_FRAME;                 // 창틀 기둥
         boolean entrance = f == 0 && Math.floorMod(along, 24) >= 9 && Math.floorMod(along, 24) <= 13
                 && CityLayout.hash01(seed, b.id + dir, Math.floorDiv(along, 24), 973) < 0.7;
         if (entrance && ry <= 3) return null;                             // 1층 출입구
-        if (f == 0 && ry == 4 && Math.floorMod(along, 12) == 2) return Fixtures.wallLight(true);   // 벽등
+        if (f == 0 && ry == 4 && Math.floorMod(along, 12) == 2) return b.dark ? A_FRAME : Fixtures.wallLight(true);   // 벽등
         if (ry >= 2 && ry <= 3) {
             if (litBay(seed, b, dir, f, along)) return WINDOW;                   // 불 켜진 방의 창은 온전함
             double r = CityLayout.hash01(seed, x * 3 + f, z, 971);
@@ -1505,6 +1551,7 @@ final class DistrictLayout {
 
     /** 불 켜진 방: 벽 방향 dir, 층 f, 창 칸(창틀 기둥 사이 3칸) 하나 단위로 약 10%. */
     static boolean litBay(long seed, Building b, int dir, int f, int along) {
+        if (b.dark) return false;
         return CityLayout.hash01(seed, b.id + dir * 7919 + f * 131, Math.floorDiv(along, 4), 974) < 0.10;
     }
 
@@ -1519,6 +1566,179 @@ final class DistrictLayout {
             if (Math.floorMod(along, 4) == 2 && litBay(seed, b, s, f, along)) return true;
         }
         return false;
+    }
+
+    private static final BlockState GEAR_TANK = Blocks.LIGHT_GRAY_CONCRETE.defaultBlockState();
+    private static final BlockState GEAR_METAL = Blocks.IRON_BLOCK.defaultBlockState();
+    private static final BlockState GEAR_DARK = Blocks.GRAY_CONCRETE.defaultBlockState();
+
+    /**
+     * 옥상 설비(원작 3화 조감 장면의 지붕 위 물탱크·실외기·안테나·계단 출구): 7칸 격자 칸마다 하나 또는 없음.
+     * 칸의 설비 자리가 모두 같은 높이의 온전한 지붕 위일 때만.
+     */
+    private static BlockState roofGear(long seed, Building b, int x, int y, int z, int tf, int top) {
+        int gx = Math.floorDiv(x, 7), gz = Math.floorDiv(z, 7);
+        double h = CityLayout.hash01(seed, gx + b.id, gz, 976);
+        if (h >= 0.5) return null;
+        int cx = gx * 7 + 3, cz = gz * 7 + 3, dy = y - top;
+        if (b.stairC(cx, cz) <= 8) return null;                          // 계단실 출구 둘레는 비움
+        for (int[] q : new int[][]{{0, 0}, {-2, -2}, {2, 2}, {-2, 2}, {2, -2}}) {
+            int qx = cx + q[0], qz = cz + q[1];
+            if (b.topF(qx, qz) != tf || b.missing(qx, qz, tf - 1) != 0 || colTop(seed, b, qx, qz) != top) return null;
+        }
+        int ax = Math.abs(x - cx), az = Math.abs(z - cz);
+        if (h < 0.16) {                                                   // 물탱크: 받침 다리 위 둥근 통
+            if (dy == 1) return ax == 1 && az == 1 ? GEAR_METAL : null;
+            double rr = Math.hypot(x - cx, z - cz);
+            return dy <= 4 && rr <= 1.6 ? (dy == 4 ? GEAR_DARK : GEAR_TANK) : null;
+        }
+        if (h < 0.32) {                                                   // 실외기 줄
+            boolean ax2 = (gx + gz & 1) == 0;
+            int u = ax2 ? x - cx : z - cz, v = ax2 ? z - cz : x - cx;
+            return dy == 1 && Math.abs(u) <= 2 && v == 0 ? (Math.floorMod(u, 2) == 0 ? GEAR_METAL : GEAR_DARK) : null;
+        }
+        if (h < 0.42) return x == cx && z == cz && dy <= 5 ? Blocks.IRON_BARS.defaultBlockState() : null;   // 안테나
+        if (ax <= 1 && az <= 1 && dy <= 3) return dy == 3 ? GEAR_DARK : (x == cx + 1 && z == cz && dy <= 2 ? null : A_WALL);   // 계단 출구
+        return null;
+    }
+
+    // ---------------- 급유탑(v0.73) ----------------
+    static final double FUEL_CHANCE = 0.02;
+    private static final BlockState FT_WALL = Blocks.LIGHT_GRAY_CONCRETE.defaultBlockState();
+    private static final BlockState FT_BAND = Blocks.POLISHED_ANDESITE.defaultBlockState();
+    private static final BlockState FT_TANK = Blocks.GRAY_CONCRETE.defaultBlockState();
+    private static final BlockState FT_PIPE = Blocks.POLISHED_ANDESITE.defaultBlockState();
+    private static final BlockState FT_DECK = Blocks.SMOOTH_STONE.defaultBlockState();
+    private static final BlockState FT_STEP = Blocks.SMOOTH_STONE_SLAB.defaultBlockState();
+    private static final BlockState FT_RAIL = Blocks.IRON_BARS.defaultBlockState();
+    private static final BlockState FT_DRUM = Blocks.IRON_BLOCK.defaultBlockState();
+    static final double FT_TURNS = 1.5;
+    static final int FT_DRUM_H = 22;
+
+    /**
+     * 급유탑(원작 3화: 카나자와가 알려 준 급유소, 사용자가 준 그림 앞쪽의 작은 탑): 광장 가운데 서 있는 공업용 원통 탑.
+     * 띠를 두른 아래 원통(반지름 7.5, 높이 22, 둥근 작은 창, 출입문) → 둘레 발판과 난간 → 가운데 심 둘레의 탱크 셋 → 둥근 창이 있는 위 원통과 둥근 지붕,
+     * 통풍관·안테나. 바깥은 아래 원통을 1바퀴 반 감아 발판까지 오르는 계단, 세로 배관 둘, 옆으로 나왔다 꺾여 땅에 박힌 굵은 배관, 둘레 연료통 더미(연료 전리품).
+     * 모양은 그림을 보고 지어냄(정확한 구조는 자료 없음).
+     */
+    static final class FuelTower extends Landmarks.Piece {
+        int cx, cz, base, id;
+        double a0;
+
+        @Override
+        int floorAt(int x, int z) { return contains(x, z) ? base : Integer.MIN_VALUE; }
+
+        @Override
+        public int maxY() { return base + 52; }
+
+        @Override
+        public BlockState block(long seed, int x, int y, int z, int deckTop) {
+            if (y <= deckTop) return null;
+            if (y < base) return FT_WALL;                                     // 광장 기초
+            int h = y - base;
+            double dx = x - cx, dz = z - cz, r = Math.sqrt(dx * dx + dz * dz);
+            double phi = Math.atan2(dz, dx) - a0;
+            phi -= Math.floor(phi / (2 * Math.PI)) * 2 * Math.PI;
+            // 둘레 연료통 더미(광장 가장자리 쪽 세 무더기)
+            for (int g = 0; g < 3; g++) {
+                double ga = a0 + 0.9 + g * 2.0, gr = 12.5;
+                int gx = cx + (int) Math.round(gr * Math.cos(ga)), gz = cz + (int) Math.round(gr * Math.sin(ga));
+                int ax = x - gx, az = z - gz;
+                if (Math.abs(ax) <= 1 && Math.abs(az) <= 1) {
+                    long hh = CityLayout.hash(seed, x, z, 7801 + id);
+                    int stack = (int) ((hh >>> 40) % 3);
+                    if (h <= stack - 1 || (h == 0 && stack == 0 && ((hh >>> 20) & 3) != 0)) return ((hh >>> 10) & 3) == 0 ? FT_DRUM : Fixtures.fuelBarrel();
+                    return h == 0 && stack == 0 ? null : (h < 3 ? null : null);
+                }
+            }
+            // 굵은 꺾인 배관: 아래 원통에서 옆으로 나와(높이 7~9) 바깥 11~13에서 땅으로
+            double ca = Math.cos(a0 + 0.35), sa = Math.sin(a0 + 0.35);
+            double along = dx * ca + dz * sa, lat = -dx * sa + dz * ca;
+            if (Math.abs(lat) <= 1.3) {
+                if (along >= 7 && along <= 13 && h >= 7 && h <= 9) return (int) Math.floor(along) == 10 ? FT_BAND : FT_PIPE;
+                if (along >= 11 && along <= 13 && h <= 9) return h == 0 ? FT_BAND : FT_PIPE;
+            }
+            // 세로 배관 둘(아래 원통 바깥, 위 끝에서 꺾여 원통으로)
+            for (double pa : new double[]{3.5, 4.1}) {
+                int px = cx + (int) Math.round(8.6 * Math.cos(a0 + pa)), pz = cz + (int) Math.round(8.6 * Math.sin(a0 + pa));
+                if (x == px && z == pz && h <= FT_DRUM_H - 1) return h % 7 == 0 ? FT_BAND : FT_PIPE;
+            }
+            // 나선 계단(아래 원통 바깥 7.5 ~ 9.5, 1바퀴 반에 발판까지)
+            if (r > 7.5 && r <= 10.3 && h >= 0 && h <= FT_DRUM_H + 2) {
+                BlockState s = stairBlock(r, phi, h);
+                if (s != null) return s;
+            }
+            // 둘레 발판과 난간(높이 22)
+            if (h == FT_DRUM_H && r > 7.5 && r <= 9.8 && !stairHole(phi)) return FT_DECK;
+            if (h == FT_DRUM_H + 1 && r > 9.0 && r <= 9.8 && !stairHole(phi)) return FT_RAIL;
+            // 아래 원통
+            if (h < FT_DRUM_H && r <= 7.5) {
+                if (r <= 6.5) return h == 0 ? FT_DECK : null;                   // 속은 비어 있음
+                if (h <= 2 && Math.abs(angDiff(phi, 0.0)) * 7.5 <= 1.0) return null;   // 출입문
+                if (h == 10 && Math.floorMod((int) Math.round(phi / (Math.PI / 3)), 6) == (int) Math.round(phi / (Math.PI / 3)) % 6
+                        && Math.abs(phi - Math.round(phi / (Math.PI / 3)) * (Math.PI / 3)) * 7.5 <= 0.6) return Blocks.GLASS.defaultBlockState();   // 둥근 작은 창
+                return h % 6 == 5 ? FT_BAND : FT_WALL;
+            }
+            if (h == FT_DRUM_H && r <= 7.5) return FT_BAND;                    // 아래 원통 지붕
+            // 가운데 심과 탱크 셋
+            if (h > FT_DRUM_H && h <= 38 && r <= 2.5) return FT_WALL;
+            for (int t = 0; t < 3; t++) {
+                double ta = a0 + 0.5 + t * 2 * Math.PI / 3;
+                double tx = cx + 3.6 * Math.cos(ta), tz = cz + 3.6 * Math.sin(ta);
+                double tr = Math.hypot(x - tx, z - tz);
+                if (h > FT_DRUM_H && h <= 32 && tr <= 2.9) return h == 27 ? FT_BAND : FT_TANK;
+                if (h == 33 && tr <= 1.8) return FT_TANK;
+            }
+            // 위 원통과 지붕, 둥근 창, 통풍관, 안테나
+            if (h >= 34 && h <= 42 && r <= 4.5) {
+                if (h == 38 && r > 3.5 && Math.abs(angDiff(phi, Math.PI)) * 4.5 <= 0.8) return Blocks.GLASS.defaultBlockState();
+                return h == 42 || h == 34 ? FT_BAND : FT_WALL;
+            }
+            if (h == 43 && r <= 3.2) return FT_WALL;
+            if (h == 44 && r <= 1.6) return FT_BAND;
+            int vx = cx + (int) Math.round(2 * Math.cos(a0)), vz = cz + (int) Math.round(2 * Math.sin(a0));
+            if (x == vx && z == vz && h >= 43 && h <= 46) return FT_PIPE;     // 통풍관
+            if (x == cx && z == cz && h >= 45 && h <= 50) return FT_RAIL;     // 안테나
+            return null;
+        }
+
+        /** 계단 디딤판: 서는 높이 S = 1 + 22 * (u / 1.5), u = 바퀴(0 ~ 1.5), 끝이 발판 윗면. */
+        private BlockState stairBlock(double r, double phi, int h) {
+            for (int m = 0; m <= 1; m++) {
+                double u = phi / (2 * Math.PI) + m;
+                if (u > FT_TURNS) continue;
+                double S = 1 + FT_DRUM_H * u / FT_TURNS;
+                double s2 = Math.floor(S * 2) / 2;
+                int sb = (int) Math.floor(s2), stand = s2 - sb >= 0.5 ? sb + 1 : sb;
+                if (r > 9.5) { if (h == stand && Math.floorMod((int) Math.floor(phi * 9.8), 2) == 0) return FT_RAIL; continue; }
+                if (h == sb && s2 - sb >= 0.5) return FT_STEP;
+                if (h == sb - 1) return FT_DECK;
+                if (h >= stand && h <= stand + 2) return Blocks.AIR.defaultBlockState();
+            }
+            return null;
+        }
+
+        /** 계단이 발판으로 올라오는 자리(발판에 구멍). */
+        private boolean stairHole(double phi) {
+            double u = phi / (2 * Math.PI) + 1;
+            if (u > FT_TURNS) return false;
+            double S = 1 + FT_DRUM_H * u / FT_TURNS;
+            return S >= FT_DRUM_H - 4;
+        }
+
+        private static double angDiff(double a, double b) {
+            double d = Math.abs(a - b) % (2 * Math.PI);
+            return d > Math.PI ? 2 * Math.PI - d : d;
+        }
+    }
+
+    /** 0층 판상 고층 도시: 연락탑 둘레(설정자료: 연락탑 둘레는 붕괴 뒤 사람이 모여 산 주거지). 탑이 있는 격자점에서 약 420칸(흔들림) 안. */
+    static boolean slabCity(CityLayout.Params p, long seed, int k, int x, int z) {
+        if (k != 0) return false;
+        int tx = CityLayout.towerCoord(x), tz = CityLayout.towerCoord(z);
+        if (CityLayout.towerTopLayer(p, tx, tz) < 1) return false;
+        double d = Math.hypot(x - tx, z - tz);
+        return d < 420 + 120 * (CityLayout.noise(seed, x, z, 140.0, 977) - 0.5);
     }
 
     /** 전리품 통 자리: 4칸 격자의 한 칸에서만(통끼리 붙지 않게) 확률 chance*16. */
@@ -1677,8 +1897,8 @@ final class DistrictLayout {
             int dx = Math.min(dxa, dxb), dz = Math.min(dza, dzb);
             int li = nearW ? ix : ix + 1;                       // 가까운 세로 도로
             int lj = (dza <= dzb) ? jz : jz + 1;                // 가까운 가로 도로
-            boolean ns = dx <= ROAD_HALF && nsRoad(p, seed, k, li, jz);
-            boolean ew = dz <= ROAD_HALF && ewRoad(p, seed, k, ix, lj);
+            boolean ns = dx <= roadHalf(k) && nsRoad(p, seed, k, li, jz);
+            boolean ew = dz <= roadHalf(k) && ewRoad(p, seed, k, ix, lj);
             boolean exit = k == 0 && StartComplex.exitZone(p, seed, x, z, 3);
             Landmarks.Struct site = Landmarks.siteAt(p, seed, k, x, z);
             if (site == null) site = FacilityLayout.siteAt(p, seed, k, x, z);   // 시설층 랜드마크(기차역은 도로 위를 덮음)
@@ -1716,7 +1936,7 @@ final class DistrictLayout {
                 // 도로가 잔해 비탈에 묻힘: 아무것도 하지 않음
             } else if (ns || ew) {
                 // 도로
-                boolean curb = (ns && dx == ROAD_HALF && !(ew && dz < ROAD_HALF)) || (ew && dz == ROAD_HALF && !(ns && dx < ROAD_HALF));
+                boolean curb = (ns && dx == roadHalf(k) && !(ew && dz < roadHalf(k))) || (ew && dz == roadHalf(k) && !(ns && dx < roadHalf(k)));
                 if (curb) {
                     dc.surface = S_CURB;
                 } else if ((ns && dx == 0 && !ew && Math.floorMod(z, 8) < 4) || (ew && dz == 0 && !ns && Math.floorMod(x, 8) < 4)) {
@@ -1740,12 +1960,12 @@ final class DistrictLayout {
 
                 // 가로등: 연석 위, 일정 간격, 교차로 피함, 양쪽 번갈아
                 if (curb) {
-                    int light = lightAt(seed, k, fac, ns && dx == ROAD_HALF, x, z, li, lj, nearW, dza <= dzb, dx, dz);
+                    int light = lightAt(seed, k, fac, ns && dx == roadHalf(k), x, z, li, lj, nearW, dza <= dzb, dx, dz);
                     if (light != L_NONE) {
                         dc.light = light;
                         if (light == L_STUB) dc.lightH = 1 + CityLayout.rand(seed, x, z, 891, 3);
                     } else if (!fac) {
-                        poleWire(p, seed, k, ns && dx == ROAD_HALF, x, z, li, lj, ix, jz, nearW, dza <= dzb, dc);
+                        poleWire(p, seed, k, ns && dx == roadHalf(k), x, z, li, lj, ix, jz, nearW, dza <= dzb, dc);
                     }
                 }
             } else {
@@ -1876,7 +2096,7 @@ final class DistrictLayout {
         int off = CityLayout.rand(seed, lineIdx, onNs ? 0 : 1, 895 + k, LIGHT_STEP);
         boolean first = onNs ? westOfLine : northOfLine;
         if (first && Math.floorMod(along - off, LIGHT_STEP) != 0) return L_NONE;
-        if ((onNs ? dz : dx) <= ROAD_HALF + 3) return L_NONE;                  // 교차로 근처 제외
+        if ((onNs ? dz : dx) <= roadHalf(k) + 3) return L_NONE;                  // 교차로 근처 제외
         if (!(onNs ? westOfLine : northOfLine)) {
             if (Math.floorMod(along - off - LIGHT_STEP / 2, LIGHT_STEP) != 0) return L_NONE;   // 반대편은 반 칸 어긋나게
         }
@@ -2130,7 +2350,7 @@ final class DistrictLayout {
 
     /** along 위치의 side쪽 연석에서 서 있는 전봇대를 찾는다(휘어진 길이면 옆으로 조금 어긋날 수 있음). */
     private static Decor findPole(CityLayout.Params p, long seed, int k, boolean onNs, int x, int z, int along, int side, boolean across) {
-        int[] centers = across ? new int[]{2 * ROAD_HALF, -2 * ROAD_HALF} : new int[]{0};
+        int[] centers = across ? new int[]{2 * roadHalf(k), -2 * roadHalf(k)} : new int[]{0};
         for (int c : centers) {
             for (int d = 0; d <= 3; d++) {
                 for (int sgn : new int[]{1, -1}) {
@@ -2179,7 +2399,7 @@ final class DistrictLayout {
     private static int poleKind(long seed, int k, boolean onNs, int lineIdx, int along, int side, int ix, int jz) {
         for (int j = -1; j <= 2; j++) {
             int cross = onNs ? lineZ(seed, k, jz + j) : lineX(seed, k, ix + j);
-            if (Math.abs(along - cross) <= ROAD_HALF + 4) return 0;
+            if (Math.abs(along - cross) <= roadHalf(k) + 4) return 0;
         }
         double r = CityLayout.hash01(seed, lineIdx * 131 + (onNs ? 1 : 0) + side * 7, along, 908 + k);
         if (k == 0) return r < 0.35 ? 0 : r < 0.6 ? 2 : 1;
