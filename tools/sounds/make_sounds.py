@@ -562,36 +562,48 @@ def machine_step(seed):
     return finish(x, 1400, 0.25, 0.9, 0.6)
 
 
-def machine_grab(seed):
-    """집게가 블록을 무는 소리: 유압 '쉬-' 다음 둔한 '철컥'."""
+def machine_strike(seed):
+    """다리 끝이 콘크리트를 내리찍는 소리: 날카로운 쇠 '깡'(원작의 계속 울리던 쇠 부딪는 소리) + 묵직한 '쿵' + 콘크리트 금 가는 부스럭."""
     r = random.Random(seed)
-    x = zeros(0.9)
-    hs = int(0.28 * SR)
-    hiss = lowpass(biquad_bp(white(hs, seed), r.uniform(800, 1000), 0.7), 1800)
-    add_at(x, [v * math.sin(math.pi * i / hs) ** 0.7 for i, v in enumerate(hiss)], 0, 0.35)
-    at = int(0.3 * SR)
-    for f, a, tau in ((r.uniform(115, 130), 1.0, 0.09), (r.uniform(250, 280), 0.6, 0.06), (r.uniform(520, 560), 0.25, 0.03)):
-        add_at(x, mode(f, a, tau, 0.4, r.random() * TAU), at)
-    add_at(x, lowpass(burst(r, 600, 0.004, 0.7, 0.03), 1000), at, 2.0)
-    return finish(x, 1800, 0.12, 0.8, 0.4)
+    x = zeros(1.4)
+    th = lowpass(lowpass(white(int(0.05 * SR), seed), 1800), 1800)
+    add_at(x, [v * math.exp(-i / (0.008 * SR)) for i, v in enumerate(th)], 0, 2.2)
+    add_at(x, mode(r.uniform(55, 68), 1.0, 0.25, 0.8), 0)
+    add_at(x, mode(r.uniform(95, 110), 0.45, 0.12, 0.5), 0)
+    for f, a, tau in ((r.uniform(190, 215), 0.5, 0.35), (r.uniform(420, 470), 0.32, 0.22), (r.uniform(870, 940), 0.14, 0.12),
+                      (r.uniform(1380, 1480), 0.05, 0.06)):
+        add_at(x, mode(f, a, tau, 0.9, r.random() * TAU), int(0.002 * SR))
+    tt = 0.02
+    for i in range(r.randint(8, 14)):
+        add_at(x, burst(r, r.uniform(900, 2200), 0.0006, 1.0, 0.006), int(tt * SR), r.uniform(0.05, 0.16))
+        tt += r.uniform(0.01, 0.05)
+    x = reverb(x, wet=0.22, size=1.1, fb=0.75, damp=0.5, tail=0.0)[:len(x)]
+    return finish(x, 2600, 0.25, 0.9, 0.5)
 
 
-def machine_place(seed):
-    """콘크리트 블록을 내려놓는 소리: 묵직한 '쿵'과 짧게 긁히는 소리, 작은 부스러기."""
+def machine_crumble(seed):
+    """찍힌 블록이 부서져 무너지는 소리: 크게 쪼개지는 '쩍', 갈리는 소리, 떨어지는 덩어리들의 둔한 충돌, 낮은 울림."""
     r = random.Random(seed)
-    x = zeros(0.8)
-    th = lowpass(lowpass(white(int(0.06 * SR), seed), 280), 280)
-    add_at(x, [v * math.exp(-i / (0.02 * SR)) for i, v in enumerate(th)], 0, 3.0)
-    add_at(x, mode(r.uniform(62, 78), 0.8, 0.12, 0.5), 0)
-    add_at(x, mode(r.uniform(140, 170), 0.3, 0.05, 0.3), 0)
-    sc = int(0.16 * SR)
-    scrape = lowpass(biquad_bp(white(sc, seed + 1), 650, 0.6), 1500)
-    add_at(x, [v * math.exp(-i / (0.05 * SR)) for i, v in enumerate(scrape)], int(0.01 * SR), 0.35)
-    tt = 0.03
-    for i in range(r.randint(3, 6)):
-        add_at(x, burst(r, r.uniform(900, 1600), 0.0006, 1.0, 0.006), int(tt * SR), r.uniform(0.05, 0.15))
-        tt += r.uniform(0.02, 0.06)
-    return finish(x, 1600, 0.15, 0.85, 0.5)
+    x = zeros(2.2)
+    cr = lowpass(biquad_bp(white(int(0.12 * SR), seed), r.uniform(700, 900), 0.6), 2400)
+    add_at(x, [v * math.exp(-i / (0.03 * SR)) for i, v in enumerate(cr)], 0, 1.2)
+    add_at(x, mode(r.uniform(48, 58), 0.7, 0.4, 1.2), 0)
+    gr = int(0.6 * SR)
+    grind = lowpass(biquad_bp(white(gr, seed + 1), 420, 0.5), 1200)
+    add_at(x, [v * math.sin(math.pi * i / gr) * 0.5 for i, v in enumerate(grind)], int(0.05 * SR), 0.5)
+    tt = 0.25
+    for i in range(r.randint(5, 9)):
+        g = r.uniform(0.35, 1.0)
+        th = lowpass(lowpass(white(int(0.04 * SR), seed + 10 + i), 380), 380)
+        add_at(x, [v * math.exp(-i2 / (0.015 * SR)) for i2, v in enumerate(th)], int(tt * SR), 1.6 * g)
+        add_at(x, mode(r.uniform(80, 140), 0.3 * g, 0.07, 0.3), int(tt * SR))
+        for k in range(r.randint(2, 5)):
+            add_at(x, burst(r, r.uniform(1000, 2000), 0.0005, 1.0, 0.005), int((tt + r.uniform(0, 0.08)) * SR), r.uniform(0.03, 0.1) * g)
+        tt += r.uniform(0.08, 0.22)
+        if tt > 1.9:
+            break
+    x = reverb(x, wet=0.25, size=1.2, fb=0.76, damp=0.55, tail=0.0)[:len(x)]
+    return finish(x, 2200, 0.25, 0.9, 0.6)
 
 
 def robot_tone(x, at, f0, f1, d, g):
@@ -690,8 +702,8 @@ EVENTS = {
     "rain.drip_leaf": (["drip_leaf_%d" % i for i in range(4)], 10),
     "machine.hum": (["machine_hum"], 32),
     "machine.step": (["machine_step_%d" % i for i in range(3)], 48),
-    "machine.grab": (["machine_grab_%d" % i for i in range(2)], 24),
-    "machine.place": (["machine_place_%d" % i for i in range(3)], 32),
+    "machine.strike": (["machine_strike_%d" % i for i in range(3)], 48),
+    "machine.crumble": (["machine_crumble_%d" % i for i in range(3)], 40),
     "robot.beep": (["robot_beep_%d" % i for i in range(4)], 16),
     "robot.talk": (["robot_talk_%d" % i for i in range(3)], 16),
     "robot.step": (["robot_step_%d" % i for i in range(3)], 12),
@@ -733,7 +745,7 @@ def main():
     job("rain_roof", rain_roof)
     job("machine_hum", machine_hum)
     for name, f in (("drip_soft", drip_soft), ("drip_puddle", drip_puddle), ("drip_wood", drip_wood), ("drip_leaf", drip_leaf),
-                    ("machine_grab", machine_grab), ("machine_place", machine_place), ("machine_step", machine_step),
+                    ("machine_strike", machine_strike), ("machine_crumble", machine_crumble), ("machine_step", machine_step),
                     ("robot_beep", robot_beep), ("robot_talk", robot_talk), ("robot_step", robot_step)):
         ev = name.replace("_", ".", 1) if name.startswith(("machine", "robot")) else "rain." + name
         for i in range(len(EVENTS[ev][0])):

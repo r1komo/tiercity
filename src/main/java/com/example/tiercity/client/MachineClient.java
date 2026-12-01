@@ -20,9 +20,10 @@ import net.minecraftforge.fml.common.Mod;
 import org.joml.Vector3f;
 
 /**
- * 건설 기계(클라이언트): 네 다리의 걸음새, 발을 딛을 때의 '쿵' 소리·먼지·땅 울림(화면이 살짝 흔들림), 가까이 있으면 도는 낮은 구동음.
+ * 건설 기계(클라이언트): 네 다리의 걸음새, 발을 딛을 때의 '쿵' 소리·먼지·땅 울림(화면이 살짝 흔들림), 가까이 있으면 도는 낮은 구동음,
+ * 벽을 찍는 다리의 발끝 길(strikeFoot)과 찍을 때의 땅 울림, 등 위 감지기 통이 가까운 사람(32칸) 쪽으로 천천히 돎.
  * 걸음새: 왼뒤 → 왼앞 → 오른뒤 → 오른앞 차례로 한 다리씩 든다(주기의 1/4 동안 들고 3/4은 땅에 붙어 몸통이 가는 만큼 뒤로 밀림).
- * 집기·내려놓기 소리는 서버가 튼다(ConstructionMachine).
+ * 찍기·부서짐 소리는 서버가 튼다(ConstructionMachine).
  */
 @Mod.EventBusSubscriber(modid = TierCityMod.MODID, value = Dist.CLIENT)
 public final class MachineClient {
@@ -62,6 +63,24 @@ public final class MachineClient {
         return new Vector3f(LEGS[leg][0] * FOOT_X, dy, LEGS[leg][1] * FOOT_Z + dz);
     }
 
+    /**
+     * 찍는 다리의 발끝(몸통 기준). poke 0~1: 디딘 자리에서 목표 블록 윗면까지 위로 둥글게(최대 4칸) 옮김.
+     * 1 넘으면 목표 위로 곧게 들어 올림(1.6이면 약 2칸, 조금 몸 쪽으로).
+     */
+    static Vector3f strikeFoot(Vector3f planted, Vector3f tgt, float poke) {
+        if (poke <= 1.0F) {
+            float e = poke * poke * (3 - 2 * poke);
+            Vector3f p = new Vector3f(planted).lerp(tgt, e);
+            p.y += 4.0F * Mth.sin(e * Mth.PI);
+            return p;
+        }
+        float u = poke - 1.0F;
+        Vector3f p = new Vector3f(tgt);
+        p.y += 3.2F * u;
+        p.x *= 1.0F - 0.1F * u;
+        return p;
+    }
+
     /** 걸을 때 몸통이 오르내림. */
     static float bob(float walk, float lift) {
         return 0.12F * lift * Mth.cos(walk * 4 * Mth.TWO_PI);
@@ -76,6 +95,20 @@ public final class MachineClient {
         boolean near = d2 < 40 * 40 && !m.isRemoved();
         int act = m.activity();
         s.hum = Follow.to(mc, s.hum, m, TierCityMod.SND_MACHINE_HUM.get(), near ? (act == 0 ? 0.3F : 0.7F) : 0, act == 0 ? 0.9F : 1.03F);
+        // 감지기 통: 가까운 사람 쪽으로(몸통 기준 각도), 없으면 앞으로
+        net.minecraft.world.entity.player.Player near2 = mc.level.getNearestPlayer(m, 32.0);
+        float want = 0.0F;
+        if (near2 != null) {
+            want = Mth.wrapDegrees((float) Math.toDegrees(Math.atan2(near2.getX() - m.getX(), near2.getZ() - m.getZ())) - m.bodyYaw());
+        }
+        m.lookC = m.lookC + Mth.clamp(Mth.wrapDegrees(want - m.lookC), -1.5F, 1.5F);
+        // 내리찍는 순간: 땅 울림
+        if (m.pokeO > 1.001F && m.pokeC <= 1.0001F && m.strikePos().isPresent()) {
+            net.minecraft.core.BlockPos b = m.strikePos().get();
+            double dist = Math.sqrt(mc.player.distanceToSqr(b.getX() + 0.5, b.getY() + 1, b.getZ() + 0.5));
+            shake = Math.max(shake, (float) Math.max(0, 0.8 - dist / 40));
+            shakeAt = System.nanoTime();
+        }
         if (m.liftC < 0.3F || d2 > 64 * 64) return;
         double yaw = Math.toRadians(m.bodyYaw());
         float sin = (float) Math.sin(yaw), cos = (float) Math.cos(yaw);

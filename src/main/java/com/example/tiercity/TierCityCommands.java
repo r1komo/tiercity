@@ -36,10 +36,11 @@ public final class TierCityCommands {
                         .then(Commands.literal("aquarium").executes(ctx -> locate(ctx.getSource(), true, FacilityLayout.AQUARIUM, "aquarium")))
                         .then(Commands.literal("submarine").executes(ctx -> locate(ctx.getSource(), true, FacilityLayout.DOCK, "submarine")))
                         .then(Commands.literal("core").executes(ctx -> locate(ctx.getSource(), true, FacilityLayout.CORE, "core")))
-                        .then(Commands.literal("construction").executes(ctx -> locateWorks(ctx.getSource())))));
+                        .then(Commands.literal("construction").executes(ctx -> locateWorks(ctx.getSource())))
+                        .then(Commands.literal("demolition").executes(ctx -> locateWorks(ctx.getSource())))));
     }
 
-    /** 가장 가까운 공사 현장(1·2층; 1·2층에 있으면 그 층만). 기계가 다니는 길 끝으로 이동. */
+    /** 가장 가까운 철거 현장(1·2층; 1·2층에 있으면 그 층만). 기계가 다니는 길 끝으로 이동. */
     private static int locateWorks(CommandSourceStack source) {
         ServerLevel level = source.getLevel();
         if (!(level.getChunkSource().getGenerator() instanceof LayeredCityChunkGenerator)) {

@@ -888,9 +888,9 @@ final class DistrictLayout {
                 if (rel <= s.H) return WK_COL;
                 return rel <= s.H + 2 && CityLayout.hash01(seed, x, z, 851) < 0.8 ? WK_REBAR : null;
             }
-            if (db == 0) {                                                    // 작업 벽: 처음엔 몇 단만(나머지는 기계가 쌓음)
-                int course = rel - 1;
-                return rel <= s.H && (course < s.courses || (course == s.courses && da < s.partial)) ? WK_WALL : null;
+            if (db == 0) {                                                    // 작업 벽: 맨 위 0~2단은 이미 헐렸고 그 아래 단은 일부만(기계가 위에서부터 허묾)
+                int top = s.H - (s.courses - 1);
+                return rel < top || (rel == top && da >= s.partial) ? WK_WALL : null;
             }
             boolean perim = db == depth || a == s.a0 || a == s.a1;
             if (rel == 4) return WK_SLAB;                                     // 1층 바닥판(2층 바닥)

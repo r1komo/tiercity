@@ -64,7 +64,7 @@ public class TierCityMod {
     public static final RegistryObject<EntityType<ImprovedFish>> FISH = ENTITIES.register("improved_fish",
             () -> EntityType.Builder.<ImprovedFish>of(ImprovedFish::new, MobCategory.WATER_AMBIENT).sized(0.7F, 0.4F).clientTrackingRange(4)
                     .build(MODID + ":improved_fish"));
-    /** 아직 움직이는 거대 건설 기계(공사 현장마다 하나). */
+    /** 아직 움직이는 거대 건설 기계(철거 현장마다 하나). */
     public static final RegistryObject<EntityType<ConstructionMachine>> MACHINE = ENTITIES.register("construction_machine",
             () -> EntityType.Builder.<ConstructionMachine>of(ConstructionMachine::new, MobCategory.MISC).sized(1.2F, 30.0F)
                     .clientTrackingRange(10).updateInterval(2).fireImmune().build(MODID + ":construction_machine"));
@@ -114,8 +114,8 @@ public class TierCityMod {
     public static final RegistryObject<net.minecraft.sounds.SoundEvent> SND_RAIN_DRIP_LEAF = sound("rain.drip_leaf");
     public static final RegistryObject<net.minecraft.sounds.SoundEvent> SND_MACHINE_HUM = sound("machine.hum");
     public static final RegistryObject<net.minecraft.sounds.SoundEvent> SND_MACHINE_STEP = sound("machine.step");
-    public static final RegistryObject<net.minecraft.sounds.SoundEvent> SND_MACHINE_GRAB = sound("machine.grab");
-    public static final RegistryObject<net.minecraft.sounds.SoundEvent> SND_MACHINE_PLACE = sound("machine.place");
+    public static final RegistryObject<net.minecraft.sounds.SoundEvent> SND_MACHINE_STRIKE = sound("machine.strike");
+    public static final RegistryObject<net.minecraft.sounds.SoundEvent> SND_MACHINE_CRUMBLE = sound("machine.crumble");
     public static final RegistryObject<net.minecraft.sounds.SoundEvent> SND_ROBOT_BEEP = sound("robot.beep");
     public static final RegistryObject<net.minecraft.sounds.SoundEvent> SND_ROBOT_TALK = sound("robot.talk");
     public static final RegistryObject<net.minecraft.sounds.SoundEvent> SND_ROBOT_STEP = sound("robot.step");

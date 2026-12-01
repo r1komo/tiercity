@@ -8,8 +8,8 @@ import net.minecraftforge.gametest.GameTestHolder;
 import net.minecraftforge.gametest.PrefixGameTestTemplate;
 
 /**
- * 건설 기계 동작 시험(gradlew.bat runGameTestServer, 창 없음): 빈 마당에 3칸짜리 한 단 작업 벽과 기계를 놓고,
- * 기계가 자재 칸에서 블록을 집어 세 자리를 모두 채우는지 본다(약 2~3분).
+ * 건설 기계 동작 시험(gradlew.bat runGameTestServer, 창 없음): 빈 마당에 3칸짜리 한 단 작업 벽(콘크리트)과 기계를 놓고,
+ * 기계가 다리로 찍어 세 칸을 모두 허무는지 본다(약 1~2분).
  */
 @GameTestHolder(TierCityMod.MODID)
 @PrefixGameTestTemplate(false)
@@ -32,6 +32,7 @@ public class MachineGameTest {
         w.laneB = w.wb + 6;
         w.A0 = o.getX(); w.A1 = o.getX() + 23; w.B0 = o.getZ(); w.B1 = o.getZ() + 11;
         w.x0 = w.A0; w.x1 = w.A1; w.z0 = w.B0; w.z1 = w.B1;
+        for (int a = w.a0; a <= w.a1; a++) h.getLevel().setBlock(new BlockPos(a, w.base + 1, w.wb), Blocks.LIGHT_GRAY_CONCRETE.defaultBlockState(), 3);
         ConstructionMachine m = TierCityMod.MACHINE.get().create(h.getLevel());
         if (m == null) {
             h.fail("기계를 만들 수 없음");
@@ -41,7 +42,7 @@ public class MachineGameTest {
         h.getLevel().addFreshEntity(m);
         h.succeedWhen(() -> {
             for (int a = w.a0; a <= w.a1; a++) {
-                h.assertTrue(h.getLevel().getBlockState(new BlockPos(a, w.base + 1, w.wb)).is(Blocks.LIGHT_GRAY_CONCRETE), "빈자리 " + (a - w.a0));
+                h.assertTrue(!h.getLevel().getBlockState(new BlockPos(a, w.base + 1, w.wb)).is(Blocks.LIGHT_GRAY_CONCRETE), "남은 벽 " + (a - w.a0));
             }
             m.discard();
         });
