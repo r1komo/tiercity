@@ -90,12 +90,150 @@ public final class CityLayout {
         final boolean broken, rampGap;
         final double tearAng, tearHalf, gapAng;
         final int tearY0, tearY1;
+        /** 탑 바깥 벽의 임시 승강기들(없으면 빈 배열). */
+        Elev[] elevs = new Elev[0];
         Tower(int cx, int cz, int topLayer, boolean broken, double tearAng, double tearHalf, int tearY0, int tearY1,
               boolean rampGap, double gapAng) {
             this.cx = cx; this.cz = cz; this.topLayer = topLayer; this.wallTop = layerBase(topLayer);
             this.broken = broken; this.tearAng = tearAng; this.tearHalf = tearHalf;
             this.tearY0 = tearY0; this.tearY1 = tearY1; this.rampGap = rampGap; this.gapAng = gapAng;
         }
+    }
+
+    /**
+     * 층을 잇는 탑 바깥 벽을 따라 k층에서 k+1층으로 오르는 임시 승강기(원작 3화: 탑 안의 진짜 승강기는 아무도 움직일 줄 몰라 바깥에 따로 만든 것).
+     * 방향 (ox, oz)는 축에 맞춤. 지역 좌표 a = 탑 중심에서 바깥으로, b = 옆. 객실 5x5 = a ∈ [r0, r0+4], |b| ≤ 2.
+     * 틀 = a ∈ [r0-1, r0+5], |b| ≤ 3(모서리 기둥·가이드 레일·가로대), 위층 판에는 객실 자리만큼 구멍, 위 승강장 위로 머리 틀(ELEV_HEAD).
+     */
+    public static final class Elev {
+        public final int cx, cz, k, ox, oz, r0, yB, yT, wallTop;
+        Elev(int cx, int cz, int k, int ox, int oz, int r0, int wallTop) {
+            this.cx = cx; this.cz = cz; this.k = k; this.ox = ox; this.oz = oz; this.r0 = r0;
+            this.yB = layerBase(k); this.yT = layerBase(k + 1); this.wallTop = wallTop;
+        }
+        public int a(int x, int z) { return (x - cx) * ox + (z - cz) * oz; }
+        public int b(int x, int z) { return -(x - cx) * oz + (z - cz) * ox; }
+        public int wx(int a, int b) { return cx + ox * a - oz * b; }
+        public int wz(int a, int b) { return cz + oz * a + ox * b; }
+        /** 객실 가운데(블록 중심 포함). */
+        public double carX() { return wx(r0 + 2, 0) + 0.5; }
+        public double carZ() { return wz(r0 + 2, 0) + 0.5; }
+        /** 객실(엔티티) 바닥 높이: 아래·위 승강장. */
+        public int carBottom() { return yB + 1; }
+        public int carTop() { return yT + 1; }
+        public int headY() { return yT + ELEV_HEAD; }
+        /** 승강장 쪽(열린 쪽) 방향 인덱스: 0 S(+z), 1 N, 2 E(+x), 3 W. */
+        public int openDir() { return ox > 0 ? 2 : ox < 0 ? 3 : oz > 0 ? 0 : 1; }
+        boolean inCar(int x, int z) {
+            int a = a(x, z), b = b(x, z);
+            return a >= r0 && a <= r0 + 4 && Math.abs(b) <= 2;
+        }
+        boolean covers(int x, int z) {
+            int a = a(x, z), b = b(x, z);
+            return a >= r0 - 14 && a <= r0 + 7 && Math.abs(b) <= 27;
+        }
+    }
+
+    public static final int ELEV_HEAD = 9;
+    static final double ELEV_CHANCE = 0.55;
+    private static final BlockState EL_FRAME = Blocks.POLISHED_BLACKSTONE.defaultBlockState();
+    private static final BlockState EL_GUIDE = Blocks.IRON_BARS.defaultBlockState();
+    private static final BlockState EL_PAINT = Blocks.BLACK_CONCRETE.defaultBlockState();
+    private static final int[] DIGITS = {   // 3x5 글꼴, 줄마다 3비트(위 줄부터)
+            0x7B6F, 0x2C97, 0x73E7, 0x73CF, 0x5BC9, 0x79CF, 0x79EF, 0x7249, 0x7BEF, 0x7BCF};
+
+    private static Elev[] elevators(long seed, int cx, int cz, int topLayer, boolean broken, double tearAng, double tearHalf,
+                                    int tearY0, int tearY1) {
+        java.util.ArrayList<Elev> out = new java.util.ArrayList<>();
+        int wallTop = layerBase(topLayer), prevDir = -1;
+        for (int k = 0; k < topLayer; k++) {
+            if (hash01(seed, cx, cz, 420 + k) >= ELEV_CHANCE) { prevDir = -1; continue; }
+            int yB = layerBase(k), yT = layerBase(k + 1);
+            double rB = radiusAt(wallTop, yB);
+            int start = rand(seed, cx, cz, 430 + k, 4), dir = -1;
+            for (int i = 0; i < 4 && dir < 0; i++) {
+                int d = (start + i) % 4;
+                if (d == prevDir) continue;
+                double phi = d * Math.PI / 2;
+                boolean ok = true;
+                for (int j = k; j <= k + 1 && j < topLayer; j++) {
+                    if (angDiff(phi, doorAngle(j)) * rB < 18) ok = false;
+                }
+                if (broken && tearY1 >= yB && tearY0 <= yT + ELEV_HEAD && angDiff(phi, tearAng) < tearHalf + 0.35) ok = false;
+                if (ok) dir = d;
+            }
+            prevDir = dir;
+            if (dir < 0) continue;
+            int ox = dir == 0 ? 1 : dir == 2 ? -1 : 0, oz = dir == 1 ? 1 : dir == 3 ? -1 : 0;
+            out.add(new Elev(cx, cz, k, ox, oz, (int) Math.ceil(rB) + 2, wallTop));
+        }
+        return out.toArray(new Elev[0]);
+    }
+
+    private static boolean elevClear(Elev[] es, int k, int x, int z) {
+        for (Elev e : es) {
+            if (k != e.k && k != e.k + 1) continue;
+            int a = e.a(x, z), b = e.b(x, z);
+            if (a >= e.r0 - 2 && a <= e.r0 + 7 && Math.abs(b) <= 5) return true;
+        }
+        return false;
+    }
+
+    /** (x, z) 둘레 탑의 승강기들(탑이 없거나 승강기가 없으면 빈 배열). */
+    public static Elev[] elevatorsNear(Params p, long seed, int x, int z) {
+        int tcx = towerCoord(x), tcz = towerCoord(z);
+        int tl = towerTopLayer(p, tcx, tcz);
+        if (tl < 1) return new Elev[0];
+        return tower(seed, tcx, tcz, tl).elevs;
+    }
+
+    /** 승강기 틀 블록(틀과 무관하면 null). 객실 자리는 비워 둠(위층 판 구멍은 column에서). */
+    static BlockState elevatorBlock(long seed, Elev e, int x, int y, int z) {
+        int top = e.headY();
+        if (y <= e.yB || y > top) return null;
+        int a = e.a(x, z), b = e.b(x, z), ab = Math.abs(b);
+        int a0 = e.r0 - 1, a1 = e.r0 + 5, rel = y - e.yB;
+        boolean landB = y <= e.yB + 4, landT = y > e.yT && y <= e.yT + 4;
+        boolean girt = y == top || (Math.floorMod(rel, 6) == 0 && y < e.yT - 1);
+        if (a >= a0 && a <= a1 && ab <= 3) {
+            if (ab == 3 && (a == a0 || a == a1)) return EL_FRAME;                  // 모서리 기둥
+            if (ab == 3 && a == e.r0 + 2) return EL_GUIDE;                         // 가이드 레일
+            if (ab == 3) {
+                if (girt) return EL_FRAME;
+                if ((y == e.yB + 1 || y == e.yB + 2 || y == e.yT + 1 || y == e.yT + 2)) return Fixtures.bars(e.ox != 0 ? 0 : 1);   // 승강장 난간
+                return null;
+            }
+            if (a == a0) return girt ? EL_FRAME : null;                             // 벽 쪽 가로대
+            if (a == a1) return (y == top || (girt && !landB && !landT && Math.floorMod(rel, 12) == 0)) ? EL_FRAME : null;   // 열린 쪽(승강장 높이는 비움)
+            if (y == top && b == 0) return EL_FRAME;                                // 머리 가로보(도르래 축)
+            if (y == top - 1 && b == 0 && a == e.r0 + 2) return EL_FRAME;           // 도르래 뭉치
+            return null;
+        }
+        if (ab == 3 && a < a0 && a > e.r0 - 14 && Math.floorMod(rel, 12) == 0 && y < e.yT - 1) {   // 벽에 박은 받침
+            double r = Math.sqrt((double) a * a + 9.0);
+            if (r > radiusAt(e.wallTop, y) - 1.5) return EL_FRAME;
+            return null;
+        }
+        if (a == a1 + 1 && b == 4 && (y == e.yB + 1 || y == e.yT + 1)) return Fixtures.console(e.openDir());   // 부르는 조작반
+        return null;
+    }
+
+    /** 승강기 옆 탑 벽에 칠한 큰 층 번호(아래 승강장 = k+1, 위 승강장 = k+2, 두 자리, 3배 크기, 군데군데 벗겨짐). */
+    private static boolean painted(long seed, Elev e, int x, int y, int z) {
+        int a = e.a(x, z);
+        if (a < e.r0 - 16 || a > e.r0) return false;
+        int b = e.b(x, z), col = -7 - b;                      // 밖에서 보면 승강기 오른쪽, 왼쪽에서 오른쪽으로 읽힘
+        if (col < 0 || col >= 21) return false;
+        for (int s = 0; s < 2; s++) {
+            int v0 = (s == 0 ? e.yB : e.yT) + 12, v = y - v0;
+            if (v < 0 || v >= 15) continue;
+            int num = e.k + 1 + s, digit = col < 9 ? num / 10 % 10 : col >= 12 ? num % 10 : -1;
+            if (digit < 0) return false;
+            int cx = (col < 9 ? col : col - 12) / 3, row = 4 - v / 3;
+            if ((DIGITS[digit] >> (14 - (row * 3 + cx)) & 1) == 0) return false;
+            return hash01(seed, x * 31 + y, z, 441) >= 0.14;
+        }
+        return false;
     }
 
     /**
@@ -113,7 +251,8 @@ public final class CityLayout {
      * rodY[k] >= 0 이면 k층의 떨어져 나간 자리로 뻗은 철근(그 높이와 위 한 칸, 2칸 굵기).
      */
     public record Column(Layer[] layers, int pillarTop, int rebarTop, Pillar pillar, int pillarYtop, int[] rodY, Tower tower,
-                         DistrictLayout.Decor[] decor, StartComplex.Hall hall) {
+                         DistrictLayout.Decor[] decor, StartComplex.Hall hall, Elev[] elev) {
+        public boolean hasElev() { return elev != null; }
         public boolean hasDeck() {
             for (Layer l : layers) if (l != null) return true;
             return false;
@@ -124,7 +263,7 @@ public final class CityLayout {
         }
         public boolean hasPillar() { return pillar != null; }
         public boolean hasTower() { return tower != null; }
-        public boolean isEmpty() { return pillar == null && tower == null && hall == null && !hasDeck() && !hasRod(); }
+        public boolean isEmpty() { return pillar == null && tower == null && hall == null && elev == null && !hasDeck() && !hasRod(); }
         public int topSolid() {
             int t = -1;
             for (Layer l : layers) if (l != null) t = Math.max(t, l.maxY());
@@ -133,6 +272,7 @@ public final class CityLayout {
             if (tower != null) t = Math.max(t, tower.wallTop);
             for (DistrictLayout.Decor d : decor) if (d != null) t = Math.max(t, d.maxY);
             if (hall != null) t = Math.max(t, StartComplex.CEIL);
+            if (elev != null) for (Elev e : elev) t = Math.max(t, e.headY());
             return t;
         }
     }
@@ -689,7 +829,9 @@ public final class CityLayout {
         double tearHalf = 0.35 + 0.4 * hash01(seed, cx, cz, 406);
         boolean rampGap = broken && hash01(seed, cx, cz, 407) < 0.5;
         double gapAng = tearAng + (hash01(seed, cx, cz, 408) - 0.5) * tearHalf;
-        return new Tower(cx, cz, topLayer, broken, tearAng, tearHalf, y0, y1, rampGap, gapAng);
+        Tower t = new Tower(cx, cz, topLayer, broken, tearAng, tearHalf, y0, y1, rampGap, gapAng);
+        t.elevs = elevators(seed, cx, cz, topLayer, broken, tearAng, tearHalf, y0, y1);
+        return t;
     }
 
     private static double angDiff(double a, double b) {
@@ -740,6 +882,9 @@ public final class CityLayout {
                 double depth = 2.0 + 5.0 * Math.min(1.0, (nn - PIT_THRESHOLD) / 0.12);
                 if (r > rout - depth) return AIR;
             }
+            if (r > rout - 1.3) {
+                for (Elev e : t.elevs) if (painted(seed, e, x, y, z)) return EL_PAINT;
+            }
             return PILLAR;
         }
 
@@ -770,7 +915,7 @@ public final class CityLayout {
         long r2 = (long) wx * wx + (long) wz * wz;
         long R0 = p.radius();
         long lim0 = R0 + PILLAR_MAX_R + TILT_MARGIN + PILLAR_SPACING + 4L * RIM_STEP;
-        if (r2 > lim0 * lim0) return new Column(layers, -1, -1, null, 0, rodY, null, new DistrictLayout.Decor[n], null);
+        if (r2 > lim0 * lim0) return new Column(layers, -1, -1, null, 0, rodY, null, new DistrictLayout.Decor[n], null, null);
 
         Hit h = locate(seed, p.fragmentSize(), wx, wz);
         LayerInfo[] infos = new LayerInfo[n];
@@ -822,6 +967,26 @@ public final class CityLayout {
                 }
             }
         }
+        // 탑 바깥 승강기: 틀이 닿는 컬럼이면 기록, 객실 자리는 위층 판에 구멍
+        Elev[] elev = null;
+        long el = PILLAR_MAX_R + 10;
+        if (ex * ex + ez * ez <= el * el) {
+            int tl = towerTopLayer(p, pcx, pcz);
+            if (tl >= 1) {
+                Tower tt = tw != null ? tw : tower(seed, pcx, pcz, tl);
+                int cnt = 0;
+                for (Elev e : tt.elevs) if (e.covers(wx, wz)) cnt++;
+                if (cnt > 0) {
+                    elev = new Elev[cnt];
+                    int i = 0;
+                    for (Elev e : tt.elevs) {
+                        if (!e.covers(wx, wz)) continue;
+                        elev[i++] = e;
+                        if (e.inCar(wx, wz) && e.k + 1 < n) layers[e.k + 1] = null;
+                    }
+                }
+            }
+        }
         // 판 위 도시(도로, 가로등, 건물, 파인 자국, 돌무더기, 눈)
         DistrictLayout.Decor[] decor = new DistrictLayout.Decor[n];
         if (tw == null) {
@@ -837,6 +1002,7 @@ public final class CityLayout {
                     }
                 }
                 if (l == null) continue;
+                if (elev != null && elevClear(elev, k, wx, wz)) continue;   // 승강기 틀·승강장 자리는 꾸밈 없음
                 DistrictLayout.Decor d = DistrictLayout.decorate(p, seed, k, wx, wz, l);
                 if (d == null) continue;
                 decor[k] = d;
@@ -846,7 +1012,7 @@ public final class CityLayout {
             }
         }
         StartComplex.Hall hall = (tw == null && pil == null && StartComplex.touches(p, wx, wz)) ? StartComplex.hall(p, seed) : null;
-        return new Column(layers, pillarTop, rebarTop, pil, pYtop, rodY, tw, decor, hall);
+        return new Column(layers, pillarTop, rebarTop, pil, pYtop, rodY, tw, decor, hall, elev);
     }
 
     /** 판 위 장식을 뺀 k층 판(건물 터 고르기용). */
@@ -956,6 +1122,12 @@ public final class CityLayout {
         if (c.hall() != null) {
             BlockState hs = StartComplex.block(seed, c.hall(), x, y, z);
             if (hs != null) return hs;
+        }
+        if (c.elev() != null) {
+            for (Elev e : c.elev()) {
+                BlockState es = elevatorBlock(seed, e, x, y, z);
+                if (es != null) return es;
+            }
         }
         if (c.tower() != null) {
             BlockState ts = towerBlock(seed, c.tower(), x, y, z);

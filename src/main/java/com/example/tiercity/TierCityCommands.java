@@ -37,7 +37,52 @@ public final class TierCityCommands {
                         .then(Commands.literal("submarine").executes(ctx -> locate(ctx.getSource(), true, FacilityLayout.DOCK, "submarine")))
                         .then(Commands.literal("core").executes(ctx -> locate(ctx.getSource(), true, FacilityLayout.CORE, "core")))
                         .then(Commands.literal("construction").executes(ctx -> locateWorks(ctx.getSource())))
-                        .then(Commands.literal("demolition").executes(ctx -> locateWorks(ctx.getSource())))));
+                        .then(Commands.literal("demolition").executes(ctx -> locateWorks(ctx.getSource())))
+                        .then(Commands.literal("elevator").executes(ctx -> locateElevator(ctx.getSource())))));
+    }
+
+    /** 가장 가까운 탑 바깥 승강기(지금 층에 승강장이 있는 것 우선). 그 층 승강장 앞으로 이동. */
+    private static int locateElevator(CommandSourceStack source) {
+        ServerLevel level = source.getLevel();
+        if (!(level.getChunkSource().getGenerator() instanceof LayeredCityChunkGenerator)) {
+            source.sendFailure(Component.translatable("message.tiercity.not_city"));
+            return 0;
+        }
+        long seed = LayeredCityChunkGenerator.layoutSeed(level.getChunkSource().randomState());
+        CityLayout.Params params = TierCityConfig.params();
+        Component name = Component.translatable("tiercity.site.elevator");
+        Vec3 pos = source.getPosition();
+        int here = LayeredCityChunkGenerator.layerAt(pos.y);
+        int ci = Math.floorDiv((int) Math.floor(pos.x) + CityLayout.PILLAR_SPACING / 2, CityLayout.PILLAR_SPACING);
+        int cj = Math.floorDiv((int) Math.floor(pos.z) + CityLayout.PILLAR_SPACING / 2, CityLayout.PILLAR_SPACING);
+        int bx = 0, by = 0, bz = 0;
+        double bestD = Double.MAX_VALUE;
+        for (int r = 0; r <= 40; r++) {
+            for (int i = ci - r; i <= ci + r; i++) {
+                for (int j = cj - r; j <= cj + r; j++) {
+                    if (Math.max(Math.abs(i - ci), Math.abs(j - cj)) != r) continue;
+                    int tx = i * CityLayout.PILLAR_SPACING, tz = j * CityLayout.PILLAR_SPACING;
+                    for (CityLayout.Elev e : CityLayout.elevatorsNear(params, seed, tx, tz)) {
+                        boolean top = here == e.k + 1;
+                        int sx = e.wx(e.r0 + 8, 0), sz = e.wz(e.r0 + 8, 0);
+                        double d = Math.hypot(sx - pos.x, sz - pos.z) + (here == e.k || top ? 0 : 100000);
+                        if (d < bestD) { bestD = d; bx = sx; by = (top ? e.yT : e.yB) + 1; bz = sz; }
+                    }
+                }
+            }
+            if (bestD < 100000 && (r - 1) * CityLayout.PILLAR_SPACING > bestD) break;
+        }
+        if (bestD == Double.MAX_VALUE) {
+            source.sendFailure(Component.translatable("message.tiercity.site_not_found", name));
+            return 0;
+        }
+        final int fx = bx, fy = by, fz = bz, dist = (int) Math.round(Math.hypot(bx - pos.x, bz - pos.z));
+        String tp = "/tp @s " + fx + " " + fy + " " + fz;
+        source.sendSuccess(() -> Component.translatable("message.tiercity.site_found", name, fx, fy, fz, dist)
+                .withStyle(st -> st.withColor(ChatFormatting.GREEN)
+                        .withClickEvent(new ClickEvent(ClickEvent.Action.SUGGEST_COMMAND, tp))
+                        .withHoverEvent(new HoverEvent(HoverEvent.Action.SHOW_TEXT, Component.literal(tp)))), false);
+        return 1;
     }
 
     /** 가장 가까운 철거 현장(1·2층; 1·2층에 있으면 그 층만). 기계가 다니는 길 끝으로 이동. */

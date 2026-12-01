@@ -14,7 +14,8 @@ import net.minecraft.world.level.block.state.BlockState;
 import org.joml.Vector3f;
 
 /**
- * 자율 관리 기계 모양(원작 9화, 사용자가 준 두 장면 기준): 진짜 블록 모델을 쌓은 모형. 로컬 앞 +z, 블록 단위, 키 2.95칸.
+ * 자율 관리 기계 모양(원작 9화, 사용자가 준 두 장면 기준): 진짜 블록 모델을 쌓은 모형. 블록 단위, 키 2.95칸.
+ * 모형 좌표: 좁은 면(+x 머리 쪽)이 앞, 넓은 면(±z)이 양옆(렌더 때 -90도 돌려 엔티티 앞에 맞춤).
  * - 몸통: 얇은 판자(넓은 앞뒤 면 0.72, 좁은 옆면 0.3, 높이 1.85). 넓은 면마다 길이·높이가 엇갈린 세로 홈 둘(홈 테 + 검은 틈 + 아래 핀),
  *   모서리 나사, 머리 둘레 이음매(넓은 면은 세로로 내려오다 비스듬히, 옆면은 가로).
  * - 머리: 몸통 +x 위 모서리 조각(넓은 면 쪽 0.22 x 옆면 쪽 0.3 x 높이 0.62, 안쪽 아래가 비스듬히 깎임). 꽂혀 있을 때 렌즈가 넓은 앞면 쪽을 본다.
@@ -52,15 +53,19 @@ public class CaretakerRenderer extends EntityRenderer<CaretakerRobot> {
         float rel = Mth.clamp(Mth.wrapDegrees(Mth.rotLerp(pt, e.yHeadRotO, e.yHeadRot) - body), -75.0F, 75.0F);
         float pitch = Mth.clamp(Mth.lerp(pt, e.xRotO, e.getXRot()), -40.0F, 40.0F);
         float wpos = e.walkAnimation.position(pt), wspd = Math.min(1.0F, e.walkAnimation.speed(pt));
-        float ph = Mth.sin(wpos * 0.6662F) * wspd;
+        float ph = Mth.sin(wpos * 0.6662F) * wspd, pc = Mth.cos(wpos * 0.6662F) * wspd;
         float bob = Math.abs(Mth.cos(wpos * 0.6662F)) * 0.02F * wspd;
         float t = e.tickCount + pt;
         float dep = Mth.lerp(pt, e.unfoldO, e.unfoldC);
         float ext = 0.5F + 0.5F * Mth.sin(t * 0.021F + e.getId() * 1.7F);                   // 펼친 채 천천히 내렸다 올림(둘러보기)
         ps.pushPose();
         ps.mulPose(Axis.YP.rotationDegrees(-body));
+        ps.mulPose(Axis.YP.rotationDegrees(-90.0F));                                        // 모형 +x(머리 쪽 좁은 면) = 앞, 넓은 면 = 양옆
         ps.translate(0.0F, bob, 0.0F);
-        for (float[] s : SLOTS) leg(ps, buf, light, s, Math.max(0.0F, s[4] == 0 ? ph : -ph), bob);
+        for (float[] s : SLOTS) {
+            float sg = s[4] == 0 ? 1.0F : -1.0F;
+            leg(ps, buf, light, s, sg * 0.25F * ph, 0.12F * Math.max(0.0F, sg * pc), bob);
+        }
         body(ps, buf, light, dep);
         head(ps, buf, light, rel, pitch, dep, ext, t);
         ps.popPose();
@@ -76,12 +81,12 @@ public class CaretakerRenderer extends EntityRenderer<CaretakerRobot> {
         return TOP - HH + CH * (N - 1 - k) / N;
     }
 
-    /** 다리 = 넓은 면 홈에 끼운 막대: 위 끝 핀이 홈을 따라 미끄러지고 막대는 면을 따라 내려와 몸통 아래로 빠진다. 들 때는 핀이 올라가며 바깥으로 살짝 벌어짐. */
-    private void leg(PoseStack ps, MultiBufferSource buf, int light, float[] s, float lift, float bob) {
+    /** 다리 = 옆면(넓은 면) 홈에 끼운 막대: 위 끝 핀이 홈을 따라 미끄러지고 막대는 면을 따라 내려와 몸통 아래로 빠진다. 걸을 때 면 안에서 앞뒤로 흔들고 앞으로 갈 때 핀이 올라가 발을 듦. */
+    private void leg(PoseStack ps, MultiBufferSource buf, int light, float[] s, float ang, float lift, float bob) {
         float side = s[0], len = HIP + s[2] * H + 0.06F + bob;
         ps.pushPose();
-        ps.translate(s[1], len - bob + 0.14F * lift, side * (D + 0.026F));
-        ps.mulPose(Axis.XP.rotation(-side * 0.2F * lift));
+        ps.translate(s[1], len - bob + lift, side * (D + 0.026F));
+        ps.mulPose(Axis.ZP.rotation(ang));
         bb.cube(ps, buf, DARK, new Vector3f(0.0F, 0.0F, 0.0F), 0.05F, light);                 // 핀
         bb.box(ps, buf, PALE, -0.022F, -len + 0.04F, -0.022F, 0.022F, 0.0F, 0.022F, light);    // 가는 막대
         bb.box(ps, buf, DARK, -0.032F, -len, -0.035F, 0.032F, -len + 0.04F, 0.035F, light);    // 끝
@@ -133,7 +138,7 @@ public class CaretakerRenderer extends EntityRenderer<CaretakerRobot> {
         Vector3f out = new Vector3f(dock.x + ox * Mth.cos(r) + oz * Mth.sin(r), dock.y + oy, dock.z - ox * Mth.sin(r) + oz * Mth.cos(r));
         float a = smooth(dep * 2.2F), b = smooth((dep - 0.3F) / 0.7F), yp = smooth((dep - 0.25F) / 0.6F);
         Vector3f pos = new Vector3f(Mth.lerp(a, dock.x, out.x), Mth.lerp(b, dock.y, out.y), Mth.lerp(a, dock.z, out.z));
-        float hy = Mth.lerp(yp, -90.0F, -rel), hp = pitch * yp;
+        float hy = Mth.lerp(yp, -90.0F, 90.0F - rel), hp = pitch * yp;                     // 앞 = 모형 +x
         if (dep > 0.02F) {
             float ry = (float) Math.toRadians(hy), rp = (float) Math.toRadians(hp);
             float ty = HH / 2 * Mth.cos(rp), tz = HH / 2 * Mth.sin(rp);

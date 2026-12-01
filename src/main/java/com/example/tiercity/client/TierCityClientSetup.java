@@ -31,5 +31,6 @@ public final class TierCityClientSetup {
         event.registerEntityRenderer(TierCityMod.FISH.get(), ImprovedFishRenderer::new);
         event.registerEntityRenderer(TierCityMod.MACHINE.get(), MachineRenderer::new);
         event.registerEntityRenderer(TierCityMod.CARETAKER.get(), CaretakerRenderer::new);
+        event.registerEntityRenderer(TierCityMod.ELEVATOR.get(), ElevatorRenderer::new);
     }
 }

@@ -66,8 +66,8 @@ public class LayeredCityChunkGenerator extends ChunkGenerator {
                     int wx = minX + lx, wz = minZ + lz;
                     CityLayout.Column col = CityLayout.column(params, seed, wx, wz);
                     if (col.isEmpty()) continue;
-                    if (col.hasTower()) {
-                        // 탑 자리: 탑이 판/철근보다 우선하므로 한 칸씩 합쳐서 채운다
+                    if (col.hasTower() || col.hasElev()) {
+                        // 탑·승강기 자리: 탑·틀이 판/철근보다 우선하므로 한 칸씩 합쳐서 채운다
                         int topY = Math.min(CityLayout.MIN_Y + CityLayout.HEIGHT - 1, col.topSolid());
                         for (int y = CityLayout.MIN_Y; y <= topY; y++) {
                             BlockState s = CityLayout.block(seed, col, wx, y, wz);
@@ -222,6 +222,13 @@ public class LayeredCityChunkGenerator extends ChunkGenerator {
                 m.setJob(w);
                 region.addFreshEntity(m);
             }
+        }
+        for (CityLayout.Elev e : CityLayout.elevatorsNear(p, seed, cx, cz)) {   // 탑 바깥 승강기 객실(아래 승강장)
+            if ((net.minecraft.util.Mth.floor(e.carX()) >> 4) != cp.x || (net.minecraft.util.Mth.floor(e.carZ()) >> 4) != cp.z) continue;
+            ElevatorCar car = TierCityMod.ELEVATOR.get().create(region.getLevel());
+            if (car == null) continue;
+            car.setSite(e);
+            region.addFreshEntity(car);
         }
         for (int k = 0; k < p.layers(); k++) {
             if (!FacilityLayout.facilityLayer(p, k)) continue;

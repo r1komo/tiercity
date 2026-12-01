@@ -68,6 +68,10 @@ public class TierCityMod {
     public static final RegistryObject<EntityType<ConstructionMachine>> MACHINE = ENTITIES.register("construction_machine",
             () -> EntityType.Builder.<ConstructionMachine>of(ConstructionMachine::new, MobCategory.MISC).sized(1.2F, 30.0F)
                     .clientTrackingRange(10).updateInterval(2).fireImmune().build(MODID + ":construction_machine"));
+    /** 탑 바깥 임시 승강기 객실(바닥판 5x5가 충돌 상자). */
+    public static final RegistryObject<EntityType<ElevatorCar>> ELEVATOR = ENTITIES.register("elevator",
+            () -> EntityType.Builder.<ElevatorCar>of(ElevatorCar::new, MobCategory.MISC).sized(5.0F, ElevatorCar.FLOOR)
+                    .clientTrackingRange(12).updateInterval(1).fireImmune().build(MODID + ":elevator"));
     /** 자율 관리 기계(수조 시설). */
     public static final RegistryObject<EntityType<CaretakerRobot>> CARETAKER = ENTITIES.register("caretaker",
             () -> EntityType.Builder.<CaretakerRobot>of(CaretakerRobot::new, MobCategory.MISC).sized(0.8F, 2.95F)
@@ -119,6 +123,12 @@ public class TierCityMod {
     public static final RegistryObject<net.minecraft.sounds.SoundEvent> SND_ROBOT_BEEP = sound("robot.beep");
     public static final RegistryObject<net.minecraft.sounds.SoundEvent> SND_ROBOT_TALK = sound("robot.talk");
     public static final RegistryObject<net.minecraft.sounds.SoundEvent> SND_ROBOT_STEP = sound("robot.step");
+    public static final RegistryObject<net.minecraft.sounds.SoundEvent> SND_ELEVATOR_START = sound("elevator.start");
+    public static final RegistryObject<net.minecraft.sounds.SoundEvent> SND_ELEVATOR_STOP = sound("elevator.stop");
+    public static final RegistryObject<net.minecraft.sounds.SoundEvent> SND_ELEVATOR_RUN = sound("elevator.run");
+    public static final RegistryObject<net.minecraft.sounds.SoundEvent> SND_ELEVATOR_JOLT = sound("elevator.jolt");
+    public static final RegistryObject<net.minecraft.sounds.SoundEvent> SND_PUDDLE_STEP = sound("puddle.step");
+    public static final RegistryObject<net.minecraft.sounds.SoundEvent> SND_PUDDLE_LAND = sound("puddle.land");
 
     private static RegistryObject<net.minecraft.sounds.SoundEvent> sound(String name) {
         return SOUNDS.register(name, () -> net.minecraft.sounds.SoundEvent.createVariableRangeEvent(new net.minecraft.resources.ResourceLocation(MODID, name)));

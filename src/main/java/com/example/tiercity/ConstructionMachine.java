@@ -47,6 +47,8 @@ public class ConstructionMachine extends Entity {
     /** 들어 올린 높이(POKE 1.6 = 발끝이 블록 위 약 2칸). */
     static final float RAISED = 1.6F;
 
+    /** 길을 따라 걷는 속도(칸/틱). */
+    static final double WALK = 0.075;
     private static final int S_FIND = 0, S_MOVE = 1, S_REACH = 2, S_LIFT = 3, S_HIT = 4, S_BREAK = 5, S_RETRACT = 6, S_IDLE = 7;
     private static final BlockState WALL = Blocks.LIGHT_GRAY_CONCRETE.defaultBlockState();
 
@@ -167,32 +169,32 @@ public class ConstructionMachine extends Entity {
             }
             case S_MOVE -> {
                 double goal = standA + 0.5, d = goal - laneA();
-                double na = laneA() + Math.signum(d) * Math.min(0.045, Math.abs(d));
+                double na = laneA() + Math.signum(d) * Math.min(WALK, Math.abs(d));
                 setPos(alongX ? na : getX(), getY(), alongX ? getZ() : na);
                 act = 2;
                 if (Math.abs(goal - laneA()) < 0.005) {
                     state = S_REACH;
-                    timer = 40;                                            // 서서 발을 고름
+                    timer = 20;                                            // 서서 발을 고름
                 }
             }
-            case S_REACH -> {                                              // 다리를 들어 목표 위로(약 8초)
+            case S_REACH -> {                                              // 다리를 들어 목표 위로(약 4.5초)
                 if (!standing(p)) { state = S_RETRACT; break; }
                 entityData.set(STRIKE, Optional.of(p));
-                if (toward(POKE, 1.0F, 0.006F)) {
+                if (toward(POKE, 1.0F, 0.011F)) {
                     hits = 0;
                     state = S_LIFT;
                 }
             }
             case S_LIFT -> {
                 if (!standing(p)) { state = S_RETRACT; break; }
-                if (toward(POKE, RAISED, 0.012F)) state = S_HIT;
+                if (toward(POKE, RAISED, 0.02F)) state = S_HIT;
             }
             case S_HIT -> {                                                // 내리찍기
                 if (!standing(p)) { state = S_RETRACT; break; }
                 if (toward(POKE, 1.0F, 0.09F)) {
                     impact(p);
                     hits++;
-                    timer = 25 + random.nextInt(25);
+                    timer = 14 + random.nextInt(14);
                     state = hits >= 3 ? S_BREAK : S_LIFT;
                 }
             }
@@ -203,9 +205,9 @@ public class ConstructionMachine extends Entity {
             }
             case S_RETRACT -> {                                            // 다리를 거둬 땅에
                 level().destroyBlockProgress(getId(), p, -1);
-                if (toward(POKE, 0.0F, 0.008F)) {
+                if (toward(POKE, 0.0F, 0.014F)) {
                     entityData.set(STRIKE, Optional.empty());
-                    timer = 200 + random.nextInt(200);
+                    timer = 80 + random.nextInt(120);
                     state = S_FIND;
                 }
             }

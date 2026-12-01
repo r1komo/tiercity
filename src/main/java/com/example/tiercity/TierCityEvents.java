@@ -156,4 +156,26 @@ public final class TierCityEvents {
         }
         player.sendSystemMessage(Component.translatable("message.tiercity.items_recovered", tx, ty, tz));
     }
+
+    /** 승강장 조작반(콘솔)을 우클릭하면 둘레의 승강기 객실을 부른다. */
+    @SubscribeEvent
+    public static void onUseConsole(net.minecraftforge.event.entity.player.PlayerInteractEvent.RightClickBlock event) {
+        if (event.getHand() != net.minecraft.world.InteractionHand.MAIN_HAND) return;
+        if (!event.getLevel().getBlockState(event.getPos()).is(TierCityMod.CONSOLE.get())) return;
+        if (ElevatorCar.callNear(event.getLevel(), event.getPos())) {
+            event.getLevel().playSound(event.getEntity(), event.getPos(), net.minecraft.sounds.SoundEvents.STONE_BUTTON_CLICK_ON,
+                    net.minecraft.sounds.SoundSource.BLOCKS, 0.6F, 0.8F);
+            event.setCanceled(true);
+            event.setCancellationResult(net.minecraft.world.InteractionResult.sidedSuccess(event.getLevel().isClientSide));
+        }
+    }
+
+    /** 움직이는 승강기에서는 내릴 수 없다. */
+    @SubscribeEvent
+    public static void onMount(net.minecraftforge.event.entity.EntityMountEvent event) {
+        if (event.isDismounting() && event.getEntityBeingMounted() instanceof ElevatorCar car && car.moving() && !car.isRemoved()
+                && event.getEntityMounting().isAlive()) {
+            event.setCanceled(true);
+        }
+    }
 }

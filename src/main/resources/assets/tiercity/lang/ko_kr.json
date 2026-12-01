@@ -186,5 +186,7 @@
   "entity.tiercity.caretaker.say.4": "관리 기록을 갱신합니다. 마지막 지시를 받은 지 오래되었습니다.",
   "entity.tiercity.caretaker.say.5": "수조에 손을 대지 마십시오.",
   "entity.tiercity.caretaker.say.6": "멀리서 큰 기계의 진동이 감지됩니다. 작업 계획과 맞지 않습니다.",
-  "entity.tiercity.caretaker.say.7": "저는 이곳을 관리하도록 만들어졌습니다. 다른 일은 알지 못합니다."
+  "entity.tiercity.caretaker.say.7": "저는 이곳을 관리하도록 만들어졌습니다. 다른 일은 알지 못합니다.",
+  "entity.tiercity.elevator": "승강기 객실",
+  "tiercity.site.elevator": "탑 바깥 승강기"
 }

@@ -663,6 +663,136 @@ def robot_step(seed):
     return finish(x, 2400, 0.08, 0.6, 0.2)
 
 
+# ---------------- 승강기(원작 3화의 낡은 임시 승강기) ----------------
+def elevator_run():
+    """움직이는 동안의 고리(8초): 낡은 권양기 전동기의 낮은 웅웅거림, 쇠사슬이 도르래를 지나는 규칙적인 '착착', 발굽이 레일을 긁는 소리, 가끔 삐걱임."""
+    L, F = 8 * SR, SR
+    n = L + F
+    r = random.Random(81)
+    t = [i / SR for i in range(n)]
+    x = [0.0] * n
+    for f, a in ((60, 1.0), (120, 0.5), (180, 0.22), (240, 0.08)):
+        for i in range(n):
+            x[i] += a * math.sin(TAU * f * t[i])
+    x = [v * (1 + 0.2 * math.sin(TAU * 0.25 * t[i])) * 0.25 for i, v in enumerate(x)]
+    rum = normalize(lowpass(lowpass(brown(n, 82), 140), 140), 0.45)
+    out = mix(x, rum)
+    k = 0.0
+    while k < (L + F) / SR - 0.1:                                       # 사슬 마디(초당 약 4.5번)
+        add_at(out, lowpass(burst(r, r.uniform(700, 1000), 0.002, 1.4, 0.03), 1600), int(k * SR), r.uniform(0.18, 0.28))
+        add_at(out, mode(r.uniform(320, 360), 0.08, 0.03, 0.08), int(k * SR))
+        k += 0.222 + r.uniform(-0.01, 0.01)
+    scrape = gain(biquad_bp(white(n, 83), 1500, 2.5), 0.05)
+    scrape = [v * (0.4 + 0.6 * max(0.0, math.sin(TAU * 0.5 * t[i] + 1.0))) for i, v in enumerate(scrape)]
+    out = mix(out, scrape)
+    for c in (1.3, 5.1):                                                # 삐걱임 두 번
+        m = int(0.5 * SR)
+        f0 = r.uniform(230, 300)
+        ph, g = 0.0, []
+        for i in range(m):
+            ph += TAU * f0 * (1 + 0.15 * math.sin(TAU * 3 * i / SR)) / SR
+            g.append(math.sin(ph) * math.sin(math.pi * i / m) * (0.6 + 0.4 * math.sin(TAU * 31 * i / SR)))
+        add_at(out, g, int(c * SR), 0.1)
+    out = reverb(lowpass(out, 2200), wet=0.25, size=0.8, fb=0.7, damp=0.5, tail=0.5)[:n]
+    return normalize(loop(out, L), 0.6)
+
+
+def elevator_start():
+    """출발: 쇠 걸쇠가 풀리는 '철컥', 접이문이 닫히며 덜그럭, 전동기가 낮게 돌기 시작."""
+    r = random.Random(84)
+    x = zeros(1.6)
+    add_at(x, lowpass(burst(r, 900, 0.004, 1.0, 0.05), 2000), 0, 0.8)
+    for f, a, tau in ((310, 0.5, 0.25), (590, 0.3, 0.15), (1130, 0.12, 0.08)):
+        add_at(x, mode(f, a, tau, 0.6), 0)
+    t = 0.12
+    for i in range(6):                                                  # 접이문 살이 부딪는 덜그럭
+        add_at(x, lowpass(burst(r, r.uniform(1100, 1600), 0.002, 1.5, 0.02), 2400), int(t * SR), r.uniform(0.2, 0.4))
+        t += r.uniform(0.03, 0.07)
+    m = int(1.2 * SR)
+    ph = 0.0
+    for i in range(m):                                                  # 전동기 돌기 시작(올라가는 웅)
+        u = i / m
+        ph += TAU * (25 + 35 * min(1.0, u * 1.5)) / SR
+        x[int(0.35 * SR) + i] += 0.35 * min(1.0, u * 3) * (math.sin(ph) + 0.4 * math.sin(2 * ph))
+    return normalize(fade_out(reverb(lowpass(x, 2600), wet=0.3, size=0.8, fb=0.72, damp=0.45, tail=0.6), 0.3), 0.8)
+
+
+def elevator_stop():
+    """도착: 전동기가 잦아들고 제동기가 '쿵' 물리며 객실이 쇠 소리를 내며 흔들려 멈춤, 걸쇠 '철컥'."""
+    r = random.Random(85)
+    x = zeros(1.8)
+    m = int(0.6 * SR)
+    ph = 0.0
+    for i in range(m):
+        u = i / m
+        ph += TAU * (60 - 35 * u) / SR
+        x[i] += 0.3 * (1 - u) * (math.sin(ph) + 0.4 * math.sin(2 * ph))
+    at = int(0.55 * SR)
+    add_at(x, lowpass(white(int(0.08 * SR), 86), 300), at, 0.9)
+    for f, a, tau in ((72, 0.8, 0.35), (260, 0.45, 0.3), (515, 0.25, 0.2), (980, 0.1, 0.1)):
+        add_at(x, mode(f, a, tau, 1.0), at)
+    add_at(x, lowpass(burst(r, 1000, 0.003, 1.0, 0.04), 2200), int(1.05 * SR), 0.5)
+    add_at(x, mode(640, 0.2, 0.1, 0.3), int(1.05 * SR))
+    return normalize(fade_out(reverb(lowpass(x, 2400), wet=0.35, size=0.9, fb=0.75, damp=0.45, tail=0.7), 0.3), 0.85)
+
+
+def elevator_jolt():
+    """덜컥: 쇠가 미끄러지며 긁히는 비명, 크게 '쾅' 내려앉음, 객실 전체가 울리고 사슬이 떨림."""
+    r = random.Random(87)
+    x = zeros(3.0)
+    m = int(0.45 * SR)
+    ph = 0.0
+    for i in range(m):                                                  # 긁히는 비명(내려가는 음)
+        u = i / m
+        ph += TAU * (520 - 220 * u) * (1 + 0.02 * math.sin(TAU * 37 * i / SR)) / SR
+        x[i] += 0.25 * math.sin(math.pi * u) * (math.sin(ph) + 0.5 * math.sin(2.01 * ph))
+    add_at(x, gain(biquad_bp(white(m, 88), 1800, 3.0), 0.3), 0)
+    at = int(0.4 * SR)
+    add_at(x, lowpass(white(int(0.1 * SR), 89), 260), at, 1.2)
+    for f, a, tau in ((55, 1.0, 0.6), (190, 0.6, 0.5), (430, 0.4, 0.4), (870, 0.2, 0.25), (1460, 0.08, 0.15)):
+        add_at(x, mode(f, a, tau, 2.0, r.random() * TAU), at)
+    t = 0.5
+    for i in range(10):                                                 # 사슬 떨림
+        add_at(x, lowpass(burst(r, r.uniform(800, 1300), 0.002, 1.5, 0.02), 2000), int(t * SR), r.uniform(0.1, 0.3) * 0.85 ** i)
+        t += r.uniform(0.04, 0.12)
+    return normalize(fade_out(reverb(lowpass(x, 2600), wet=0.4, size=1.2, fb=0.8, damp=0.4, tail=1.0), 0.5), 0.9)
+
+
+# ---------------- 웅덩이 밟기 ----------------
+def puddle_step(seed):
+    """얕은 웅덩이를 밟는 '찰박': 발바닥이 물을 누르는 둔한 '툭', 짧게 흩어지는 물 잡음, 작은 방울 몇 개가 다시 떨어짐."""
+    r = random.Random(seed)
+    x = zeros(0.45)
+    add_at(x, lowpass(burst(r, r.uniform(250, 380), 0.006, 0.8, 0.05), 900), 0, 0.6)
+    m = int(r.uniform(0.07, 0.11) * SR)
+    sw = biquad_bp(white(m, r.randrange(1 << 30)), r.uniform(1500, 2200), 0.7)
+    sw = [v * math.sin(math.pi * i / m) ** 0.7 * math.exp(-i / (0.5 * m)) for i, v in enumerate(sw)]
+    add_at(x, sw, int(0.005 * SR), 0.9)
+    t = r.uniform(0.03, 0.06)
+    for i in range(r.randint(3, 6)):
+        add_at(x, bubble(r, r.uniform(800, 1500), r.uniform(1.2, 1.6), 0.015, 0.008), int(t * SR), r.uniform(0.1, 0.3) * 0.8 ** i)
+        t += r.uniform(0.02, 0.06)
+    return finish(x, 3400, 0.06, 0.7)
+
+
+def puddle_land(seed):
+    """뛰어내려 웅덩이에 착지: 묵직한 '첨벙', 넓게 흩어지는 물보라, 튀어 오른 물방울들이 잇따라 떨어짐."""
+    r = random.Random(seed)
+    x = zeros(1.0)
+    add_at(x, lowpass(burst(r, r.uniform(180, 260), 0.012, 0.7, 0.09), 700), 0, 1.0)
+    m = int(r.uniform(0.18, 0.25) * SR)
+    sw = biquad_bp(white(m, r.randrange(1 << 30)), r.uniform(1200, 1700), 0.6)
+    sw = [v * math.sin(math.pi * i / m) ** 0.5 * math.exp(-i / (0.45 * m)) for i, v in enumerate(sw)]
+    add_at(x, sw, int(0.004 * SR), 1.0)
+    t = r.uniform(0.08, 0.14)
+    for i in range(r.randint(10, 15)):
+        add_at(x, bubble(r, r.uniform(700, 1600), r.uniform(1.2, 1.7), 0.018, 0.01), int(t * SR), r.uniform(0.12, 0.35) * 0.9 ** i)
+        if r.random() < 0.5:
+            add_at(x, burst(r, r.uniform(1800, 2800), 0.0005, 1.2, 0.006), int((t + 0.003) * SR), 0.15)
+        t += r.uniform(0.02, 0.07)
+    return finish(x, 3200, 0.08, 0.8)
+
+
 def ruins_collapse(seed):
     r = random.Random(seed)
     sec = 3.5
@@ -709,6 +839,12 @@ EVENTS = {
     "robot.step": (["robot_step_%d" % i for i in range(3)], 12),
     "summit.wind": (["summit_wind"], None),
     "ruins.collapse": (["ruins_collapse_%d" % i for i in range(2)], 64),
+    "elevator.run": (["elevator_run"], 32),
+    "elevator.start": (["elevator_start"], 32),
+    "elevator.stop": (["elevator_stop"], 32),
+    "elevator.jolt": (["elevator_jolt"], 64),
+    "puddle.step": (["puddle_step_%d" % i for i in range(5)], 12),
+    "puddle.land": (["puddle_land_%d" % i for i in range(3)], 16),
 }
 
 
@@ -744,6 +880,14 @@ def main():
     job("rain_near_shower", rain_near, True)
     job("rain_roof", rain_roof)
     job("machine_hum", machine_hum)
+    job("elevator_run", elevator_run)
+    job("elevator_start", elevator_start)
+    job("elevator_stop", elevator_stop)
+    job("elevator_jolt", elevator_jolt)
+    for i in range(5):
+        job("puddle_step_%d" % i, puddle_step, 900 + i)
+    for i in range(3):
+        job("puddle_land_%d" % i, puddle_land, 950 + i)
     for name, f in (("drip_soft", drip_soft), ("drip_puddle", drip_puddle), ("drip_wood", drip_wood), ("drip_leaf", drip_leaf),
                     ("machine_strike", machine_strike), ("machine_crumble", machine_crumble), ("machine_step", machine_step),
                     ("robot_beep", robot_beep), ("robot_talk", robot_talk), ("robot_step", robot_step)):

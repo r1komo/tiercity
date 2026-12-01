@@ -186,5 +186,7 @@
   "entity.tiercity.caretaker.say.4": "Updating maintenance log. It has been a long time since the last instruction.",
   "entity.tiercity.caretaker.say.5": "Please do not touch the tanks.",
   "entity.tiercity.caretaker.say.6": "Vibration of a large machine detected in the distance. It does not match the work plan.",
-  "entity.tiercity.caretaker.say.7": "I was made to look after this place. I know of nothing else."
+  "entity.tiercity.caretaker.say.7": "I was made to look after this place. I know of nothing else.",
+  "entity.tiercity.elevator": "Elevator car",
+  "tiercity.site.elevator": "Tower elevator"
 }
