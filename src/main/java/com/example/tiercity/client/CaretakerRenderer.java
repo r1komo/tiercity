@@ -39,12 +39,14 @@ public class CaretakerRenderer extends EntityRenderer<CaretakerRobot> {
     /** 홈(= 다리): {면 +1/-1, x, 아래 비율, 위 비율, 다리 무리}. */
     static final float[][] SLOTS = {{1, -0.21F, 0.26F, 0.72F, 0}, {1, 0.03F, 0.10F, 0.62F, 1}, {-1, -0.25F, 0.16F, 0.80F, 1}, {-1, -0.06F, 0.15F, 0.76F, 0}};
 
+    static final float SCALE = 0.85F;
+
     private final BlockBoxes bb;
 
     public CaretakerRenderer(EntityRendererProvider.Context ctx) {
         super(ctx);
         this.bb = new BlockBoxes(ctx.getBlockRenderDispatcher());
-        this.shadowRadius = 0.4F;
+        this.shadowRadius = 0.34F;
     }
 
     @Override
@@ -61,6 +63,7 @@ public class CaretakerRenderer extends EntityRenderer<CaretakerRobot> {
         ps.pushPose();
         ps.mulPose(Axis.YP.rotationDegrees(-body));
         ps.mulPose(Axis.YP.rotationDegrees(-90.0F));                                        // 모형 +x(머리 쪽 좁은 면) = 앞, 넓은 면 = 양옆
+        ps.scale(SCALE, SCALE, SCALE);                                                      // v0.71: 조금 작게(키 2.95 → 2.5)
         ps.translate(0.0F, bob, 0.0F);
         for (float[] s : SLOTS) {
             float sg = s[4] == 0 ? 1.0F : -1.0F;

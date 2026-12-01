@@ -59,4 +59,5 @@ public class Blocks {
   public static final Block COARSE_DIRT=new Block("COARSE_DIRT");
   public static final Block GRAVEL=new Block("GRAVEL");
   public static final Block PACKED_MUD=new Block("PACKED_MUD");
+  public static final Block LEVER=new Block("LEVER");
 }

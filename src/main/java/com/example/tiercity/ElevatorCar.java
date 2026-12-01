@@ -28,8 +28,8 @@ import java.util.UUID;
 
 /**
  * 층을 잇는 탑 바깥의 낡은 임시 승강기 객실(원작 3화: 탑 안의 진짜 승강기는 아무도 움직일 줄 몰라 바깥에 따로 만든 것, 백 년도 더 된 것, 오르다 흔들리며 기욺).
- * 5x5 바닥판(엔티티 충돌 상자, 높이 0.5) 위에 철골·창이 달린 객실(모양은 client/ElevatorRenderer). 월드 생성 때 아래 승강장에 놓인다.
- * 바닥을 우클릭하거나 승강장 조작반(콘솔)을 우클릭하면 다른 승강장으로 움직인다. 타고 있던 사람·케텐크라트·물건은 움직이는 동안 승객이 되어
+ * 5x5 바닥판(엔티티 충돌 상자, 높이 1) 위에 철골·창이 달린 객실(모양은 client/ElevatorRenderer). 월드 생성 때 아래 승강장에 놓인다.
+ * 승강장마다 열린 쪽 모서리 기둥에 레버: 객실이 그 승강장에 있으면 다른 승강장으로 보내고, 없으면 부른다(객실 안에서도 닿음). 타고 있던 사람·케텐크라트·물건은 움직이는 동안 승객이 되어
  * 같은 자리에 선 채로 함께 오르내린다(움직이는 동안 내릴 수 없음). 오르는 도중 가끔 덜컥 내려앉으며 기울었다가 다시 움직인다.
  * 부서지지 않는다(창작 모드에서 치면 사라짐).
  */
@@ -43,7 +43,8 @@ public class ElevatorCar extends Entity {
     static final EntityDataAccessor<Byte> DIR = SynchedEntityData.defineId(ElevatorCar.class, EntityDataSerializers.BYTE);
     static final EntityDataAccessor<Float> TILT = SynchedEntityData.defineId(ElevatorCar.class, EntityDataSerializers.FLOAT);
 
-    public static final float FLOOR = 0.5F;
+    /** 바닥판 두께(= 엔티티 높이). 승강장에 서면 바닥판 윗면이 판 위 서는 높이와 같다. */
+    public static final float FLOOR = 1.0F;
     /** 오르내리는 속도(칸/틱): 160칸 약 40초. */
     static final double SPEED = 0.2;
     public static final byte STOPPED = 0, UP = 1, DOWN = 2, JOLT = 3;
@@ -166,19 +167,16 @@ public class ElevatorCar extends Entity {
         offsets.clear();
     }
 
-    /** 승강장 조작반이 부름: 그 높이에 가까운 승강장으로. 이미 거기 있으면 종만 울림. */
-    void call(int y) {
+    /** 승강장 레버: 객실이 그 승강장에 있으면 다른 승강장으로, 없으면 그 승강장으로 부름. */
+    void lever(int y) {
         if (moving()) return;
-        boolean up = Math.abs(y + 1 - topY()) < Math.abs(y + 1 - bottomY());
-        if (up ? getY() >= topY() - 0.01 : getY() <= bottomY() + 0.01) {
-            level().playSound(null, getX(), getY() + 2, getZ(), TierCityMod.SND_ELEVATOR_STOP.get(), SoundSource.BLOCKS, 0.5F, 1.3F);
-            return;
-        }
-        depart(up);
+        boolean topLanding = Math.abs(y - 2 - topY()) < Math.abs(y - 2 - bottomY());
+        boolean here = topLanding ? getY() >= topY() - 0.01 : getY() <= bottomY() + 0.01;
+        depart(here != topLanding);
     }
 
-    /** 조작반(콘솔) 둘레의 승강기를 부른다(승강기가 있으면 true). */
-    public static boolean callNear(Level level, BlockPos pos) {
+    /** 레버 둘레의 승강기를 움직인다(승강기가 있으면 true). */
+    public static boolean leverNear(Level level, BlockPos pos) {
         List<ElevatorCar> cars = level.getEntitiesOfClass(ElevatorCar.class, new AABB(pos).inflate(10, 200, 10));
         ElevatorCar best = null;
         double bd = Double.MAX_VALUE;
@@ -188,7 +186,7 @@ public class ElevatorCar extends Entity {
             if (d < bd) { bd = d; best = c; }
         }
         if (best == null) return false;
-        if (!level.isClientSide) best.call(pos.getY());
+        if (!level.isClientSide) best.lever(pos.getY());
         return true;
     }
 
@@ -203,9 +201,7 @@ public class ElevatorCar extends Entity {
 
     @Override
     public InteractionResult interact(Player player, InteractionHand hand) {
-        if (hand != InteractionHand.MAIN_HAND || player.isSecondaryUseActive()) return InteractionResult.PASS;
-        if (!level().isClientSide && !moving()) depart(getY() < (bottomY() + topY()) / 2.0);
-        return InteractionResult.sidedSuccess(level().isClientSide);
+        return InteractionResult.PASS;                                          // 움직이는 것은 승강장 레버로
     }
 
     @Override

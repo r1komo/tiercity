@@ -13,7 +13,7 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 
 /**
- * 낡은 임시 승강기 객실(원작 3화): 진짜 블록 모델을 쌓은 모형. 로컬 +z = 열린 쪽(탑 바깥), x = 옆, 바닥판 y 0~0.5, 5x5.
+ * 낡은 임시 승강기 객실(원작 3화): 진짜 블록 모델을 쌓은 모형. 로컬 +z = 열린 쪽(탑 바깥), x = 옆, 바닥판 y 0~1, 5x5.
  * 철판 바닥과 테두리, 모서리 기둥, 탑 쪽(뒤)과 양옆은 허리까지 철판 + 위로 창(창살·유리), 천장과 도르래 가로보, 머리 틀까지 이어진 쇠사슬,
  * 앞은 접이식 철문(움직이는 동안 닫힘), 옆 가이드 레일을 잡는 쇠 발굽, 안쪽 조작반과 천장 등. 덜컥할 때 앞으로 기운다.
  */
@@ -28,7 +28,7 @@ public class ElevatorRenderer extends EntityRenderer<ElevatorCar> {
     private static final BlockState LAMP = Blocks.OCHRE_FROGLIGHT.defaultBlockState();
     private static final BlockState DARK = Blocks.BLACK_CONCRETE.defaultBlockState();
     private static final int FULL = 0xF000F0;
-    static final float H = 0.5F, ROOF = 3.4F, WAIST = 1.55F, WIN = 2.85F, E = 2.5F, P = 0.12F;
+    static final float H = 1.0F, ROOF = 3.9F, WAIST = 2.05F, WIN = 3.35F, E = 2.5F, P = 0.12F;
 
     private final BlockBoxes bb;
 
@@ -48,7 +48,7 @@ public class ElevatorRenderer extends EntityRenderer<ElevatorCar> {
         float top = (float) (e.headY() - y - 0.5);                                       // 머리 틀 도르래까지
         if (top > ROOF + 1) bb.box(ps, buf, CHAIN, -0.1F, ROOF + 0.45F, -0.1F, 0.1F, top, 0.1F, light);
         for (float sx : new float[]{-1, 1}) {                                             // 가이드 레일 발굽(기울어도 레일에)
-            bb.box(ps, buf, STEEL, sx * 2.5F, 0.6F, -0.25F, sx * 2.85F, 0.95F, 0.25F, light);
+            bb.box(ps, buf, STEEL, sx * 2.5F, 1.1F, -0.25F, sx * 2.85F, 1.45F, 0.25F, light);
             bb.box(ps, buf, STEEL, sx * 2.5F, ROOF - 0.35F, -0.25F, sx * 2.85F, ROOF, 0.25F, light);
         }
         ps.translate(0.0F, 0.0F, -E);
@@ -84,9 +84,9 @@ public class ElevatorRenderer extends EntityRenderer<ElevatorCar> {
         // 천장 등(가끔 깜빡), 뒤 왼쪽 조작반
         boolean on = ((int) (t / 3) % 37) != 0 || !moving;
         bb.box(ps, buf, on ? LAMP : DARK, -0.25F, ROOF - 0.08F, -0.25F, 0.25F, ROOF, 0.25F, on ? FULL : light);
-        bb.box(ps, buf, PANEL, -2.2F, 1.0F, -E + P, -1.6F, 1.75F, -E + P + 0.12F, light);
-        bb.box(ps, buf, FRAME, -2.05F, 1.45F, -E + P + 0.12F, -1.75F, 1.6F, -E + P + 0.17F, light);
-        bb.box(ps, buf, moving ? LAMP : DARK, -2.0F, 1.2F, -E + P + 0.12F, -1.9F, 1.3F, -E + P + 0.16F, moving ? FULL : light);
+        bb.box(ps, buf, PANEL, -2.2F, 1.5F, -E + P, -1.6F, 2.25F, -E + P + 0.12F, light);
+        bb.box(ps, buf, FRAME, -2.05F, 1.95F, -E + P + 0.12F, -1.75F, 2.1F, -E + P + 0.17F, light);
+        bb.box(ps, buf, moving ? LAMP : DARK, -2.0F, 1.7F, -E + P + 0.12F, -1.9F, 1.8F, -E + P + 0.16F, moving ? FULL : light);
         // 앞 접이식 철문: 닫히면 세로살이 앞을 가로지르고, 열리면 오른쪽으로 접힘
         float w = Mth.lerp(gate, 0.45F, 2 * E - 2 * P);
         int n = 13;

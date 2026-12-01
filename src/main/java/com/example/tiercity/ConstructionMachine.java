@@ -239,13 +239,39 @@ public class ConstructionMachine extends Entity {
         }
     }
 
+    /** 체력(v0.71): 쇠 몸이라 오래 버틴다(소총 약 30발). 맞으면 불꽃과 쇠 소리, 다 닳으면 무너져 쇠붙이를 떨굼. */
+    public static final float MAX_HP = 400.0F;
+    private float health = MAX_HP;
+
     @Override
     public boolean hurt(DamageSource src, float amount) {
-        if (!level().isClientSide && src.getEntity() instanceof Player p && p.getAbilities().instabuild) {
+        if (level().isClientSide || isRemoved()) return false;
+        if (src.is(net.minecraft.tags.DamageTypeTags.BYPASSES_INVULNERABILITY)) {
             discard();
             return true;
         }
-        return false;
+        if (isInvulnerableTo(src) || amount <= 0) return false;
+        health -= amount;
+        double by = getY() + bellyY(wallHeight()) + 1.2;
+        ServerLevel sl = (ServerLevel) level();
+        sl.sendParticles(ParticleTypes.ELECTRIC_SPARK, getX(), by, getZ(), 12, 1.2, 0.8, 1.2, 0.3);
+        sl.sendParticles(ParticleTypes.SMOKE, getX(), by, getZ(), 4, 0.8, 0.5, 0.8, 0.02);
+        level().playSound(null, getX(), by, getZ(), net.minecraft.sounds.SoundEvents.ANVIL_LAND, SoundSource.HOSTILE, 0.5F, 1.5F + random.nextFloat() * 0.3F);
+        if (health <= 0) breakDown(sl, by);
+        return true;
+    }
+
+    /** 다 망가짐: 무너지는 소리·연기·폭발 입자, 쇠붙이(철 주괴·쇳조각)를 떨구고 사라짐. */
+    private void breakDown(ServerLevel sl, double by) {
+        level().destroyBlockProgress(getId(), BlockPos.containing(getX(), getY(), getZ()), -1);
+        strikePos().ifPresent(p -> level().destroyBlockProgress(getId(), p, -1));
+        sl.sendParticles(ParticleTypes.EXPLOSION, getX(), by, getZ(), 6, 2.0, 1.0, 2.0, 0.0);
+        sl.sendParticles(ParticleTypes.LARGE_SMOKE, getX(), by, getZ(), 40, 2.5, 1.5, 2.5, 0.05);
+        level().playSound(null, getX(), by, getZ(), TierCityMod.SND_MACHINE_CRUMBLE.get(), SoundSource.HOSTILE, 3.0F, 0.6F);
+        level().playSound(null, getX(), getY(), getZ(), TierCityMod.SND_MACHINE_STEP.get(), SoundSource.HOSTILE, 3.0F, 0.5F);
+        spawnAtLocation(new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.IRON_INGOT, 6 + random.nextInt(5)), 1.0F);
+        spawnAtLocation(new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.IRON_NUGGET, 12 + random.nextInt(12)), 1.0F);
+        discard();
     }
 
     @Override public boolean isPickable() { return !isRemoved(); }
@@ -296,6 +322,7 @@ public class ConstructionMachine extends Entity {
         alongX = t.getBoolean("AlongX");
         sgn = t.getInt("Sgn"); a0 = t.getInt("A0"); a1 = t.getInt("A1"); wb = t.getInt("Wb"); base = t.getInt("Base"); wallH = t.getInt("WallH");
         entityData.set(BODY, t.getFloat("Body"));
+        health = t.contains("Health") ? t.getFloat("Health") : MAX_HP;
         entityData.set(HEIGHT, wallH > 0 ? wallH : DistrictLayout.WORKS_H);
         entityData.set(POKE, 0.0F);
         entityData.set(STRIKE, Optional.empty());
@@ -307,5 +334,6 @@ public class ConstructionMachine extends Entity {
         t.putBoolean("AlongX", alongX);
         t.putInt("Sgn", sgn); t.putInt("A0", a0); t.putInt("A1", a1); t.putInt("Wb", wb); t.putInt("Base", base); t.putInt("WallH", wallH);
         t.putFloat("Body", entityData.get(BODY));
+        t.putFloat("Health", health);
     }
 }

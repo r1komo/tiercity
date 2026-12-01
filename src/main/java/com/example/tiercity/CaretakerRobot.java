@@ -46,7 +46,7 @@ public class CaretakerRobot extends PathfinderMob {
     }
 
     public static AttributeSupplier.Builder attributes() {
-        return Mob.createMobAttributes().add(Attributes.MAX_HEALTH, 40.0).add(Attributes.MOVEMENT_SPEED, 0.2).add(Attributes.FOLLOW_RANGE, 16.0);
+        return Mob.createMobAttributes().add(Attributes.MAX_HEALTH, 40.0).add(Attributes.KNOCKBACK_RESISTANCE, 0.6).add(Attributes.MOVEMENT_SPEED, 0.2).add(Attributes.FOLLOW_RANGE, 16.0);
     }
 
     @Override
@@ -93,27 +93,25 @@ public class CaretakerRobot extends PathfinderMob {
         return InteractionResult.sidedSuccess(level().isClientSide);
     }
 
+    /** 체력 40(v0.71): 맞으면 쇠 소리, 쓰러지면 쇳조각을 떨굼. */
     @Override
-    public boolean hurt(DamageSource src, float amount) {
-        if (!level().isClientSide && src.getEntity() instanceof Player p && p.getAbilities().instabuild) {
-            discard();
-            return true;
-        }
-        return false;
+    protected void dropCustomDeathLoot(DamageSource src, int looting, boolean hit) {
+        spawnAtLocation(new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.IRON_NUGGET, 3 + random.nextInt(4)));
+        if (random.nextFloat() < 0.5F) spawnAtLocation(net.minecraft.world.item.Items.IRON_INGOT);
     }
 
     @Override protected SoundEvent getAmbientSound() { return TierCityMod.SND_ROBOT_BEEP.get(); }
     @Override public int getAmbientSoundInterval() { return 260; }
     @Override protected float getSoundVolume() { return 0.6F; }
-    @Override protected SoundEvent getHurtSound(DamageSource src) { return null; }
-    @Override protected SoundEvent getDeathSound() { return null; }
+    @Override protected SoundEvent getHurtSound(DamageSource src) { return net.minecraft.sounds.SoundEvents.IRON_GOLEM_HURT; }
+    @Override protected SoundEvent getDeathSound() { return net.minecraft.sounds.SoundEvents.IRON_GOLEM_DEATH; }
 
     @Override
     protected void playStepSound(BlockPos pos, BlockState state) {
         playSound(TierCityMod.SND_ROBOT_STEP.get(), 0.3F, 0.9F + random.nextFloat() * 0.2F);
     }
 
-    @Override protected float getStandingEyeHeight(Pose pose, EntityDimensions dim) { return 2.2F; }
+    @Override protected float getStandingEyeHeight(Pose pose, EntityDimensions dim) { return 1.9F; }
     @Override public boolean removeWhenFarAway(double d) { return false; }
     @Override public boolean canBeLeashed(Player p) { return false; }
     @Override public boolean isPushable() { return false; }

@@ -36,6 +36,8 @@ public final class CityLayout {
     public static final double PILLAR_TAPER = 0.025;   // 아래로 내려갈수록 늘어나는 반지름(블록당)
     public static final int PILLAR_MAX_R = 58;
 
+    public static final int TOWER_R = 47;          // 연락탑 바깥 반지름(최하층 바닥 위는 곧은 원기둥, v0.71)
+    public static final int TOWER_RIB = 1;         // 세로 기둥띠·층 띠가 벽에서 튀어나온 두께
     public static final int TOWER_RI = 34;         // 탑 안쪽(벽 안) 반지름
     public static final int TOWER_RC = 18;         // 중심 기둥 반지름
     public static final int RAMP_PITCH = 48;       // 나선 경사로 한 바퀴에 오르는 높이
@@ -118,9 +120,15 @@ public final class CityLayout {
         /** 객실 가운데(블록 중심 포함). */
         public double carX() { return wx(r0 + 2, 0) + 0.5; }
         public double carZ() { return wz(r0 + 2, 0) + 0.5; }
-        /** 객실(엔티티) 바닥 높이: 아래·위 승강장. */
-        public int carBottom() { return yB + 1; }
-        public int carTop() { return yT + 1; }
+        /** 객실(엔티티, 바닥판 두께 1) 높이: 아래·위 승강장. 바닥판 윗면이 판 윗면 + 1(서는 높이)과 같다. 아래 승강장은 판 윗면 한 칸을 파낸 자리에 앉음. */
+        public int carBottom() { return yB; }
+        public int carTop() { return yT; }
+        /** 레버(승강장마다, 열린 쪽 모서리 기둥 안쪽 면, 가슴 높이). */
+        public int leverA() { return r0 + 5; }
+        public int leverDir() {
+            int dx = oz, dz = -ox;                                          // -b 방향(객실 쪽을 봄)
+            return dx > 0 ? 2 : dx < 0 ? 3 : dz > 0 ? 0 : 1;
+        }
         public int headY() { return yT + ELEV_HEAD; }
         /** 승강장 쪽(열린 쪽) 방향 인덱스: 0 S(+z), 1 N, 2 E(+x), 3 W. */
         public int openDir() { return ox > 0 ? 2 : ox < 0 ? 3 : oz > 0 ? 0 : 1; }
@@ -139,6 +147,8 @@ public final class CityLayout {
     private static final BlockState EL_FRAME = Blocks.POLISHED_BLACKSTONE.defaultBlockState();
     private static final BlockState EL_GUIDE = Blocks.IRON_BARS.defaultBlockState();
     private static final BlockState EL_PAINT = Blocks.BLACK_CONCRETE.defaultBlockState();
+    private static final BlockState TW_RIB = Blocks.SMOOTH_STONE.defaultBlockState();
+    private static final BlockState TW_STAIN = Blocks.ANDESITE.defaultBlockState();
     private static final int[] DIGITS = {   // 3x5 글꼴, 줄마다 3비트(위 줄부터)
             0x7B6F, 0x2C97, 0x73E7, 0x73CF, 0x5BC9, 0x79CF, 0x79EF, 0x7249, 0x7BEF, 0x7BCF};
 
@@ -149,7 +159,7 @@ public final class CityLayout {
         for (int k = 0; k < topLayer; k++) {
             if (hash01(seed, cx, cz, 420 + k) >= ELEV_CHANCE) { prevDir = -1; continue; }
             int yB = layerBase(k), yT = layerBase(k + 1);
-            double rB = radiusAt(wallTop, yB);
+            double rB = TOWER_R;
             int start = rand(seed, cx, cz, 430 + k, 4), dir = -1;
             for (int i = 0; i < 4 && dir < 0; i++) {
                 int d = (start + i) % 4;
@@ -165,7 +175,7 @@ public final class CityLayout {
             prevDir = dir;
             if (dir < 0) continue;
             int ox = dir == 0 ? 1 : dir == 2 ? -1 : 0, oz = dir == 1 ? 1 : dir == 3 ? -1 : 0;
-            out.add(new Elev(cx, cz, k, ox, oz, (int) Math.ceil(rB) + 2, wallTop));
+            out.add(new Elev(cx, cz, k, ox, oz, TOWER_R + TOWER_RIB + 2, wallTop));
         }
         return out.toArray(new Elev[0]);
     }
@@ -190,8 +200,9 @@ public final class CityLayout {
     /** 승강기 틀 블록(틀과 무관하면 null). 객실 자리는 비워 둠(위층 판 구멍은 column에서). */
     static BlockState elevatorBlock(long seed, Elev e, int x, int y, int z) {
         int top = e.headY();
-        if (y <= e.yB || y > top) return null;
+        if (y < e.yB || y > top) return null;
         int a = e.a(x, z), b = e.b(x, z), ab = Math.abs(b);
+        if (y == e.yB) return a >= e.r0 && a <= e.r0 + 4 && ab <= 2 ? AIR : null;   // 아래 승강장: 객실이 앉는 얕은 자리
         int a0 = e.r0 - 1, a1 = e.r0 + 5, rel = y - e.yB;
         boolean landB = y <= e.yB + 4, landT = y > e.yT && y <= e.yT + 4;
         boolean girt = y == top || (Math.floorMod(rel, 6) == 0 && y < e.yT - 1);
@@ -204,6 +215,7 @@ public final class CityLayout {
                 return null;
             }
             if (a == a0) return girt ? EL_FRAME : null;                             // 벽 쪽 가로대
+            if (a == e.leverA() && b == 2 && (y == e.yB + 2 || y == e.yT + 2)) return Fixtures.lever(e.leverDir());   // 승강장 레버
             if (a == a1) return (y == top || (girt && !landB && !landT && Math.floorMod(rel, 12) == 0)) ? EL_FRAME : null;   // 열린 쪽(승강장 높이는 비움)
             if (y == top && b == 0) return EL_FRAME;                                // 머리 가로보(도르래 축)
             if (y == top - 1 && b == 0 && a == e.r0 + 2) return EL_FRAME;           // 도르래 뭉치
@@ -211,10 +223,9 @@ public final class CityLayout {
         }
         if (ab == 3 && a < a0 && a > e.r0 - 14 && Math.floorMod(rel, 12) == 0 && y < e.yT - 1) {   // 벽에 박은 받침
             double r = Math.sqrt((double) a * a + 9.0);
-            if (r > radiusAt(e.wallTop, y) - 1.5) return EL_FRAME;
+            if (r > towerR(y) - 1.5) return EL_FRAME;
             return null;
         }
-        if (a == a1 + 1 && b == 4 && (y == e.yB + 1 || y == e.yT + 1)) return Fixtures.console(e.openDir());   // 부르는 조작반
         return null;
     }
 
@@ -617,7 +628,7 @@ public final class CityLayout {
             double d = Math.hypot(wx - tcx, wz - tcz);
             if (d <= PLAZA_R + PLAZA_BLEND + 6) {
                 int flatTop = layerBase(k), flatBottom = layerBottom(k);
-                if (d <= radiusAt(layerBase(tl), flatTop)) return null;
+                if (d <= towerR(flatTop)) return null;
                 double edge = PLAZA_R + 10.0 * (noise(seed, wx, wz, 11.0, 361 + 100 * k) - 0.5);
                 if (d <= edge) return new Layer(flatTop, flatBottom, flatTop, false, false, 0);
                 Layer raw = computeLayerRaw(p, seed, k, h, wx, wz, info, checkAnchor);
@@ -834,6 +845,13 @@ public final class CityLayout {
         return t;
     }
 
+    /** 층 띠: 층마다 출입구 위(바닥 + 10~11)와 층 사이 가운데(+80). */
+    private static boolean towerBand(Tower t, int y) {
+        if (y < layerBase(0)) return false;
+        int rel = Math.floorMod(y - layerBase(0), LAYER_SPACING);
+        return rel == 10 || rel == 11 || rel == 80;
+    }
+
     private static double angDiff(double a, double b) {
         double d = Math.abs(a - b) % (2 * Math.PI);
         return d > Math.PI ? 2 * Math.PI - d : d;
@@ -845,16 +863,32 @@ public final class CityLayout {
         return (turns - Math.floor(turns)) * 2 * Math.PI;
     }
 
-    /** 탑이 이 블록을 정하면 그 블록, 탑과 무관한 자리면 null. */
+    /** 연락탑 몸통(벽 바깥면) 반지름: 최하층 바닥 위는 곧은 원기둥, 그 아래 기초는 아래로 넓어진다. */
+    static double towerR(int y) {
+        int b0 = layerBase(0);
+        return y >= b0 ? TOWER_R : Math.min(PILLAR_MAX_R, TOWER_R + 0.05 * (b0 - y));
+    }
+
+    /**
+     * 탑이 이 블록을 정하면 그 블록, 탑과 무관한 자리면 null.
+     * 연락탑(원작: 층을 잇는 거대한 원기둥, 바깥 벽에 승강기를 덧붙여 씀): 곧은 콘크리트 원기둥, 15도마다 세로 기둥띠(1칸 튀어나옴),
+     * 층마다 출입구 위와 층 사이 가운데에 두른 띠, 표면을 타고 흘러내린 얼룩, 좁은 창 줄, 군데군데 파임(표면 모양은 지어냄).
+     */
     static BlockState towerBlock(long seed, Tower t, int x, int y, int z) {
         if (y < MIN_Y || y > t.wallTop) return null;
         double dx = x - t.cx, dz = z - t.cz;
         double r = Math.sqrt(dx * dx + dz * dz);
-        double rout = radiusAt(t.wallTop, y);
-        if (r > rout) return null;
-        if (r <= TOWER_RC) return PILLAR;          // 중심 기둥
+        double rout = towerR(y);
+        if (r > rout + TOWER_RIB) return null;
         double phi = Math.atan2(dz, dx);
         if (phi < 0) phi += 2 * Math.PI;
+        boolean rib = false;
+        if (r > rout) {                             // 튀어나온 기둥띠·층 띠
+            double seg = 2 * Math.PI / 24, a = phi % seg;
+            rib = Math.min(a, seg - a) * r <= 1.2 || towerBand(t, y);
+            if (!rib) return null;
+        }
+        if (r <= TOWER_RC) return PILLAR;          // 중심 기둥
         int base0 = layerBase(0);
 
         if (r > TOWER_RI) {                         // 벽
@@ -882,8 +916,10 @@ public final class CityLayout {
                 double depth = 2.0 + 5.0 * Math.min(1.0, (nn - PIT_THRESHOLD) / 0.12);
                 if (r > rout - depth) return AIR;
             }
+            if (rib) return TW_RIB;
             if (r > rout - 1.3) {
                 for (Elev e : t.elevs) if (painted(seed, e, x, y, z)) return EL_PAINT;
+                if (noise(seed, phi * rout / 2.5, y / 14.0, 1.0, 451) > 0.7) return TW_STAIN;   // 흘러내린 얼룩(세로로 긺)
             }
             return PILLAR;
         }
@@ -949,7 +985,7 @@ public final class CityLayout {
         if (ex * ex + ez * ez <= lim * lim) {
             int topLayer = towerTopLayer(p, pcx, pcz);
             if (topLayer >= 1) {
-                double rmax = radiusAt(layerBase(topLayer), MIN_Y) + 1;
+                double rmax = towerR(MIN_Y) + TOWER_RIB + 1;
                 if (ex * ex + ez * ez <= rmax * rmax) tw = tower(seed, pcx, pcz, topLayer);
             } else if (topLayer == 0) {
                 int ytop = layerBottom(topLayer);

@@ -28,7 +28,7 @@ public class ElevCheck {
                             break;
                         }
                     }
-                    if (CityLayout.block(seed, c, x, e.yB, z).isAir()) nf++;
+                    if (CityLayout.block(seed, c, x, e.yB - 1, z).isAir()) nf++;
                 }
                 for (int b = -2; b <= 2; b++) {                     // 위 승강장에서 바깥으로 나가는 땅
                     int x = e.wx(e.r0 + 6, b), z = e.wz(e.r0 + 6, b);

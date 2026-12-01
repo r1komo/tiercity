@@ -74,7 +74,7 @@ public class TierCityMod {
                     .clientTrackingRange(12).updateInterval(1).fireImmune().build(MODID + ":elevator"));
     /** 자율 관리 기계(수조 시설). */
     public static final RegistryObject<EntityType<CaretakerRobot>> CARETAKER = ENTITIES.register("caretaker",
-            () -> EntityType.Builder.<CaretakerRobot>of(CaretakerRobot::new, MobCategory.MISC).sized(0.8F, 2.95F)
+            () -> EntityType.Builder.<CaretakerRobot>of(CaretakerRobot::new, MobCategory.MISC).sized(0.7F, 2.5F)
                     .clientTrackingRange(8).fireImmune().build(MODID + ":caretaker"));
     public static final RegistryObject<Item> CARETAKER_EGG = ITEMS.register("caretaker_spawn_egg",
             () -> new net.minecraftforge.common.ForgeSpawnEggItem(CARETAKER, 0xE6E6E2, 0x26262A, new Item.Properties()));
@@ -350,6 +350,12 @@ public class TierCityMod {
                 Blocks.RAIL.defaultBlockState().setValue(RailBlock.SHAPE, RailShape.ASCENDING_WEST),
                 Blocks.RAIL.defaultBlockState().setValue(RailBlock.SHAPE, RailShape.ASCENDING_SOUTH),
                 Blocks.RAIL.defaultBlockState().setValue(RailBlock.SHAPE, RailShape.ASCENDING_NORTH)};
+        BlockState[] lev = new BlockState[4];
+        for (int i = 0; i < 4; i++) {
+            lev[i] = Blocks.LEVER.defaultBlockState().setValue(net.minecraft.world.level.block.LeverBlock.FACE,
+                    net.minecraft.world.level.block.state.properties.AttachFace.WALL).setValue(net.minecraft.world.level.block.LeverBlock.FACING, dirs[i]);
+        }
+        Fixtures.lever = lev;
         BlockState bar = Blocks.IRON_BARS.defaultBlockState();
         Fixtures.bars = new BlockState[]{
                 bar.setValue(net.minecraft.world.level.block.IronBarsBlock.EAST, true).setValue(net.minecraft.world.level.block.IronBarsBlock.WEST, true),
