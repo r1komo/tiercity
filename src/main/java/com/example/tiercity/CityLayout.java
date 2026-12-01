@@ -266,7 +266,7 @@ public final class CityLayout {
      */
     public record Column(Layer[] layers, int pillarTop, int rebarTop, Pillar pillar, int pillarYtop, int[] rodY, Tower tower,
                          DistrictLayout.Decor[] decor, StartComplex.Hall hall, Elev[] elev,
-                         Support sup, int supTop, int supBot, boolean supHeld, boolean supStands, int[] tr) {
+                         SupHit[] sup, int[] tr) {
         public boolean hasElev() { return elev != null; }
         /** 0층 협곡 자리(벽·바닥·다리를 한 칸씩 합쳐 채움). */
         public boolean hasTrench() { return tr != null; }
@@ -291,7 +291,7 @@ public final class CityLayout {
             for (DistrictLayout.Decor d : decor) if (d != null) t = Math.max(t, d.maxY);
             if (hall != null) t = Math.max(t, StartComplex.CEIL);
             if (elev != null) for (Elev e : elev) t = Math.max(t, e.headY());
-            if (sup != null) t = Math.max(t, supTop);
+            if (sup != null) for (SupHit h : sup) t = Math.max(t, h.top);
             if (tr != null) t = Math.max(t, Math.max(tr[0] == TR_BRIDGE_TOP ? -1 : TR_FLOOR + 8, tr[0] >= TR_BRIDGE ? tr[5] + 1 : -1));
             return t;
         }
@@ -745,18 +745,18 @@ public final class CityLayout {
     // ---------------- 0층 협곡(v0.73) ----------------
     /**
      * 도시를 가르는 끝없는 콘크리트 협곡(원작 3화: 다리를 찾아 협곡을 따라갔지만 끝없이 이어짐, 카나자와가 건물을 무너뜨려 다리를 만듦).
-     * 3072칸마다(60%) 남북·동서로 거의 곧게(±60 완만히 휨) 지나고, 탑 사이 한가운데(768 격자의 절반 자리)라 광장과 겹치지 않음. 스폰 둘레 900칸은 피함.
+     * 1536칸마다(75%) 남북·동서로 거의 곧게(±60 완만히 휨) 지나고, 탑 사이 한가운데(768 격자의 절반 자리)라 광장과 겹치지 않음. 스폰 둘레 700칸은 피함.
      * 폭 32~52, 판 아래로 콘크리트 벽이 바닥(y 80)까지, 바닥엔 잔해 더미. 1400칸 구간마다 70%로 쓰러진 판상 건물이 가로질러 걸쳐 다리가 됨(윗면 = 판 높이 + 1).
      * 깊이·폭·다리 간격과 모양은 지어냄.
      */
-    public static final int TR_SPACING = 3072, TR_FLOOR = 80, TR_SEG = 1400, TR_BW = 7;
+    public static final int TR_SPACING = 1536, TR_FLOOR = 80, TR_SEG = 1400, TR_BW = 7;
     static final int TR_NONE = 0, TR_IN = 1, TR_WALL = 2, TR_BRIDGE = 3, TR_BRIDGE_TOP = 4;
 
     /** 협곡 선 (축, 번호)이 있는지. */
     private static boolean trenchLine(Params p, long seed, int axis, int ii) {
-        if (hash01(seed, ii, axis, 810) >= 0.6) return false;
+        if (hash01(seed, ii, axis, 810) >= 0.75) return false;
         double base = ii * (double) TR_SPACING + 384, sp = axis == 0 ? p.spawnX() : p.spawnZ();
-        return Math.abs(base - sp) >= 900;
+        return Math.abs(base - sp) >= 700;
     }
 
     private static double trenchC(long seed, int axis, int ii, double v) {
@@ -905,21 +905,34 @@ public final class CityLayout {
         return new Support(cx, cz, k, r, stumpTop, hangBottom);
     }
 
-    /** (x, z)를 덮을 수 있는 받침 원기둥(머리 넓어짐까지 포함). 없으면 null. */
-    static Support supportNear(Params p, long seed, int x, int z) {
+    /** 한 컬럼에 걸친 받침 원기둥 하나(층마다 따로: 층 반지름이 같은 설정이면 여러 층 원기둥이 한 컬럼에 겹침). */
+    public static final class SupHit {
+        Support s;
+        int top, bot;
+        boolean held, stands;
+    }
+
+    /** (x, z)를 덮을 수 있는 받침 원기둥들(머리 넓어짐까지 포함, 층마다 최대 하나). */
+    static java.util.List<Support> supportsNear(Params p, long seed, int x, int z) {
+        java.util.List<Support> out = java.util.Collections.emptyList();
         double rr = Math.sqrt((double) x * x + (double) z * z);
         for (int k = 1; k < p.layers(); k++) {
             double rk = p.layerRadius(k);
             if (rr < rk - SUP_BAND - 40 || rr > rk + 40) continue;
             int gi = Math.floorDiv(x, SUP_SPACING), gj = Math.floorDiv(z, SUP_SPACING);
+            search:
             for (int i = gi - 1; i <= gi + 1; i++) for (int j = gj - 1; j <= gj + 1; j++) {
                 Support s = supportAt(p, seed, k, i, j);
                 if (s == null) continue;
                 double dx = x - s.cx, dz = z - s.cz, lim = s.r + 7;
-                if (dx * dx + dz * dz <= lim * lim) return s;
+                if (dx * dx + dz * dz <= lim * lim) {
+                    if (out.isEmpty()) out = new java.util.ArrayList<>(2);
+                    out.add(s);
+                    break search;                                          // 이 층은 하나면 충분(격자 간격이 원기둥보다 훨씬 큼)
+                }
             }
         }
-        return null;
+        return out;
     }
 
     /** kUp층 받침 원기둥이 사각형(margin 칸 여유)에 걸리는지: kUp-1층 건물·시설이 원기둥을 피하는 데 씀. */
@@ -944,22 +957,26 @@ public final class CityLayout {
 
     /** 받침 원기둥 블록(원기둥과 무관하면 null): 매끈한 콘크리트, 위 판 아래 14칸은 넓어지는 머리, 아래 판 위 3칸은 받침돌, 세로 얼룩. */
     static BlockState supportBlock(long seed, Column c, int x, int y, int z) {
-        Support s = c.sup();
-        if (s == null || y < c.supBot() || y > c.supTop()) return null;
-        double dx = x - s.cx, dz = z - s.cz;
-        double rad = s.r;
-        if (c.supHeld() && y > c.supTop() - 14) rad += (y - (c.supTop() - 14)) * 0.45;
-        if (c.supStands() && y < c.supBot() + 3) rad += 2;
-        double d2 = dx * dx + dz * dz;
-        if (d2 > rad * rad) return null;
-        if (!c.supHeld() && y > c.supTop() - 3 && hash01(seed, x * 7 + y, z, 733) < 0.3) return REBAR;   // 부러진 끝
-        if (!c.supStands() && y < c.supBot() + 3 && hash01(seed, x * 7 + y, z, 734) < 0.3) return REBAR;
-        if (Math.sqrt(d2) > rad - 1.3) {
-            double phi = Math.atan2(dz, dx);
-            if (noise(seed, phi * s.r / 2.0, y / 30.0, 1.0, 735) > 0.72) return PILLAR;
-            return TW_WALL;
+        if (c.sup() == null) return null;
+        for (SupHit h : c.sup()) {
+            Support s = h.s;
+            if (y < h.bot || y > h.top) continue;
+            double dx = x - s.cx, dz = z - s.cz;
+            double rad = s.r;
+            if (h.held && y > h.top - 14) rad += (y - (h.top - 14)) * 0.45;
+            if (h.stands && y < h.bot + 3) rad += 2;
+            double d2 = dx * dx + dz * dz;
+            if (d2 > rad * rad) continue;
+            if (!h.held && y > h.top - 3 && hash01(seed, x * 7 + y, z, 733) < 0.3) return REBAR;   // 부러진 끝
+            if (!h.stands && y < h.bot + 3 && hash01(seed, x * 7 + y, z, 734) < 0.3) return REBAR;
+            if (Math.sqrt(d2) > rad - 1.3) {
+                double phi = Math.atan2(dz, dx);
+                if (noise(seed, phi * s.r / 2.0, y / 30.0, 1.0, 735) > 0.72) return PILLAR;
+                return TW_WALL;
+            }
+            return PILLAR;
         }
-        return PILLAR;
+        return null;
     }
 
     /**
@@ -1282,7 +1299,7 @@ public final class CityLayout {
         long r2 = (long) wx * wx + (long) wz * wz;
         long R0 = p.radius();
         long lim0 = R0 + PILLAR_MAX_R + TILT_MARGIN + PILLAR_SPACING + 4L * RIM_STEP;
-        if (r2 > lim0 * lim0) return new Column(layers, -1, -1, null, 0, rodY, null, new DistrictLayout.Decor[n], null, null, null, -1, -1, false, false, null);
+        if (r2 > lim0 * lim0) return new Column(layers, -1, -1, null, 0, rodY, null, new DistrictLayout.Decor[n], null, null, null, null);
 
         Hit h = locate(seed, p.fragmentSize(), wx, wz);
         LayerInfo[] infos = new LayerInfo[n];
@@ -1390,22 +1407,25 @@ public final class CityLayout {
         }
         StartComplex.Hall hall = (tw == null && pil == null && StartComplex.touches(p, wx, wz)) ? StartComplex.hall(p, seed) : null;
         // 위층 판 가장자리를 받치는 원기둥: 위 판 아랫면에서 아래 판 윗면까지(위가 없으면 그루터기, 아래가 없으면 매달린 끝)
-        Support sup = null;
-        int supTop = -1, supBot = -1;
-        boolean held = false, stands = false;
+        SupHit[] sup = null;
         if (tw == null && pil == null) {
-            Support s = supportNear(p, seed, wx, wz);
-            if (s != null) {
+            java.util.ArrayList<SupHit> hits = null;
+            for (Support s : supportsNear(p, seed, wx, wz)) {
                 Layer up = layers[s.k], dn = layers[s.k - 1];
-                held = up != null;
-                stands = dn != null;
+                SupHit hh = new SupHit();
+                hh.s = s;
+                hh.held = up != null;
+                hh.stands = dn != null;
                 double jag = (noise(seed, wx, wz, 4.0, 731) - 0.5) * 10.0 + (hash01(seed, wx, wz, 732) - 0.5) * 3.0;
-                supTop = held ? up.bottom() - 1 : s.stumpTop + (int) Math.round(jag);
-                supBot = stands ? dn.maxY() + 1 : s.hangBottom + (int) Math.round(jag);
-                if (supBot <= supTop) sup = s;
+                hh.top = hh.held ? up.bottom() - 1 : s.stumpTop + (int) Math.round(jag);
+                hh.bot = hh.stands ? dn.maxY() + 1 : s.hangBottom + (int) Math.round(jag);
+                if (hh.bot > hh.top) continue;
+                if (hits == null) hits = new java.util.ArrayList<>(2);
+                hits.add(hh);
             }
+            if (hits != null) sup = hits.toArray(new SupHit[0]);
         }
-        return new Column(layers, pillarTop, rebarTop, pil, pYtop, rodY, tw, decor, hall, elev, sup, supTop, supBot, held, stands, tr);
+        return new Column(layers, pillarTop, rebarTop, pil, pYtop, rodY, tw, decor, hall, elev, sup, tr);
     }
 
     /** 판 위 장식을 뺀 k층 판(건물 터 고르기용). */

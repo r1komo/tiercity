@@ -10,9 +10,9 @@ public class SupCheck {
         for (int j=-15;j<=15;j++){
           CityLayout.Support s=CityLayout.supportAt(P,seed,k,i,j); if (s==null) continue; n++;
           CityLayout.Column c=CityLayout.column(P,seed,s.cx,s.cz);
-          if (c.sup()==null) continue;
-          if (c.supStands()) stand++; else hang++;
-          if (c.supHeld()) held++; else stump++;
+          if (c.sup()==null) continue; CityLayout.SupHit hh=null; for (CityLayout.SupHit q : c.sup()) if (q.s.cx==s.cx && q.s.cz==s.cz) hh=q; if (hh==null) continue;
+          if (hh.stands) stand++; else hang++;
+          if (hh.held) held++; else stump++;
           boolean ov=false; String what="";
           for (int dx=-s.r-3; dx<=s.r+3 && !ov; dx+=2) for (int dz=-s.r-3; dz<=s.r+3 && !ov; dz+=2){
             if (dx*dx+dz*dz>(s.r+3)*(s.r+3)) continue;
