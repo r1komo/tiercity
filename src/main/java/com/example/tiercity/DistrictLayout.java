@@ -867,7 +867,7 @@ final class DistrictLayout {
                 && (a <= s.a0 - 5 || a >= s.a1 + 5 || (s.sgn > 0 ? b >= s.laneB + 4 : b <= s.laneB - 4));
         if (rel == 0) {
             if (bld) return WK_FOUND;
-            if (lane) return lb == 2 ? WK_RUT : WK_DIRT;                      // 궤도 자국 두 줄
+            if (lane) return lb == 2 && CityLayout.hash01(seed, x, z, 851) < 0.55 ? WK_RUT : WK_DIRT;   // 다리가 밟아 다진 자국 두 줄
             return CityLayout.hash01(seed, x, z, 850) < 0.3 ? WK_GRAVEL : WK_DIRT;
         }
         // 울타리(길 양끝 출입구는 열림)

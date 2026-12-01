@@ -540,26 +540,26 @@ def machine_hum():
     return normalize(loop(y, L), 0.55)
 
 
-def machine_tread():
-    """궤도 덜컹임(고리 4초): 0.2초마다 마디가 부딪는 둔한 쇠 소리(양쪽 궤도가 엇갈림) + 구르는 낮은 소리."""
-    L, F = 4 * SR, SR
-    n = L + F
-    r = random.Random(43)
-    x = [0.0] * n
-    t = 0.0
-    k = 0
-    while t < n / SR:
-        hit = zeros(0.15)
-        for f, a, tau in ((r.uniform(170, 200), 1.0, 0.05), (r.uniform(390, 430), 0.5, 0.035), (r.uniform(660, 720), 0.2, 0.02)):
-            add_at(hit, mode(f, a, tau, 0.15, r.random() * TAU), 0)
-        add_at(hit, lowpass(burst(r, 500, 0.003, 0.7, 0.02), 900), 0, 1.5)
-        add_at(x, hit, int(t * SR), (1.0 if k % 2 == 0 else 0.7) * r.uniform(0.8, 1.0))
-        t += 0.1 + r.uniform(-0.008, 0.008)
-        k += 1
-    roll = normalize(lowpass(lowpass(brown(n, 44), 150), 150), 0.6)
-    y = lowpass(mix(x, roll), 1500)
-    y = reverb(y, wet=0.15, size=0.8, fb=0.7, damp=0.5, tail=0.0)[:n]
-    return normalize(loop(y, L), 0.6)
+def machine_step(seed):
+    """긴 다리가 땅을 딛는 소리: 유압 '쉬-' 끝에 땅이 울리는 묵직한 '쿵'(40~55Hz, 길게), 다리 관절의 둔한 쇠 울림, 부스러기."""
+    r = random.Random(seed)
+    x = zeros(1.6)
+    hs = int(0.22 * SR)
+    hiss = lowpass(biquad_bp(white(hs, seed), r.uniform(600, 800), 0.7), 1500)
+    add_at(x, [v * (i / hs) ** 1.5 for i, v in enumerate(hiss)], 0, 0.18)
+    at = int(0.22 * SR)
+    th = lowpass(lowpass(white(int(0.1 * SR), seed + 1), 200), 200)
+    add_at(x, [v * math.exp(-i / (0.035 * SR)) for i, v in enumerate(th)], at, 3.5)
+    add_at(x, mode(r.uniform(40, 48), 1.0, 0.35, 0.6), at)
+    add_at(x, mode(r.uniform(70, 82), 0.5, 0.18, 0.4), at)
+    for f, a, tau in ((r.uniform(150, 175), 0.35, 0.16), (r.uniform(330, 370), 0.15, 0.08), (r.uniform(610, 660), 0.05, 0.04)):
+        add_at(x, mode(f, a, tau, 0.3, r.random() * TAU), at + int(0.012 * SR))
+    tt = 0.25
+    for i in range(r.randint(4, 8)):
+        add_at(x, burst(r, r.uniform(700, 1300), 0.0008, 1.0, 0.008), int(tt * SR), r.uniform(0.04, 0.1))
+        tt += r.uniform(0.03, 0.09)
+    x = reverb(x, wet=0.18, size=0.9, fb=0.72, damp=0.55, tail=0.0)[:len(x)]
+    return finish(x, 1400, 0.25, 0.9, 0.6)
 
 
 def machine_grab(seed):
@@ -632,7 +632,7 @@ EVENTS = {
     "rain.drip_wood": (["drip_wood_%d" % i for i in range(3)], 12),
     "rain.drip_leaf": (["drip_leaf_%d" % i for i in range(4)], 10),
     "machine.hum": (["machine_hum"], 32),
-    "machine.tread": (["machine_tread"], 24),
+    "machine.step": (["machine_step_%d" % i for i in range(3)], 48),
     "machine.grab": (["machine_grab_%d" % i for i in range(2)], 24),
     "machine.place": (["machine_place_%d" % i for i in range(3)], 32),
     "summit.wind": (["summit_wind"], None),
@@ -672,9 +672,8 @@ def main():
     job("rain_near_shower", rain_near, True)
     job("rain_roof", rain_roof)
     job("machine_hum", machine_hum)
-    job("machine_tread", machine_tread)
     for name, f in (("drip_soft", drip_soft), ("drip_puddle", drip_puddle), ("drip_wood", drip_wood), ("drip_leaf", drip_leaf),
-                    ("machine_grab", machine_grab), ("machine_place", machine_place)):
+                    ("machine_grab", machine_grab), ("machine_place", machine_place), ("machine_step", machine_step)):
         ev = name.replace("_", ".", 1) if name.startswith("machine") else "rain." + name
         for i in range(len(EVENTS[ev][0])):
             job("%s_%d" % (name, i), f, 700 + sum(map(ord, name)) * 3 + i)

@@ -22,10 +22,11 @@ import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.fml.DistExecutor;
 
 /**
- * 아직 움직이는 거대 건설 기계(공사 현장마다 하나, 월드 생성 때 놓임). 궤도 차체 위에 도는 탑(격자 기둥)과 늘어나는 팔, 팔 끝 도르래에 매달린 집게.
+ * 아직 움직이는 거대 건설 기계(공사 현장마다 하나, 월드 생성 때 놓임). 원작 9화의 '긴 다리를 가진 거대한 로봇'처럼
+ * 네 개의 긴 다리 위에 몸통(앞에 목과 머리)이 얹혀 있고, 등에 도는 짧은 탑과 늘어나는 팔, 팔 끝 도르래에 매달린 집게.
  * 자기 등의 자재 칸에서 콘크리트 블록을 집어 팔을 돌려 작업 벽의 가장 낮은 빈자리에 내려놓는다(단마다 왼쪽→오른쪽, 다음 단은 반대로).
- * 빈자리가 탑 앞에 오도록 길을 따라 천천히 움직인다. 한 개에 약 30초, 벽이 다 차면 쉬면서 가끔 다시 확인한다(누가 블록을 빼면 다시 채움).
- * 부서지지 않는다(창작 모드에서 치면 사라짐). 사람이 올라설 수 있다. 모양은 client/MachineRenderer(진짜 블록 텍스처로 쌓은 모형).
+ * 빈자리가 탑 앞에 오도록 길을 따라 천천히 걷는다(쿵, 쿵). 한 개에 약 40~60초, 벽이 다 차면 쉬면서 가끔 다시 확인한다(빼면 다시 채움).
+ * 부서지지 않는다(창작 모드에서 치면 사라짐). 다리 사이로 지나갈 수 있다. 모양은 client/MachineRenderer, 걸음은 client/MachineClient.
  */
 public class ConstructionMachine extends Entity {
     /** 팔 방향(도, 팔이 가리키는 월드 방향 = (sin, cos)), 팔 길이(탑 중심 → 도르래), 집은 블록 아랫면 높이(엔티티 기준), 들고 있는지, 하는 일(0 쉼 1 팔 2 주행). */
@@ -37,8 +38,8 @@ public class ConstructionMachine extends Entity {
     static final EntityDataAccessor<Float> BODY = SynchedEntityData.defineId(ConstructionMachine.class, EntityDataSerializers.FLOAT);
     static final EntityDataAccessor<Integer> HEIGHT = SynchedEntityData.defineId(ConstructionMachine.class, EntityDataSerializers.INT);
 
-    /** 자재 칸(차체 뒤쪽 위): 팔 길이와 블록 아랫면 높이. 팔을 거둔 길이. */
-    public static final float BIN_REACH = 2.4F, BIN_HOOK = 3.7F, REACH_IN = 2.4F;
+    /** 자재 칸(몸통 등 뒤쪽): 팔 길이. 팔을 거둔 길이. */
+    public static final float BIN_REACH = 2.4F, REACH_IN = 2.4F;
     /** 탑이 길 가운데, 작업 벽은 6칸 옆. */
     public static final float WALL_REACH = 6.0F;
 
@@ -55,6 +56,8 @@ public class ConstructionMachine extends Entity {
     private double lerpX, lerpY, lerpZ;
     float slewO, slewC, reachO, reachC, hookO, hookC;
     public Object client;            // 클라이언트 소리 상태(client/MachineClient)
+    /** 걸음(클라이언트): 걸음 주기 수(앞으로 걸으면 늘고 뒤로 걸으면 줆), 발 들기 정도(걷는 동안 1, 서면 0으로). */
+    public float walkO, walkC, liftO, liftC;
 
     public ConstructionMachine(EntityType<? extends ConstructionMachine> type, Level level) {
         super(type, level);
@@ -86,10 +89,13 @@ public class ConstructionMachine extends Entity {
         entityData.define(HEIGHT, DistrictLayout.WORKS_H);
     }
 
-    /** 팔(가로대) 높이: 벽 꼭대기 + 4.5. */
-    public static float jibY(int h) { return h + 4.5F; }
-    /** 옮길 때 높이: 벽 꼭대기와 차체 위 배기관(5.6)을 넘게. */
-    float travel() { return Math.max(wallH + 0.7F, 5.8F); }
+    /** 몸통 아랫면(다리 길이), 등(갑판) 높이, 팔(가로대) 높이, 자재 칸 블록 아랫면 높이. 엔티티(땅) 기준. */
+    public static float bellyY(int h) { return Math.max(h, 6) + 0.5F; }
+    public static float deckY(int h) { return bellyY(h) + 2.0F; }
+    public static float jibY(int h) { return deckY(h) + 4.0F; }
+    public static float binHook(int h) { return deckY(h) + 0.15F; }
+    /** 옮길 때 높이: 벽 꼭대기와 등의 자재 더미를 넘게. */
+    float travel() { return Math.max(wallH + 0.7F, binHook(wallH) + 0.9F); }
     float park() { return Math.max(jibY(wallH) - 2.3F, travel()); }
 
     public float bodyYaw() { return entityData.get(BODY); }
@@ -194,15 +200,15 @@ public class ConstructionMachine extends Entity {
                 }
             }
             case S_TO_BIN -> {
-                boolean a = approach(HOOK, Math.max(travel(), BIN_HOOK + 1.2F), 0.06F);
+                boolean a = approach(HOOK, Math.max(travel(), binHook(wallH) + 1.2F), 0.06F);
                 boolean b = slewTo(binDir());
                 boolean c = approach(REACH, BIN_REACH, 0.04F);
                 if (a && b && c) state = S_PICK;
             }
             case S_PICK -> {
-                if (approach(HOOK, BIN_HOOK, 0.05F)) {
+                if (approach(HOOK, binHook(wallH), 0.05F)) {
                     entityData.set(CARRY, true);
-                    level().playSound(null, getX(), getY() + BIN_HOOK, getZ(), TierCityMod.SND_MACHINE_GRAB.get(), SoundSource.BLOCKS, 0.8F, 0.9F + random.nextFloat() * 0.2F);
+                    level().playSound(null, getX(), getY() + binHook(wallH), getZ(), TierCityMod.SND_MACHINE_GRAB.get(), SoundSource.BLOCKS, 0.8F, 0.9F + random.nextFloat() * 0.2F);
                     timer = 20;
                     state = S_LIFT;
                 }
@@ -242,7 +248,7 @@ public class ConstructionMachine extends Entity {
             }
             case S_TO_BIN_RETURN -> {                                      // 놓을 곳이 없으면 자재 칸에 되돌려 놓음
                 boolean b = slewTo(binDir()), c = approach(REACH, BIN_REACH, 0.04F);
-                if (b && c && approach(HOOK, BIN_HOOK, 0.05F)) {
+                if (b && c && approach(HOOK, binHook(wallH), 0.05F)) {
                     entityData.set(CARRY, false);
                     state = S_IDLE;
                     timer = 600;
@@ -265,7 +271,7 @@ public class ConstructionMachine extends Entity {
     }
 
     @Override public boolean isPickable() { return !isRemoved(); }
-    @Override public boolean canBeCollidedWith() { return true; }
+    @Override public boolean canBeCollidedWith() { return false; }
     @Override public boolean isPushable() { return false; }
     @Override public boolean shouldRenderAtSqrDistance(double d) { return d < 160 * 160; }
 
@@ -288,7 +294,12 @@ public class ConstructionMachine extends Entity {
             setPos(getX() + (lerpX - getX()) / lerpSteps, getY() + (lerpY - getY()) / lerpSteps, getZ() + (lerpZ - getZ()) / lerpSteps);
             lerpSteps--;
         }
-        slewO = slewC; reachO = reachC; hookO = hookC;
+        slewO = slewC; reachO = reachC; hookO = hookC; walkO = walkC; liftO = liftC;
+        double bd = Math.toRadians(bodyYaw());
+        double moved = (getX() - xo) * Math.sin(bd) + (getZ() - zo) * Math.cos(bd);
+        if (tickCount > 1 && Math.abs(moved) < 0.2) walkC += (float) (moved / CYCLE);
+        boolean walking = Math.abs(moved) > 0.004 || activity() == 2;
+        liftC += Mth.clamp((walking ? 1F : 0F) - liftC, -0.04F, 0.04F);
         float s = entityData.get(SLEW);
         slewC = tickCount <= 1 ? s : slewC + Mth.wrapDegrees(s - slewC);
         reachC = entityData.get(REACH);
@@ -296,6 +307,11 @@ public class ConstructionMachine extends Entity {
         if (tickCount <= 1) { slewO = slewC; reachO = reachC; hookO = hookC; }
         DistExecutor.unsafeRunWhenOn(Dist.CLIENT, () -> () -> com.example.tiercity.client.MachineClient.tick(this));
     }
+
+    /** 걸음 한 주기 동안 몸통이 가는 거리(블록). 네 다리가 차례로 한 번씩 딛는다. */
+    public static final float CYCLE = 3.2F;
+    public float walk(float pt) { return walkO + (walkC - walkO) * pt; }
+    public float lift(float pt) { return liftO + (liftC - liftO) * pt; }
 
     public float slew(float pt) { return slewO + (slewC - slewO) * pt; }
     public float reach(float pt) { return reachO + (reachC - reachO) * pt; }

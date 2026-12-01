@@ -30,8 +30,9 @@ import net.minecraftforge.fml.common.Mod;
  * 층상 도시의 환경음(클라이언트). 소리는 tools/sounds/make_sounds.py로 합성한 것(tiercity:facility.*, rain.*, summit.wind, ruins.collapse).
  * - 비(세계 날씨) + 판 아래 층: 층 전체에 비가 내린다(위층 판의 배수, 굵기는 RainState: 대부분 가랑비, 가끔 소나기).
  *   고리 소리: 위층 판을 때리는 먼 빗소리, 둘레의 가랑비·소나기(둘이 굵기에 따라 섞임, 지붕 아래면 줄어듦), 머리 위 지붕의 먹먹한 빗소리.
- *   빗방울 하나하나: 둘레 21칸에서 매 틱 2~8개를 골라 실제로 닿는 블록(작은 블록은 모양에 맞을 때만)에 따라 확률로 소리를 낸다.
- *   늘 들릴 법한 소리(땅·웅덩이·물·잎)는 자주, 귀에 튀는 소리(깡통·유리·쇠)는 드물게(PROB). 웅덩이·물에 떨어지면 물결.
+ *   빗방울 소리: 1초마다 둘레 21x21 기둥(RainMap)에서 비가 닿는 블록을 재질별로 모아(가까울수록 무겁게) 재질 몫을 정하고
+ *   (몫 = WGT[재질] x 모은 무게^0.6: 흔한 땅·웅덩이는 크게, 귀에 튀는 깡통·유리·쇠는 작게, 몇 칸뿐이어도 가끔은 들림),
+ *   굵기에 따른 박자(초당 약 1.5~7번)마다 재질 하나 → 그 재질 칸 하나를 뽑아 소리를 낸다. 웅덩이·물이면 물결.
  *   맨 위층은 비 대신 눈송이 + 바람(고리, 맑아도 약하게).
  * - 시설층: 계속 도는 낮은 기계 웅웅거림(고리), 멀리(24~44칸) 큰 홀에 울리는 쇠 충격·김 빠지는 소리, 가까운 배관의 삐걱임·물 흐름.
  *   모두 같은 저음 계열과 잔향이라 '아직 돌아가는 설비 하나'처럼 들린다. 1층 폐허는 멀리서 무너지는 소리, 배관 공간은 물방울.
@@ -40,8 +41,16 @@ import net.minecraftforge.fml.common.Mod;
 public final class AmbientSounds {
     // 빗방울이 떨어진 곳의 재질
     static final byte M_SOFT = 0, M_PUDDLE = 1, M_WATER = 2, M_LEAF = 3, M_WOOD = 4, M_METAL = 5, M_DRUM = 6, M_CAN = 7, M_GLASS = 8;
-    /** 빗방울 하나가 소리를 낼 확률(재질별): 흔하고 부드러운 소리는 높게, 튀는 소리는 낮게. */
-    private static final float[] PROB = {0.09F, 0.16F, 0.14F, 0.08F, 0.06F, 0.05F, 0.08F, 0.10F, 0.03F};
+    /** 재질 가중치: 흔하고 부드러운 소리는 높게, 튀는 소리는 낮게. */
+    private static final float[] WGT = {1.0F, 1.3F, 1.1F, 1.0F, 0.8F, 0.55F, 0.6F, 0.6F, 0.35F};
+    private static final int POOL = 160, SCAN_R = 10;
+    /** 재질별 후보 칸(slot)과 누적 무게, 재질 몫. */
+    private static final int[][] pool = new int[9][POOL];
+    private static final float[][] poolW = new float[9][POOL];
+    private static final int[] poolN = new int[9];
+    private static final float[] share = new float[9];
+    private static float shareSum, cover, dropAcc;
+    private static int scanCd;
     /** 재질별 크기. */
     private static final float[] VOL = {0.5F, 0.75F, 0.7F, 0.5F, 0.75F, 0.8F, 0.9F, 0.8F, 0.6F};
 
@@ -111,7 +120,21 @@ public final class AmbientSounds {
             roofed += (roofN / (float) seen - roofed) * 0.05F;
         }
 
-        int n = 2 + Math.round(6 * inten), sounds = 0;
+        if (--scanCd <= 0) {
+            scanCd = 20;
+            scanDrops(p);
+        }
+        dropAcc += (1.5F + 5.5F * inten) * cover / 20F;                           // 초당 약 1.5(가랑비)~7(소나기)번
+        int sounds = 0;
+        while (dropAcc >= 1F && sounds < 3) {
+            dropAcc -= 1F;
+            if (r.nextFloat() < 0.15F) continue;                                  // 박자가 너무 고르지 않게
+            sounds++;
+            playDrop(mc, level, r, inten);
+        }
+        dropAcc = Math.min(dropAcc, 2F);
+
+        int n = 2 + Math.round(6 * inten);                                        // 튀는 물방울·물결(소리 없음)
         for (int i = 0; i < n; i++) {
             int x = p.getBlockX() + r.nextInt(21) - 10, z = p.getBlockZ() + r.nextInt(21) - 10;
             if (!RainMap.known(x, z)) continue;
@@ -126,13 +149,6 @@ public final class AmbientSounds {
             boolean water = m == M_WATER || m == M_PUDDLE;
             level.addParticle(water ? ParticleTypes.SPLASH : ParticleTypes.RAIN, px, top, pz, 0, 0, 0);
             if (water) PuddleRenderer.ripple(px, top, pz, 0, 0.8F + 0.4F * r.nextFloat());
-            if (sounds < 2 && r.nextFloat() < PROB[m]) {
-                SoundEvent ev = dropSound(m);
-                if (ev == null) continue;
-                sounds++;
-                mc.getSoundManager().play(new SimpleSoundInstance(ev, SoundSource.WEATHER, 0.32F * VOL[m] * (0.55F + 0.45F * inten),
-                        0.85F + r.nextFloat() * 0.35F, r, px, top, pz));
-            }
         }
         int ripples = Math.round(10 * inten);                                     // 웅덩이 물결(소리 없이 더)
         for (int i = 0; i < ripples; i++) {
@@ -142,6 +158,62 @@ public final class AmbientSounds {
             if (!(surf > eye - 14 && surf < eye + 6)) continue;
             PuddleRenderer.ripple(px, surf, pz, r.nextInt(3), 0.7F + 0.5F * r.nextFloat());
         }
+    }
+
+    /** 둘레 기둥을 재질별로 모은다(1초마다). */
+    private static void scanDrops(LocalPlayer p) {
+        java.util.Arrays.fill(poolN, 0);
+        float[] sum = new float[9];
+        double eye = p.getEyeY();
+        int px = p.getBlockX(), pz = p.getBlockZ(), cols = 0;
+        for (int dz = -SCAN_R; dz <= SCAN_R; dz++) {
+            for (int dx = -SCAN_R; dx <= SCAN_R; dx++) {
+                int x = px + dx, z = pz + dz;
+                if (!RainMap.known(x, z)) continue;
+                int s = RainMap.slot(x, z);
+                if (RainMap.hitY[s] == RainMap.NONE) continue;
+                double top = RainMap.hitY[s] + RainMap.top[s];
+                if (top > eye + 12 || top < eye - 14) continue;
+                cols++;
+                byte m = RainMap.mat[s];
+                if (m != M_WATER && (RainMap.flags[s] & RainMap.PUDDLE) != 0 && PuddleRenderer.waterAt(x + 0.5, z + 0.5) > 0.4F) m = M_PUDDLE;
+                float w = 1F / (1F + (dx * dx + dz * dz) / 25F);
+                sum[m] += w;
+                int n = poolN[m];
+                if (n < POOL) {
+                    pool[m][n] = s;
+                    poolW[m][n] = sum[m];
+                    poolN[m] = n + 1;
+                }
+            }
+        }
+        shareSum = 0;
+        for (int m = 0; m < 9; m++) {
+            share[m] = poolN[m] == 0 ? 0 : WGT[m] * (float) Math.pow(sum[m], 0.6);
+            shareSum += share[m];
+        }
+        cover = Math.min(1F, cols / 140F);                                        // 지붕 아래면 줄어듦
+    }
+
+    /** 재질 하나 → 그 재질 칸 하나를 뽑아 빗방울 소리. */
+    private static void playDrop(Minecraft mc, ClientLevel level, RandomSource r, float inten) {
+        if (shareSum <= 0) return;
+        float t = r.nextFloat() * shareSum;
+        int m = 0;
+        while (m < 8 && (t -= share[m]) > 0) m++;
+        int n = poolN[m];
+        if (n == 0) return;
+        float u = r.nextFloat() * poolW[m][n - 1];
+        int i = 0;
+        while (i < n - 1 && poolW[m][i] < u) i++;
+        int s = pool[m][i];
+        if (RainMap.hitY[s] == RainMap.NONE) return;
+        double px = RainMap.x(s) + 0.2 + r.nextDouble() * 0.6, pz = RainMap.z(s) + 0.2 + r.nextDouble() * 0.6;
+        double top = RainMap.hitY[s] + RainMap.top[s];
+        if (m == M_WATER || m == M_PUDDLE) PuddleRenderer.ripple(px, top, pz, 0, 0.9F + 0.3F * r.nextFloat());
+        SoundEvent ev = dropSound((byte) m);
+        mc.getSoundManager().play(new SimpleSoundInstance(ev, SoundSource.WEATHER, 0.62F * VOL[m] * (0.6F + 0.4F * inten),
+                0.85F + r.nextFloat() * 0.35F, r, px, top, pz));
     }
 
     /** 빗방울이 떨어진 블록의 재질. */

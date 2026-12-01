@@ -66,7 +66,7 @@ public class TierCityMod {
                     .build(MODID + ":improved_fish"));
     /** 아직 움직이는 거대 건설 기계(공사 현장마다 하나). */
     public static final RegistryObject<EntityType<ConstructionMachine>> MACHINE = ENTITIES.register("construction_machine",
-            () -> EntityType.Builder.<ConstructionMachine>of(ConstructionMachine::new, MobCategory.MISC).sized(5.0F, 3.0F)
+            () -> EntityType.Builder.<ConstructionMachine>of(ConstructionMachine::new, MobCategory.MISC).sized(3.0F, 10.0F)
                     .clientTrackingRange(10).updateInterval(2).fireImmune().build(MODID + ":construction_machine"));
     public static final RegistryObject<Item> RAW_FISH = ITEMS.register("improved_fish", () -> new Item(new Item.Properties()
             .food(new FoodProperties.Builder().nutrition(4).saturationMod(0.1F).build())));
@@ -107,7 +107,7 @@ public class TierCityMod {
     public static final RegistryObject<net.minecraft.sounds.SoundEvent> SND_RAIN_DRIP_WOOD = sound("rain.drip_wood");
     public static final RegistryObject<net.minecraft.sounds.SoundEvent> SND_RAIN_DRIP_LEAF = sound("rain.drip_leaf");
     public static final RegistryObject<net.minecraft.sounds.SoundEvent> SND_MACHINE_HUM = sound("machine.hum");
-    public static final RegistryObject<net.minecraft.sounds.SoundEvent> SND_MACHINE_TREAD = sound("machine.tread");
+    public static final RegistryObject<net.minecraft.sounds.SoundEvent> SND_MACHINE_STEP = sound("machine.step");
     public static final RegistryObject<net.minecraft.sounds.SoundEvent> SND_MACHINE_GRAB = sound("machine.grab");
     public static final RegistryObject<net.minecraft.sounds.SoundEvent> SND_MACHINE_PLACE = sound("machine.place");
 

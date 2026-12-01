@@ -258,11 +258,19 @@
       }
     ]
   },
-  "machine.tread": {
+  "machine.step": {
     "sounds": [
       {
-        "name": "tiercity:machine_tread",
-        "attenuation_distance": 24
+        "name": "tiercity:machine_step_0",
+        "attenuation_distance": 48
+      },
+      {
+        "name": "tiercity:machine_step_1",
+        "attenuation_distance": 48
+      },
+      {
+        "name": "tiercity:machine_step_2",
+        "attenuation_distance": 48
       }
     ]
   },
