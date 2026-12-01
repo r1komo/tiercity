@@ -19,7 +19,8 @@ import org.joml.Vector3f;
  *   모서리 나사, 머리 둘레 이음매(넓은 면은 세로로 내려오다 비스듬히, 옆면은 가로).
  * - 머리: 몸통 +x 위 모서리 조각(넓은 면 쪽 0.22 x 옆면 쪽 0.3 x 높이 0.62, 안쪽 아래가 비스듬히 깎임). 꽂혀 있을 때 렌즈가 넓은 앞면 쪽을 본다.
  *   서 있으면 접이식 집게 팔(X자 칸 넷)을 펴고 몸통 옆 아래로 내려와 어두운 판·흰 등이 있는 면으로 보는 방향을 본다(렌즈는 옆). 걸으면 다시 꽂힘.
- * - 다리: 홈 아래로 나온 가는 막대 넷(앞 두 개·뒤 두 개), 엇갈린 둘씩 번갈아 앞뒤로.
+ * - 다리: 넓은 면 홈에 끼운 가는 막대 넷(앞 둘·뒤 둘). 위 끝 핀이 홈 아래 끝에 있고 막대는 면을 따라 내려와 몸통 아래 고정쇠를 지나 땅에 닿음.
+ *   걸을 때 엇갈린 둘씩 번갈아 핀이 홈을 따라 올라가며(발을 듦) 바깥으로 살짝 벌어짐.
  */
 public class CaretakerRenderer extends EntityRenderer<CaretakerRobot> {
     private static final BlockState WHITE = Blocks.WHITE_CONCRETE.defaultBlockState();
@@ -51,15 +52,15 @@ public class CaretakerRenderer extends EntityRenderer<CaretakerRobot> {
         float rel = Mth.clamp(Mth.wrapDegrees(Mth.rotLerp(pt, e.yHeadRotO, e.yHeadRot) - body), -75.0F, 75.0F);
         float pitch = Mth.clamp(Mth.lerp(pt, e.xRotO, e.getXRot()), -40.0F, 40.0F);
         float wpos = e.walkAnimation.position(pt), wspd = Math.min(1.0F, e.walkAnimation.speed(pt));
-        float swing = Mth.sin(wpos * 0.6662F) * 0.38F * wspd;
-        float bob = Math.abs(Mth.cos(wpos * 0.6662F)) * 0.035F * wspd;
+        float ph = Mth.sin(wpos * 0.6662F) * wspd;
+        float bob = Math.abs(Mth.cos(wpos * 0.6662F)) * 0.02F * wspd;
         float t = e.tickCount + pt;
         float dep = Mth.lerp(pt, e.unfoldO, e.unfoldC);
         float ext = 0.5F + 0.5F * Mth.sin(t * 0.021F + e.getId() * 1.7F);                   // 펼친 채 천천히 내렸다 올림(둘러보기)
         ps.pushPose();
         ps.mulPose(Axis.YP.rotationDegrees(-body));
-        for (float[] s : SLOTS) leg(ps, buf, light, s, s[4] == 0 ? swing : -swing);
         ps.translate(0.0F, bob, 0.0F);
+        for (float[] s : SLOTS) leg(ps, buf, light, s, Math.max(0.0F, s[4] == 0 ? ph : -ph), bob);
         body(ps, buf, light, dep);
         head(ps, buf, light, rel, pitch, dep, ext, t);
         ps.popPose();
@@ -75,13 +76,15 @@ public class CaretakerRenderer extends EntityRenderer<CaretakerRobot> {
         return TOP - HH + CH * (N - 1 - k) / N;
     }
 
-    private void leg(PoseStack ps, MultiBufferSource buf, int light, float[] s, float ang) {
+    /** 다리 = 넓은 면 홈에 끼운 막대: 위 끝 핀이 홈을 따라 미끄러지고 막대는 면을 따라 내려와 몸통 아래로 빠진다. 들 때는 핀이 올라가며 바깥으로 살짝 벌어짐. */
+    private void leg(PoseStack ps, MultiBufferSource buf, int light, float[] s, float lift, float bob) {
+        float side = s[0], len = HIP + s[2] * H + 0.06F + bob;
         ps.pushPose();
-        ps.translate(s[1], HIP, s[0] * (D - 0.045F));
-        ps.mulPose(Axis.XP.rotation(ang));
-        bb.box(ps, buf, DARK, -0.035F, -0.08F, -0.035F, 0.035F, 0.0F, 0.035F, light);          // 이음 고리
-        bb.box(ps, buf, PALE, -0.024F, -(HIP - 0.04F), -0.024F, 0.024F, -0.08F, 0.024F, light); // 가는 막대
-        bb.box(ps, buf, DARK, -0.035F, -HIP, -0.04F, 0.035F, -(HIP - 0.04F), 0.05F, light);    // 끝
+        ps.translate(s[1], len - bob + 0.14F * lift, side * (D + 0.026F));
+        ps.mulPose(Axis.XP.rotation(-side * 0.2F * lift));
+        bb.cube(ps, buf, DARK, new Vector3f(0.0F, 0.0F, 0.0F), 0.05F, light);                 // 핀
+        bb.box(ps, buf, PALE, -0.022F, -len + 0.04F, -0.022F, 0.022F, 0.0F, 0.022F, light);    // 가는 막대
+        bb.box(ps, buf, DARK, -0.032F, -len, -0.035F, 0.032F, -len + 0.04F, 0.035F, light);    // 끝
         ps.popPose();
     }
 
@@ -104,7 +107,7 @@ public class CaretakerRenderer extends EntityRenderer<CaretakerRobot> {
                 float x = s[1], y0 = HIP + s[2] * H, y1 = HIP + s[3] * H;
                 bb.box(ps, buf, GREY, x - 0.034F, y0, z0, x + 0.034F, y1, z1, light);           // 홈 테
                 bb.box(ps, buf, BLACK, x - 0.011F, y0 + 0.025F, z0 - 0.003F * side, x + 0.011F, y1 - 0.025F, z1 + 0.003F * side, light);
-                bb.cube(ps, buf, DARK, new Vector3f(x, y0 + 0.06F, side * (D + 0.008F)), 0.042F, light);   // 다리 핀
+                bb.box(ps, buf, DARK, x - 0.045F, HIP, side > 0 ? z0 : z0 - 0.05F, x + 0.045F, HIP + 0.05F, side > 0 ? z1 + 0.05F : z1, light);   // 아래 고정쇠
             }
             for (float[] r : new float[][]{{-W + .045F, TOP - .045F}, {-W + .045F, HIP + .045F}, {W - .045F, HIP + .045F},
                     {SPLIT - .045F, TOP - .045F}, {W - .045F, TOP - HH - .055F}}) {           // 나사
