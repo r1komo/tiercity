@@ -302,6 +302,58 @@
       }
     ]
   },
+  "robot.beep": {
+    "sounds": [
+      {
+        "name": "tiercity:robot_beep_0",
+        "attenuation_distance": 16
+      },
+      {
+        "name": "tiercity:robot_beep_1",
+        "attenuation_distance": 16
+      },
+      {
+        "name": "tiercity:robot_beep_2",
+        "attenuation_distance": 16
+      },
+      {
+        "name": "tiercity:robot_beep_3",
+        "attenuation_distance": 16
+      }
+    ]
+  },
+  "robot.talk": {
+    "sounds": [
+      {
+        "name": "tiercity:robot_talk_0",
+        "attenuation_distance": 16
+      },
+      {
+        "name": "tiercity:robot_talk_1",
+        "attenuation_distance": 16
+      },
+      {
+        "name": "tiercity:robot_talk_2",
+        "attenuation_distance": 16
+      }
+    ]
+  },
+  "robot.step": {
+    "sounds": [
+      {
+        "name": "tiercity:robot_step_0",
+        "attenuation_distance": 12
+      },
+      {
+        "name": "tiercity:robot_step_1",
+        "attenuation_distance": 12
+      },
+      {
+        "name": "tiercity:robot_step_2",
+        "attenuation_distance": 12
+      }
+    ]
+  },
   "summit.wind": {
     "sounds": [
       {

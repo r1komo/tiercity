@@ -594,6 +594,63 @@ def machine_place(seed):
     return finish(x, 1600, 0.15, 0.85, 0.5)
 
 
+def robot_tone(x, at, f0, f1, d, g):
+    """자율 기계의 작은 전자음 하나: 둥근 사인(약한 2배음), f0 → f1로 미끄러짐, 부드러운 시작·끝."""
+    n = int(d * SR)
+    ph = 0.0
+    for i in range(n):
+        f = f0 + (f1 - f0) * i / n
+        ph += TAU * f / SR
+        e = min(1.0, i / (0.006 * SR)) * min(1.0, (n - i) / (0.02 * SR))
+        j = at + i
+        if j < len(x):
+            x[j] += g * e * (math.sin(ph) + 0.18 * math.sin(2 * ph))
+
+
+def robot_beep(seed):
+    """자율 기계가 혼자 내는 작은 신호음: 낮고 부드러운 두세 음(날카롭지 않게)."""
+    r = random.Random(seed)
+    x = zeros(0.7)
+    t = 0.0
+    for i in range(r.randint(2, 3)):
+        f = r.choice((660, 740, 880, 990))
+        d = r.uniform(0.06, 0.12)
+        robot_tone(x, int(t * SR), f, f * r.uniform(0.97, 1.04), d, 0.5)
+        t += d + r.uniform(0.03, 0.07)
+    return finish(x, 2600, 0.12, 0.6, 0.3)
+
+
+def robot_talk(seed):
+    """말을 걸면 대답하는 소리: 짧은 음 여러 개가 말하듯 오르내림."""
+    r = random.Random(seed)
+    x = zeros(1.3)
+    t, f = 0.0, r.uniform(620, 760)
+    for i in range(r.randint(5, 8)):
+        d = r.uniform(0.04, 0.1)
+        f2 = max(520, min(1100, f * r.uniform(0.85, 1.2)))
+        robot_tone(x, int(t * SR), f, f2, d, 0.45)
+        f = f2
+        t += d + r.uniform(0.015, 0.05)
+    return finish(x, 2600, 0.12, 0.6, 0.3)
+
+
+def robot_step(seed):
+    """가는 다리가 바닥을 딛는 소리: 짧은 서보 '지잉'과 가벼운 쇠 '톡'."""
+    r = random.Random(seed)
+    x = zeros(0.4)
+    n = int(0.12 * SR)
+    ph = 0.0
+    f0 = r.uniform(170, 210)
+    for i in range(n):
+        ph += TAU * (f0 + 60 * i / n) / SR
+        x[i] += 0.12 * math.sin(math.pi * i / n) * (math.sin(ph) + 0.4 * math.sin(3 * ph))
+    at = int(0.12 * SR)
+    for f, a, tau in ((r.uniform(420, 480), 0.5, 0.03), (r.uniform(950, 1050), 0.2, 0.015)):
+        add_at(x, mode(f, a, tau, 0.15, r.random() * TAU), at)
+    add_at(x, lowpass(burst(r, 1200, 0.0008, 1.0, 0.01), 2000), at, 0.6)
+    return finish(x, 2400, 0.08, 0.6, 0.2)
+
+
 def ruins_collapse(seed):
     r = random.Random(seed)
     sec = 3.5
@@ -635,6 +692,9 @@ EVENTS = {
     "machine.step": (["machine_step_%d" % i for i in range(3)], 48),
     "machine.grab": (["machine_grab_%d" % i for i in range(2)], 24),
     "machine.place": (["machine_place_%d" % i for i in range(3)], 32),
+    "robot.beep": (["robot_beep_%d" % i for i in range(4)], 16),
+    "robot.talk": (["robot_talk_%d" % i for i in range(3)], 16),
+    "robot.step": (["robot_step_%d" % i for i in range(3)], 12),
     "summit.wind": (["summit_wind"], None),
     "ruins.collapse": (["ruins_collapse_%d" % i for i in range(2)], 64),
 }
@@ -673,8 +733,9 @@ def main():
     job("rain_roof", rain_roof)
     job("machine_hum", machine_hum)
     for name, f in (("drip_soft", drip_soft), ("drip_puddle", drip_puddle), ("drip_wood", drip_wood), ("drip_leaf", drip_leaf),
-                    ("machine_grab", machine_grab), ("machine_place", machine_place), ("machine_step", machine_step)):
-        ev = name.replace("_", ".", 1) if name.startswith("machine") else "rain." + name
+                    ("machine_grab", machine_grab), ("machine_place", machine_place), ("machine_step", machine_step),
+                    ("robot_beep", robot_beep), ("robot_talk", robot_talk), ("robot_step", robot_step)):
+        ev = name.replace("_", ".", 1) if name.startswith(("machine", "robot")) else "rain." + name
         for i in range(len(EVENTS[ev][0])):
             job("%s_%d" % (name, i), f, 700 + sum(map(ord, name)) * 3 + i)
     sj = {}

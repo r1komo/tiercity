@@ -26,13 +26,13 @@ public class WorksCheck {
                 checked++;
                 int blocked = 0, hole = 0;
                 int bLo = Math.min(w.wb + w.sgn, w.laneB), bHi = Math.max(w.wb + w.sgn, w.laneB);
-                for (int a = w.a0 - 4; a <= w.a1 + 4; a++) {
+                for (int a = w.a0 - 12; a <= w.a1 + 12; a++) {
                     for (int b = Math.min(bLo, w.laneB - 3); b <= Math.max(bHi, w.laneB + 3); b++) {
                         int x = w.wx(a, b), z = w.wz(a, b);
                         CityLayout.Column c = CityLayout.column(P, seed, x, z);
                         boolean laneCell = Math.abs(b - w.laneB) <= 2;
                         if (!laneCell && (a < w.a0 - 1 || a > w.a1 + 1 || b < bLo || b > bHi)) continue;
-                        int top = laneCell ? w.H + 7 : w.H + 7;
+                        int top = laneCell ? w.H + 24 : w.H + 24;
                         for (int rel = 1; rel <= top; rel++) {
                             String nm = CityLayout.block(seed, c, x, w.base + rel, z).toString(); if (!nm.equals("AIR") && !nm.equals("SNOW")) { blocked++; if (blocked < 4) System.out.println("    hit " + nm + " rel " + rel + " a " + a + " b " + b); break; }
                         }

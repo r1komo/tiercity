@@ -30,9 +30,11 @@ import net.minecraftforge.fml.common.Mod;
  * 층상 도시의 환경음(클라이언트). 소리는 tools/sounds/make_sounds.py로 합성한 것(tiercity:facility.*, rain.*, summit.wind, ruins.collapse).
  * - 비(세계 날씨) + 판 아래 층: 층 전체에 비가 내린다(위층 판의 배수, 굵기는 RainState: 대부분 가랑비, 가끔 소나기).
  *   고리 소리: 위층 판을 때리는 먼 빗소리, 둘레의 가랑비·소나기(둘이 굵기에 따라 섞임, 지붕 아래면 줄어듦), 머리 위 지붕의 먹먹한 빗소리.
- *   빗방울 소리: 1초마다 둘레 21x21 기둥(RainMap)에서 비가 닿는 블록을 재질별로 모아(가까울수록 무겁게) 재질 몫을 정하고
- *   (몫 = WGT[재질] x 모은 무게^0.6: 흔한 땅·웅덩이는 크게, 귀에 튀는 깡통·유리·쇠는 작게, 몇 칸뿐이어도 가끔은 들림),
- *   굵기에 따른 박자(초당 약 1.5~7번)마다 재질 하나 → 그 재질 칸 하나를 뽑아 소리를 낸다. 웅덩이·물이면 물결.
+ *   빗방울 소리: 1초마다 둘레 21x21 기둥(RainMap)에서 비가 닿는 블록을 재질별로 모아(가까울수록 무겁게) 재질 몫을 정한다
+ *   (몫 = WGT[재질] x 모은 무게^0.6). 소리는 두 줄기로 따로 센다:
+ *   바탕 = 몫이 가장 큰 재질(보통 땅·웅덩이) 초당 약 1.1~5번, 곁소리 = 나머지 재질 초당 약 1~3번(나머지가 몇 칸뿐이어도 줄지 않음, 6칸 미만이면 그만큼만).
+ *   곁소리는 몫 x 보정으로 뽑고, 뽑히지 않은 재질은 보정이 점점 커지다(뽑히지 않을 때마다 x1.45) 한 번 나오면 1로 돌아간다(깡통·유리처럼 드문 소리도 꼭 들림).
+ *   재질 하나 → 그 재질 칸 하나(가까울수록 자주)를 뽑아 소리를 낸다. 웅덩이·물이면 물결.
  *   맨 위층은 비 대신 눈송이 + 바람(고리, 맑아도 약하게).
  * - 시설층: 계속 도는 낮은 기계 웅웅거림(고리), 멀리(24~44칸) 큰 홀에 울리는 쇠 충격·김 빠지는 소리, 가까운 배관의 삐걱임·물 흐름.
  *   모두 같은 저음 계열과 잔향이라 '아직 돌아가는 설비 하나'처럼 들린다. 1층 폐허는 멀리서 무너지는 소리, 배관 공간은 물방울.
@@ -49,7 +51,10 @@ public final class AmbientSounds {
     private static final float[][] poolW = new float[9][POOL];
     private static final int[] poolN = new int[9];
     private static final float[] share = new float[9];
-    private static float shareSum, cover, dropAcc;
+    private static float shareSum, cover, dropAcc, accentAcc, accentCover;
+    /** 바탕 재질(몫이 가장 큰 것), 곁소리 재질별 보정(안 나올수록 커짐). */
+    private static int dominant = -1;
+    private static final float[] boost = {1, 1, 1, 1, 1, 1, 1, 1, 1};
     private static int scanCd;
     /** 재질별 크기. */
     private static final float[] VOL = {0.5F, 0.75F, 0.7F, 0.5F, 0.75F, 0.8F, 0.9F, 0.8F, 0.6F};
@@ -124,15 +129,26 @@ public final class AmbientSounds {
             scanCd = 20;
             scanDrops(p);
         }
-        dropAcc += (1.5F + 5.5F * inten) * cover / 20F;                           // 초당 약 1.5(가랑비)~7(소나기)번
+        dropAcc += (1.1F + 3.9F * inten) * cover / 20F;                           // 바탕: 초당 약 1.1(가랑비)~5(소나기)번
         int sounds = 0;
-        while (dropAcc >= 1F && sounds < 3) {
+        while (dropAcc >= 1F && sounds < 2) {
             dropAcc -= 1F;
             if (r.nextFloat() < 0.15F) continue;                                  // 박자가 너무 고르지 않게
             sounds++;
-            playDrop(mc, level, r, inten);
+            if (dominant >= 0) playDrop(mc, level, r, inten, dominant, 1.0F);
         }
         dropAcc = Math.min(dropAcc, 2F);
+        accentAcc += (1.0F + 2.0F * inten) * accentCover / 20F;                   // 곁소리: 초당 약 1~3번(따로 셈)
+        sounds = 0;
+        while (accentAcc >= 1F && sounds < 2) {
+            accentAcc -= 1F;
+            if (r.nextFloat() < 0.15F) continue;
+            int m = pickAccent(r);
+            if (m < 0) break;
+            sounds++;
+            playDrop(mc, level, r, inten, m, 1.15F);
+        }
+        accentAcc = Math.min(accentAcc, 2F);
 
         int n = 2 + Math.round(6 * inten);                                        // 튀는 물방울·물결(소리 없음)
         for (int i = 0; i < n; i++) {
@@ -188,19 +204,37 @@ public final class AmbientSounds {
             }
         }
         shareSum = 0;
+        dominant = -1;
+        int otherCols = 0;
         for (int m = 0; m < 9; m++) {
             share[m] = poolN[m] == 0 ? 0 : WGT[m] * (float) Math.pow(sum[m], 0.6);
             shareSum += share[m];
+            if (share[m] > 0 && (dominant < 0 || share[m] > share[dominant])) dominant = m;
+            if (poolN[m] == 0) boost[m] = 1;                                      // 없어진 재질은 보정도 처음부터
         }
+        for (int m = 0; m < 9; m++) if (m != dominant) otherCols += poolN[m];
         cover = Math.min(1F, cols / 140F);                                        // 지붕 아래면 줄어듦
+        accentCover = Math.min(1F, otherCols / 6F);
     }
 
-    /** 재질 하나 → 그 재질 칸 하나를 뽑아 빗방울 소리. */
-    private static void playDrop(Minecraft mc, ClientLevel level, RandomSource r, float inten) {
-        if (shareSum <= 0) return;
-        float t = r.nextFloat() * shareSum;
-        int m = 0;
-        while (m < 8 && (t -= share[m]) > 0) m++;
+    /** 곁소리 재질: 바탕이 아닌 재질 중 몫 x 보정으로 뽑고, 뽑힌 것은 보정 1, 나머지는 보정이 커짐. */
+    private static int pickAccent(RandomSource r) {
+        float tot = 0;
+        for (int m = 0; m < 9; m++) if (m != dominant && poolN[m] > 0) tot += share[m] * boost[m];
+        if (tot <= 0) return -1;
+        float t = r.nextFloat() * tot;
+        int pick = -1;
+        for (int m = 0; m < 9; m++) {
+            if (m == dominant || poolN[m] == 0) continue;
+            pick = m;
+            if ((t -= share[m] * boost[m]) <= 0) break;
+        }
+        for (int m = 0; m < 9; m++) if (m != dominant && poolN[m] > 0) boost[m] = m == pick ? 1 : Math.min(boost[m] * 1.45F, 400F);
+        return pick;
+    }
+
+    /** 재질 m의 칸 하나(가까울수록 자주)를 뽑아 빗방울 소리. */
+    private static void playDrop(Minecraft mc, ClientLevel level, RandomSource r, float inten, int m, float vol) {
         int n = poolN[m];
         if (n == 0) return;
         float u = r.nextFloat() * poolW[m][n - 1];
@@ -212,7 +246,7 @@ public final class AmbientSounds {
         double top = RainMap.hitY[s] + RainMap.top[s];
         if (m == M_WATER || m == M_PUDDLE) PuddleRenderer.ripple(px, top, pz, 0, 0.9F + 0.3F * r.nextFloat());
         SoundEvent ev = dropSound((byte) m);
-        mc.getSoundManager().play(new SimpleSoundInstance(ev, SoundSource.WEATHER, 0.62F * VOL[m] * (0.6F + 0.4F * inten),
+        mc.getSoundManager().play(new SimpleSoundInstance(ev, SoundSource.WEATHER, vol * 0.62F * VOL[m] * (0.6F + 0.4F * inten),
                 0.85F + r.nextFloat() * 0.35F, r, px, top, pz));
     }
 

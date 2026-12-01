@@ -13,20 +13,20 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
-import org.joml.Quaternionf;
 import org.joml.Vector3f;
 
 /**
- * 건설 기계 모양: 진짜 블록 모델(텍스처)을 칸마다 쌓아 만든 모형(도시와 같은 질감). 상자는 1칸 안팎의 칸으로 나눠 그려 텍스처가 늘어나지 않는다.
+ * 건설 기계 모양(원작 9화의 긴 다리 건설 로봇): 진짜 블록 모델(텍스처)을 칸마다 쌓아 만든 모형(도시와 같은 질감).
  * 좌표는 블록 단위, 몸통은 앞이 +z(로컬), 도는 부분(탑·팔·도르래·집게)은 팔 방향이 +z.
- * - 다리 넷(원작 9화의 긴 다리): 엉덩이 관절, 넓적다리(유압 실린더), 무릎(바깥·위로 굽음), 정강이, 발목, 넓은 발판. 걸음은 MachineClient.
- * - 몸통: 황토색 몸통과 아래 기계 상자, 네 귀퉁이 엉덩이 덮개, 뒤 노랑·검정 줄무늬, 앞에 굵은 목과 머리(커다란 둥근 눈 등, 차양, 턱, 안테나),
- *   어깨 배기관, 등 뒤쪽 자재 칸(콘크리트 블록 4개).
- * - 탑: 등 위 회전대와 짧은 격자 기둥, 꼭대기 작업등(늘 켜짐)과 깜빡이는 빨간 경고등.
+ * - 다리 넷: 몸통 옆 엉덩이에서 넓적다리가 위·바깥으로 올라가 몸통보다 높은 무릎에서 꺾이고, 긴 정강이가 앞뒤로 멀리 내려와
+ *   발목에서 짧은 발끝이 바깥으로 땅을 짚는다(거미다리처럼). 걸음은 MachineClient.
+ * - 몸통: 높이 떠 있는 회색 원통형 몸통(갈빗대 같은 띠, 옆 배관, 앞 작은 등, 아래 기계 상자), 등 뒤쪽 자재 칸(콘크리트 블록 4개).
+ * - 탑: 등 위 회전대와 원통 기둥, 꼭대기 작업등(늘 켜짐)과 깜빡이는 빨간 경고등.
  * - 팔: 바깥 팔(고정) + 늘어나는 안쪽 팔, 뒤 균형추. 도르래에서 사슬이 집게까지 내려오고, 집게가 콘크리트 블록을 문다.
  */
 public class MachineRenderer extends EntityRenderer<ConstructionMachine> {
-    private static final BlockState OCHRE = Blocks.YELLOW_TERRACOTTA.defaultBlockState();
+    private static final BlockState HULL = Blocks.SMOOTH_STONE.defaultBlockState();
+    private static final BlockState RIB = Blocks.POLISHED_DEEPSLATE.defaultBlockState();
     private static final BlockState STEEL = Blocks.POLISHED_ANDESITE.defaultBlockState();
     private static final BlockState DARK = Blocks.POLISHED_BLACKSTONE.defaultBlockState();
     private static final BlockState GREY = Blocks.GRAY_CONCRETE.defaultBlockState();
@@ -41,10 +41,12 @@ public class MachineRenderer extends EntityRenderer<ConstructionMachine> {
     private static final int FULL = 0xF000F0;
 
     private final BlockRenderDispatcher blocks;
+    private final BlockBoxes bb;
 
     public MachineRenderer(EntityRendererProvider.Context ctx) {
         super(ctx);
         this.blocks = ctx.getBlockRenderDispatcher();
+        this.bb = new BlockBoxes(blocks);
         this.shadowRadius = 0.0F;
     }
 
@@ -53,130 +55,131 @@ public class MachineRenderer extends EntityRenderer<ConstructionMachine> {
         int h = e.wallHeight();
         float belly = ConstructionMachine.bellyY(h), deck = ConstructionMachine.deckY(h), jib = ConstructionMachine.jibY(h);
         float walk = e.walk(pt), lift = e.lift(pt), bob = MachineClient.bob(walk, lift);
+        float s = ConstructionMachine.S;                                                   // 몸통·탑·팔은 모형 단위 x s로 그림(다리·자재·집게는 실제 칸 단위)
         ps.pushPose();
         ps.mulPose(Axis.YP.rotationDegrees(e.bodyYaw()));
-        for (int i = 0; i < 4; i++) leg(ps, buf, light, i, belly + bob, MachineClient.foot(i, walk, lift));
+        for (int i = 0; i < 4; i++) leg(ps, buf, light, i, belly, bob, MachineClient.foot(i, walk, lift));
         ps.translate(0.0F, bob, 0.0F);
-        body(ps, buf, light, belly, deck);
+        bin(ps, buf, light, deck);
+        ps.translate(0.0F, belly, 0.0F);
+        ps.scale(s, s, s);
+        body(ps, buf, light, 0.0F, 1.6F);
         ps.popPose();
         // 도는 부분
         ps.pushPose();
         ps.translate(0.0F, bob, 0.0F);
         ps.mulPose(Axis.YP.rotationDegrees(e.slew(pt)));
-        tower(e, ps, buf, light, deck, jib);
         float reach = e.reach(pt), hook = e.hook(pt) - bob;
-        boom(ps, buf, light, jib, reach);
         hoist(e, ps, buf, light, jib, reach, hook);
+        ps.pushPose();
+        ps.translate(0.0F, deck, 0.0F);
+        ps.scale(s, s, s);
+        tower(e, ps, buf, light, 0.0F, 3.6F);
+        ps.translate(0.0F, 3.6F, 0.0F);
+        boom(ps, buf, light, 0.0F, reach / s);
+        ps.popPose();
         ps.popPose();
         super.render(e, yaw, pt, ps, buf, light);
     }
 
-    /** 다리 하나: 엉덩이, 무릎(두 마디 IK, 무릎은 바깥·위·앞뒤 끝 쪽으로 굽음), 발. */
-    private void leg(PoseStack ps, MultiBufferSource buf, int light, int i, float belly, Vector3f foot) {
+    /**
+     * 다리 하나: 엉덩이 → 무릎(몸통보다 높이, 위·바깥으로 꺾임) → 발목 → 발끝(땅).
+     * 넓적다리·정강이 길이는 서 있는 자세(엉덩이, 무릎, 발목 기본 자리)에서 정하고, 걸을 때는 두 마디 IK(무릎은 위·바깥 쪽).
+     */
+    private void leg(PoseStack ps, MultiBufferSource buf, int light, int i, float belly, float bob, Vector3f foot) {
         float sx = MachineClient.LEGS[i][0], sz = MachineClient.LEGS[i][1];
-        Vector3f hip = new Vector3f(sx * MachineClient.HIP_X, belly + 0.4F, sz * MachineClient.HIP_Z);
-        Vector3f ankle = new Vector3f(foot).add(0, 0.7F, 0);
-        Vector3f neutral = new Vector3f(sx * MachineClient.FOOT_X, 0.7F, sz * MachineClient.FOOT_Z);
-        float len = 0.56F * neutral.distance(hip);                      // 마디 길이(다리가 곧게 펴지지 않을 만큼)
+        Vector3f hip = new Vector3f(sx * MachineClient.HIP_X, belly + 1.2F, sz * MachineClient.HIP_Z);
+        Vector3f kneeN = new Vector3f(hip).add(sx * MachineClient.KNEE_X, MachineClient.KNEE_Y, sz * MachineClient.KNEE_Z);
+        Vector3f ankleN = new Vector3f(sx * MachineClient.FOOT_X, MachineClient.ANKLE_UP, sz * (MachineClient.FOOT_Z - MachineClient.ANKLE_IN));
+        float l1 = kneeN.distance(hip), l2 = ankleN.distance(kneeN);
+        hip.y += bob;
+        Vector3f ankle = new Vector3f(foot).add(0, MachineClient.ANKLE_UP, -sz * MachineClient.ANKLE_IN);
         Vector3f v = new Vector3f(ankle).sub(hip);
-        float d = Math.min(v.length(), 2 * len * 0.995F);
+        float d = Math.max(Math.abs(l1 - l2) + 0.01F, Math.min(v.length(), (l1 + l2) * 0.999F));
         Vector3f dir = new Vector3f(v).normalize();
-        Vector3f bend = new Vector3f(sx * 0.6F, 0.5F, sz * 0.8F);
+        float a = (l1 * l1 - l2 * l2 + d * d) / (2 * d);
+        float off = (float) Math.sqrt(Math.max(0, l1 * l1 - a * a));
+        Vector3f bend = new Vector3f(sx * 0.5F, 1.0F, sz * 0.6F);
         bend.sub(new Vector3f(dir).mul(bend.dot(dir))).normalize();
-        float off = (float) Math.sqrt(Math.max(0, len * len - d * d / 4));
-        Vector3f knee = new Vector3f(hip).add(new Vector3f(dir).mul(d / 2)).add(bend.mul(off));
+        Vector3f knee = new Vector3f(hip).add(new Vector3f(dir).mul(a)).add(bend.mul(off));
         ankle = new Vector3f(hip).add(new Vector3f(dir).mul(d));
-        cube(ps, buf, GREY, hip, 0.95F, light);                                    // 엉덩이 관절
-        seg(ps, buf, OCHRE, hip, knee, 0.75F, light);                              // 넓적다리
-        Vector3f side = new Vector3f(sx * 0.48F, 0, 0);                           // 유압 실린더(바깥쪽)
-        Vector3f p0 = new Vector3f(hip).lerp(knee, 0.12F).add(side), p1 = new Vector3f(hip).lerp(knee, 0.62F).add(side);
-        Vector3f p2 = new Vector3f(hip).lerp(knee, 0.9F).add(side);
-        seg(ps, buf, GREY, p0, p1, 0.3F, light);
-        seg(ps, buf, IRON, p1, p2, 0.16F, light);
-        cube(ps, buf, DARK, knee, 0.95F, light);                                   // 무릎
-        seg(ps, buf, STEEL, knee, ankle, 0.55F, light);                            // 정강이
-        seg(ps, buf, DARK, new Vector3f(knee).lerp(ankle, 0.7F), ankle, 0.68F, light);
-        cube(ps, buf, GREY, ankle, 0.6F, light);                                   // 발목
-        Vector3f f = new Vector3f(ankle).sub(0, 0.7F, 0);
-        box(ps, buf, DARK, f.x - 0.65F, f.y, f.z - 0.8F, f.x + 0.65F, f.y + 0.3F, f.z + 0.8F, light);   // 발판
-        box(ps, buf, GREY, f.x - 0.4F, f.y + 0.3F, f.z - 0.5F, f.x + 0.4F, f.y + 0.45F, f.z + 0.5F, light);
-        for (int t = -1; t <= 1; t++) {                                            // 발가락(앞뒤 끝 쪽)
-            float z0 = sz > 0 ? f.z + 0.8F : f.z - 1.15F;
-            box(ps, buf, DARK, f.x + t * 0.42F - 0.12F, f.y, z0, f.x + t * 0.42F + 0.12F, f.y + 0.2F, z0 + 0.35F, light);
+        bb.cube(ps, buf, GREY, new Vector3f(sx * (MachineClient.HIP_X + 0.2F), hip.y, hip.z), 1.1F, light);   // 엉덩이 받침
+        bb.cube(ps, buf, DARK, hip, 0.75F, light);
+        bb.seg(ps, buf, STEEL, hip, knee, 0.6F, light);                               // 넓적다리
+        bb.seg(ps, buf, DARK, hip, new Vector3f(hip).lerp(knee, 0.18F), 0.75F, light);
+        Vector3f up = new Vector3f(0, 0.48F, 0);                                         // 유압 실린더(위쪽)
+        bb.seg(ps, buf, GREY, new Vector3f(hip).lerp(knee, 0.1F).add(up), new Vector3f(hip).lerp(knee, 0.6F).add(up), 0.27F, light);
+        bb.seg(ps, buf, IRON, new Vector3f(hip).lerp(knee, 0.6F).add(up), new Vector3f(hip).lerp(knee, 0.88F).add(up), 0.15F, light);
+        bb.cube(ps, buf, DARK, knee, 0.85F, light);                                     // 무릎
+        Vector3f mid = new Vector3f(knee).lerp(ankle, 0.3F);
+        bb.seg(ps, buf, STEEL, knee, mid, 0.55F, light);                                // 정강이(위 굵은 칼집 + 아래 가는 대)
+        bb.cube(ps, buf, RIB, mid, 0.62F, light);
+        bb.seg(ps, buf, STEEL, mid, ankle, 0.4F, light);
+        bb.cube(ps, buf, RIB, new Vector3f(mid).lerp(ankle, 0.5F), 0.46F, light);
+        bb.cube(ps, buf, DARK, ankle, 0.52F, light);                                    // 발목
+        bb.seg(ps, buf, STEEL, ankle, foot, 0.32F, light);                              // 발끝
+        bb.box(ps, buf, DARK, foot.x - 0.45F, foot.y, foot.z - 0.5F, foot.x + 0.45F, foot.y + 0.2F, foot.z + 0.5F, light);
+    }
+
+    /** 몸통(원통형, 띠)·배관·앞 등·자재 칸. */
+    private void body(PoseStack ps, MultiBufferSource buf, int light, float b, float d) {
+        bb.box(ps, buf, DARK, -0.7F, b - 0.5F, -2.0F, 0.7F, b, 2.0F, light);                 // 아래 기계 상자
+        bb.box(ps, buf, GREY, -0.4F, b - 0.8F, -0.8F, 0.4F, b - 0.5F, 0.8F, light);
+        bb.box(ps, buf, HULL, -0.9F, b, -3.4F, 0.9F, d, 3.4F, light);                      // 몸통(팔각 단면)
+        bb.box(ps, buf, HULL, -1.3F, b + 0.4F, -3.4F, 1.3F, d - 0.4F, 3.4F, light);
+        for (float z : new float[]{-2.6F, -1.0F, 1.0F, 2.6F}) {                             // 띠
+            bb.box(ps, buf, RIB, -1.42F, b + 0.32F, z, 1.42F, d - 0.32F, z + 0.25F, light);
+            bb.box(ps, buf, RIB, -1.0F, b - 0.1F, z, 1.0F, b + 0.45F, z + 0.25F, light);
+            bb.box(ps, buf, RIB, -0.95F, d - 0.45F, z, 0.95F, d + 0.06F, z + 0.25F, light);
+        }
+        bb.box(ps, buf, DARK, -0.8F, b + 0.2F, 3.4F, 0.8F, d - 0.2F, 3.6F, light);          // 앞 마개와 작은 등
+        bb.box(ps, buf, RIB, -0.4F, b + 0.45F, 3.6F, 0.4F, b + 1.15F, 3.72F, light);
+        bb.box(ps, buf, EYE, -0.22F, b + 0.6F, 3.66F, 0.22F, b + 1.0F, 3.78F, FULL);
+        bb.box(ps, buf, DARK, -0.8F, b + 0.2F, -3.6F, 0.8F, d - 0.2F, -3.4F, light);        // 뒤 마개와 줄무늬
+        for (int i = 0; i < 4; i++) {
+            float x = -0.8F + i * 0.4F;
+            bb.box(ps, buf, (i & 1) == 0 ? YELLOW : BLACK, x, b + 0.4F, -3.66F, x + 0.4F, b + 0.7F, -3.6F, light);
+        }
+        for (float sx : new float[]{-1, 1}) {                                              // 옆 배관
+            float x0 = sx < 0 ? -1.55F : 1.42F;
+            bb.box(ps, buf, IRON, x0, b + 1.0F, -3.1F, x0 + 0.13F, b + 1.13F, 3.1F, light);
         }
     }
 
-    /** 몸통·목·머리·자재 칸. */
-    private void body(PoseStack ps, MultiBufferSource buf, int light, float b, float d) {
-        box(ps, buf, DARK, -1.0F, b - 0.6F, -2.0F, 1.0F, b, 2.0F, light);                     // 아래 기계 상자
-        box(ps, buf, GREY, -0.6F, b - 0.9F, -1.0F, 0.6F, b - 0.6F, 1.0F, light);
-        box(ps, buf, OCHRE, -1.5F, b, -3.5F, 1.5F, d - 0.2F, 3.5F, light);                    // 몸통
-        box(ps, buf, STEEL, -1.6F, d - 0.2F, -3.6F, 1.6F, d, 3.6F, light);                    // 등판
-        for (float sx : new float[]{-1, 1}) {
-            float x0 = sx < 0 ? -1.58F : 1.5F;
-            box(ps, buf, GREY, x0, b + 0.9F, -3.3F, x0 + 0.08F, b + 1.1F, 3.3F, light);       // 옆 판 이음매
-            for (float sz : new float[]{-1, 1}) {                                              // 엉덩이 덮개
-                float cx = sx * MachineClient.HIP_X, cz = sz * MachineClient.HIP_Z;
-                box(ps, buf, GREY, cx - 0.6F, b - 0.2F, cz - 0.65F, cx + 0.6F, b + 1.2F, cz + 0.65F, light);
-            }
-            box(ps, buf, DARK, sx * 1.1F - 0.18F, d, 2.3F, sx * 1.1F + 0.18F, d + 1.5F, 2.66F, light);   // 어깨 배기관
-            box(ps, buf, BLACK, sx * 1.1F - 0.22F, d + 1.5F, 2.26F, sx * 1.1F + 0.22F, d + 1.6F, 2.7F, light);
-        }
-        for (int i = 0; i < 7; i++) {                                                          // 뒤 줄무늬
-            float x = -1.4F + i * 0.4F;
-            box(ps, buf, (i & 1) == 0 ? YELLOW : BLACK, x, b + 0.2F, -3.6F, x + 0.4F, b + 0.6F, -3.5F, light);
-        }
-        // 목과 머리
-        seg(ps, buf, OCHRE, new Vector3f(0, d - 0.7F, 2.9F), new Vector3f(0, d + 1.5F, 5.0F), 1.05F, light);
-        seg(ps, buf, GREY, new Vector3f(0, d - 0.3F, 3.6F), new Vector3f(0, d + 1.2F, 5.0F), 0.4F, light);
-        box(ps, buf, OCHRE, -0.75F, d + 1.1F, 4.6F, 0.75F, d + 2.3F, 6.4F, light);
-        box(ps, buf, STEEL, -0.85F, d + 2.3F, 4.5F, 0.85F, d + 2.45F, 6.6F, light);           // 차양
-        box(ps, buf, DARK, -0.62F, d + 1.4F, 6.4F, 0.62F, d + 2.2F, 6.48F, light);
-        box(ps, buf, EYE, -0.32F, d + 1.5F, 6.45F, 0.32F, d + 2.1F, 6.6F, FULL);              // 큰 눈
-        box(ps, buf, LAMP, -0.6F, d + 1.45F, 6.45F, -0.45F, d + 1.6F, 6.55F, FULL);
-        box(ps, buf, LAMP, 0.45F, d + 1.45F, 6.45F, 0.6F, d + 1.6F, 6.55F, FULL);
-        box(ps, buf, GREY, -0.55F, d + 0.85F, 5.0F, 0.55F, d + 1.1F, 6.2F, light);            // 턱
-        box(ps, buf, IRON, 0.45F, d + 2.45F, 4.9F, 0.53F, d + 3.2F, 4.98F, light);            // 안테나
-        // 자재 칸(등 뒤쪽): 콘크리트 블록 2x2
-        box(ps, buf, STEEL, -1.1F, d, -3.4F, 1.1F, d + 0.15F, -1.4F, light);
+    /** 자재 칸(등 뒤쪽, 실제 칸 단위): 받침판과 콘크리트 블록 2x2(가운데가 팔 길이 BIN_REACH). */
+    private void bin(PoseStack ps, MultiBufferSource buf, int light, float d) {
+        float c = -ConstructionMachine.BIN_REACH;
+        bb.box(ps, buf, STEEL, -1.4F, d, c - 1.4F, 1.4F, d + 0.15F, c + 1.4F, light);
         for (int i = 0; i < 4; i++) {
-            float x = (i & 1) == 0 ? -1.0F : 0.05F, z = (i & 2) == 0 ? -3.3F : -2.35F;
-            box(ps, buf, LOAD, x, d + 0.15F, z, x + 0.9F, d + 0.85F, z + 0.9F, light);
+            float x = (i & 1) == 0 ? -0.95F : 0.05F, z = c + ((i & 2) == 0 ? -0.95F : 0.05F);
+            bb.box(ps, buf, LOAD, x, d + 0.15F, z, x + 0.9F, d + 0.85F, z + 0.9F, light);
         }
     }
 
     private void tower(ConstructionMachine e, PoseStack ps, MultiBufferSource buf, int light, float deck, float jib) {
-        box(ps, buf, GREY, -1.0F, deck, -1.0F, 1.0F, deck + 0.5F, 1.0F, light);               // 회전대
-        box(ps, buf, OCHRE, -0.7F, deck + 0.5F, -0.7F, 0.7F, deck + 1.2F, 0.7F, light);
+        bb.box(ps, buf, GREY, -0.9F, deck, -0.9F, 0.9F, deck + 0.4F, 0.9F, light);           // 회전대
         float top = jib - 0.35F;
-        for (float[] c : new float[][]{{-0.5F, -0.5F}, {0.35F, -0.5F}, {-0.5F, 0.35F}, {0.35F, 0.35F}}) {   // 네 기둥
-            box(ps, buf, OCHRE, c[0], deck + 1.2F, c[1], c[0] + 0.15F, top, c[1] + 0.15F, light);
-        }
-        for (float y = deck + 1.6F; y < top - 0.3F; y += 1.0F) {                                  // 가로대(격자)
-            box(ps, buf, OCHRE, -0.5F, y, -0.5F, 0.5F, y + 0.1F, -0.4F, light);
-            box(ps, buf, OCHRE, -0.5F, y, 0.4F, 0.5F, y + 0.1F, 0.5F, light);
-            box(ps, buf, OCHRE, -0.5F, y + 0.5F, -0.5F, -0.4F, y + 0.6F, 0.5F, light);
-            box(ps, buf, OCHRE, 0.4F, y + 0.5F, -0.5F, 0.5F, y + 0.6F, 0.5F, light);
-        }
-        box(ps, buf, GREY, -0.65F, top, -0.65F, 0.65F, jib + 0.5F, 0.65F, light);              // 팔 머리
-        box(ps, buf, LAMP, -0.2F, jib + 0.5F, 0.3F, 0.2F, jib + 0.8F, 0.6F, FULL);              // 작업등
-        if ((e.tickCount / 15) % 2 == 0) box(ps, buf, BEACON, -0.12F, jib + 0.5F, -0.4F, 0.12F, jib + 0.75F, -0.16F, FULL);
+        bb.box(ps, buf, STEEL, -0.55F, deck + 0.4F, -0.55F, 0.55F, top, 0.55F, light);      // 원통 기둥과 띠
+        for (float y = deck + 0.9F; y < top - 0.3F; y += 0.9F) bb.box(ps, buf, RIB, -0.62F, y, -0.62F, 0.62F, y + 0.15F, 0.62F, light);
+        bb.box(ps, buf, GREY, -0.65F, top, -0.65F, 0.65F, jib + 0.5F, 0.65F, light);        // 팔 머리
+        bb.box(ps, buf, LAMP, -0.2F, jib + 0.5F, 0.3F, 0.2F, jib + 0.8F, 0.6F, FULL);        // 작업등
+        if ((e.tickCount / 15) % 2 == 0) bb.box(ps, buf, BEACON, -0.12F, jib + 0.5F, -0.4F, 0.12F, jib + 0.75F, -0.16F, FULL);
     }
 
     private void boom(PoseStack ps, MultiBufferSource buf, int light, float jib, float reach) {
         float y0 = jib - 0.3F, y1 = jib + 0.35F;
-        box(ps, buf, OCHRE, -0.4F, y0, 0.65F, 0.4F, y1, 3.2F, light);                          // 바깥 팔
-        box(ps, buf, YELLOW, -0.3F, y0 + 0.08F, 3.2F, 0.3F, y1 - 0.08F, Math.max(3.3F, reach + 0.6F), light);   // 늘어나는 팔
+        box(ps, buf, HULL, -0.4F, y0, 0.65F, 0.4F, y1, 3.2F, light);                          // 바깥 팔
+        box(ps, buf, STEEL, -0.3F, y0 + 0.08F, 3.2F, 0.3F, y1 - 0.08F, Math.max(3.3F, reach + 0.6F), light);   // 늘어나는 팔
         box(ps, buf, GREY, -0.35F, y0 - 0.05F, -3.0F, 0.35F, y1, -0.65F, light);               // 뒤 팔
         box(ps, buf, GREY, -0.6F, y0 - 0.9F, -3.2F, 0.6F, y1 + 0.2F, -2.0F, light);            // 균형추
         box(ps, buf, LOAD, -0.55F, y0 - 0.85F, -3.15F, 0.55F, y0 - 0.15F, -2.05F, light);
     }
 
     private void hoist(ConstructionMachine e, PoseStack ps, MultiBufferSource buf, int light, float jib, float reach, float hook) {
-        float trolleyY = jib - 0.3F;
-        box(ps, buf, STEEL, -0.35F, trolleyY - 0.35F, reach - 0.35F, 0.35F, trolleyY, reach + 0.35F, light);   // 도르래
+        float trolleyY = jib - 0.3F * ConstructionMachine.S;                                      // 팔 아랫면(팔은 s배로 그림)
+        box(ps, buf, STEEL, -0.45F, trolleyY - 0.45F, reach - 0.45F, 0.45F, trolleyY, reach + 0.45F, light);   // 도르래
         float head = hook + 1.0F;                                                                 // 집게 머리 아랫면
-        float cableTop = trolleyY - 0.35F, cableBot = head + 0.35F;
+        float cableTop = trolleyY - 0.45F, cableBot = head + 0.35F;
         for (float y = cableBot; y < cableTop - 0.01F; y += 1.0F) {                               // 사슬
             float y1 = Math.min(cableTop, y + 1.0F);
             ps.pushPose();
@@ -191,37 +194,8 @@ public class MachineRenderer extends EntityRenderer<ConstructionMachine> {
         if (e.carrying()) box(ps, buf, LOAD, -0.5F, hook, reach - 0.5F, 0.5F, hook + 1.0F, reach + 0.5F, light);
     }
 
-    /** a에서 b까지 굵기 w의 막대(1칸 안팎으로 나눠 그림). */
-    private void seg(PoseStack ps, MultiBufferSource buf, BlockState st, Vector3f a, Vector3f b, float w, int light) {
-        Vector3f v = new Vector3f(b).sub(a);
-        float len = v.length();
-        if (len < 1.0e-3F) return;
-        ps.pushPose();
-        ps.translate(a.x, a.y, a.z);
-        ps.mulPose(new Quaternionf().rotationTo(0, 1, 0, v.x / len, v.y / len, v.z / len));
-        box(ps, buf, st, -w / 2, 0, -w / 2, w / 2, len, w / 2, light);
-        ps.popPose();
-    }
-
-    private void cube(PoseStack ps, MultiBufferSource buf, BlockState st, Vector3f c, float w, int light) {
-        box(ps, buf, st, c.x - w / 2, c.y - w / 2, c.z - w / 2, c.x + w / 2, c.y + w / 2, c.z + w / 2, light);
-    }
-
-    /** 상자를 1칸 안팎의 칸으로 나눠 블록 모델을 그린다(텍스처가 거의 늘어나지 않게). */
     private void box(PoseStack ps, MultiBufferSource buf, BlockState st, float x0, float y0, float z0, float x1, float y1, float z1, int light) {
-        int nx = Math.max(1, Math.round(x1 - x0)), ny = Math.max(1, Math.round(y1 - y0)), nz = Math.max(1, Math.round(z1 - z0));
-        float sx = (x1 - x0) / nx, sy = (y1 - y0) / ny, sz = (z1 - z0) / nz;
-        for (int i = 0; i < nx; i++) {
-            for (int j = 0; j < ny; j++) {
-                for (int k = 0; k < nz; k++) {
-                    ps.pushPose();
-                    ps.translate(x0 + i * sx, y0 + j * sy, z0 + k * sz);
-                    ps.scale(sx, sy, sz);
-                    blocks.renderSingleBlock(st, ps, buf, light, OverlayTexture.NO_OVERLAY);
-                    ps.popPose();
-                }
-            }
-        }
+        bb.box(ps, buf, st, x0, y0, z0, x1, y1, z1, light);
     }
 
     @Override

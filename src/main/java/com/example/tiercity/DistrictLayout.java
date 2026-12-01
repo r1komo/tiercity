@@ -779,7 +779,7 @@ final class DistrictLayout {
 
     // ---------------- 공사 현장 ----------------
     /** 부지 하나가 공사 현장이 될 확률(긴 변 30, 짧은 변 19 이상인 부지 중에서). */
-    static final double WORKS_CHANCE = 0.005;
+    static final double WORKS_CHANCE = 0.011;
     /** 작업 벽 높이(단). */
     static final int WORKS_H = 9;
     private static final BlockState WK_FILL = Blocks.COBBLESTONE.defaultBlockState();
@@ -824,7 +824,7 @@ final class DistrictLayout {
         int w = x1 - x0 + 1, d = z1 - z0 + 1;
         boolean ax = w >= d;
         int len = ax ? w : d, wid = ax ? d : w;
-        if (len < 30 || wid < 19) return false;
+        if (len < 38 || wid < 19) return false;
         if (CityLayout.hash01(c.seed, c.ix * 977 + pi, c.jz, 846 + c.k) >= WORKS_CHANCE) return false;
         int med = medianTop(c.p, c.seed, c.k, x0, z0, x1, z1);
         if (med == Integer.MIN_VALUE) return false;
@@ -835,7 +835,7 @@ final class DistrictLayout {
         s.x0 = x0; s.z0 = z0; s.x1 = x1; s.z1 = z1;
         s.alongX = ax;
         s.A0 = ax ? x0 : z0; s.A1 = ax ? x1 : z1; s.B0 = ax ? z0 : x0; s.B1 = ax ? z1 : x1;
-        int L = Math.min(26, len - 8);
+        int L = Math.min(26, len - 26);                   // 길 양끝에 기계 다리(앞뒤 약 11칸)가 디딜 자리
         s.a0 = s.A0 + (len - L) / 2;
         s.a1 = s.a0 + L - 1;
         int bd = Math.min(12, wid - 11);
@@ -845,7 +845,7 @@ final class DistrictLayout {
         s.laneB = s.wb + 6 * s.sgn;
         s.H = WORKS_H;
         s.base = med + 1;
-        if (s.base + s.H + 14 >= ceilingFor(c.p, c.seed, c.k, x0, z0, x1, z1)) return false;
+        if (s.base + s.H + 26 >= ceilingFor(c.p, c.seed, c.k, x0, z0, x1, z1)) return false;   // 기계 꼭대기 약 벽 + 22
         s.courses = 1 + r.nextInt(3);
         s.partial = r.nextInt(L);
         s.id = (int) (CityLayout.hash01(c.seed, c.ix * 977 + pi, c.jz, 847 + c.k) * Integer.MAX_VALUE);
@@ -861,10 +861,10 @@ final class DistrictLayout {
         boolean inB = s.sgn > 0 ? (b >= s.farB && b <= s.wb) : (b <= s.farB && b >= s.wb);
         boolean bld = inB && a >= s.a0 && a <= s.a1;
         int lb = Math.abs(b - s.laneB);
-        boolean lane = lb <= 3 && a >= s.a0 - 4 && a <= s.a1 + 4;
+        boolean lane = lb <= 3 && a >= s.a0 - 12 && a <= s.a1 + 12;
         boolean pole = (a == s.A0 + 1 || a == s.A1 - 1) && b == s.farB - s.sgn;
         boolean yard = !bld && !lane && !pole && a >= s.A0 + 2 && a <= s.A1 - 2 && b >= s.B0 + 2 && b <= s.B1 - 2
-                && (a <= s.a0 - 5 || a >= s.a1 + 5 || (s.sgn > 0 ? b >= s.laneB + 4 : b <= s.laneB - 4));
+                && (a <= s.a0 - 13 || a >= s.a1 + 13 || (s.sgn > 0 ? b >= s.laneB + 6 : b <= s.laneB - 6));
         if (rel == 0) {
             if (bld) return WK_FOUND;
             if (lane) return lb == 2 && CityLayout.hash01(seed, x, z, 851) < 0.55 ? WK_RUT : WK_DIRT;   // 다리가 밟아 다진 자국 두 줄

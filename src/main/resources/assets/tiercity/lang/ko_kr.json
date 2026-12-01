@@ -176,5 +176,15 @@
   "note.tiercity.sub.title": "잠수함 승무원의 쪽지",
   "note.tiercity.sub.1": "출항 명령은 끝내 오지 않았다. 바다가 어디 있는지 아는 사람도 없다.\n그래도 우리는 매일 갑판을 닦았다.",
   "note.tiercity.snow.title": "눈 속의 종이",
-  "note.tiercity.snow.1": "눈 위에 남겨진 종이. 글씨는 거의 번졌다. 읽을 수 있는 건 한 줄뿐.\n'…눈이 이렇게 조용한 줄은 몰랐다.'"
+  "note.tiercity.snow.1": "눈 위에 남겨진 종이. 글씨는 거의 번졌다. 읽을 수 있는 건 한 줄뿐.\n'…눈이 이렇게 조용한 줄은 몰랐다.'",
+  "entity.tiercity.caretaker": "자율 기계",
+  "item.tiercity.caretaker_spawn_egg": "자율 기계 생성 알",
+  "entity.tiercity.caretaker.say.0": "…점검 중입니다. 이 구역의 수조는 정상입니다.",
+  "entity.tiercity.caretaker.say.1": "방문자를 확인했습니다. 기록에 없는 방문자입니다.",
+  "entity.tiercity.caretaker.say.2": "물의 온도를 유지하고 있습니다. 전력은 아직 남아 있습니다.",
+  "entity.tiercity.caretaker.say.3": "이 시설의 물고기는 지금도 자라고 있습니다.",
+  "entity.tiercity.caretaker.say.4": "관리 기록을 갱신합니다. 마지막 지시를 받은 지 오래되었습니다.",
+  "entity.tiercity.caretaker.say.5": "수조에 손을 대지 마십시오.",
+  "entity.tiercity.caretaker.say.6": "멀리서 큰 기계의 진동이 감지됩니다. 작업 계획과 맞지 않습니다.",
+  "entity.tiercity.caretaker.say.7": "저는 이곳을 관리하도록 만들어졌습니다. 다른 일은 알지 못합니다."
 }

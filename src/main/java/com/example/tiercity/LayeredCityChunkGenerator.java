@@ -227,6 +227,20 @@ public class LayeredCityChunkGenerator extends ChunkGenerator {
             if (!FacilityLayout.facilityLayer(p, k)) continue;
             FacilityLayout.FacSite s = FacilityLayout.siteAt(p, seed, k, cx, cz);
             if (s == null || (s.type != FacilityLayout.AQUARIUM && s.type != FacilityLayout.DOCK)) continue;
+            if (s.type == FacilityLayout.AQUARIUM) {                    // 자율 관리 기계: 가운데 통로에 하나, 가끔 옆 통로에 하나 더
+                for (int u : new int[]{0, CityLayout.hash01(seed, s.cx, s.cz, 7406) < 0.5 ? -24 : 24}) {
+                    if (u != 0 && CityLayout.hash01(seed, s.cz, s.cx, 7407) >= 0.4) continue;
+                    int wx = s.ux ? s.cx + u : s.cx, wz = s.ux ? s.cz : s.cz + u;
+                    if ((wx >> 4) != cp.x || (wz >> 4) != cp.z) continue;
+                    CaretakerRobot c = TierCityMod.CARETAKER.get().create(region.getLevel());
+                    if (c == null) continue;
+                    BlockPos at = new BlockPos(wx, s.base + 1, wz);
+                    c.moveTo(wx + 0.5, s.base + 1, wz + 0.5, (float) (CityLayout.hash01(seed, wx, wz, 7408) * 360.0), 0.0F);
+                    c.setHome(at);
+                    c.finalizeSpawn(region, region.getCurrentDifficultyAt(at), net.minecraft.world.entity.MobSpawnType.CHUNK_GENERATION, null, null);
+                    region.addFreshEntity(c);
+                }
+            }
             net.minecraft.util.RandomSource r = net.minecraft.util.RandomSource.create(CityLayout.hash(seed, cp.x, cp.z, 7405));
             int tries = s.type == FacilityLayout.AQUARIUM ? 10 : 3, put = 0, max = s.type == FacilityLayout.AQUARIUM ? 5 : 2;
             BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();

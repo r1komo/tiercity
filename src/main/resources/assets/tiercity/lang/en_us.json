@@ -176,5 +176,15 @@
   "note.tiercity.sub.title": "A Submariner's Note",
   "note.tiercity.sub.1": "The order to sail never came. Nobody even knows where the sea is.\nWe swabbed the deck every day all the same.",
   "note.tiercity.snow.title": "Paper in the Snow",
-  "note.tiercity.snow.1": "A sheet left on the snow. The ink has nearly all run. Only one line can still be read.\n'...I never knew snow could be this quiet.'"
+  "note.tiercity.snow.1": "A sheet left on the snow. The ink has nearly all run. Only one line can still be read.\n'...I never knew snow could be this quiet.'",
+  "entity.tiercity.caretaker": "Caretaker machine",
+  "item.tiercity.caretaker_spawn_egg": "Caretaker Machine Spawn Egg",
+  "entity.tiercity.caretaker.say.0": "...Inspecting. The tanks in this section are normal.",
+  "entity.tiercity.caretaker.say.1": "Visitor detected. This visitor is not in the records.",
+  "entity.tiercity.caretaker.say.2": "Maintaining water temperature. Power still remains.",
+  "entity.tiercity.caretaker.say.3": "The fish in this facility are still growing.",
+  "entity.tiercity.caretaker.say.4": "Updating maintenance log. It has been a long time since the last instruction.",
+  "entity.tiercity.caretaker.say.5": "Please do not touch the tanks.",
+  "entity.tiercity.caretaker.say.6": "Vibration of a large machine detected in the distance. It does not match the work plan.",
+  "entity.tiercity.caretaker.say.7": "I was made to look after this place. I know of nothing else."
 }

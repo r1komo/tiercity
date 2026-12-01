@@ -30,8 +30,10 @@ public final class MachineClient {
 
     /** 다리: 옆(-1 왼, +1 오른), 앞뒤(+1 앞), 걸음 주기 안의 차례. */
     static final float[][] LEGS = {{-1, -1, 0F}, {-1, 1, 0.25F}, {1, -1, 0.5F}, {1, 1, 0.75F}};
-    static final float HIP_X = 1.25F, HIP_Z = 2.6F, FOOT_X = 2.3F, FOOT_Z = 3.4F;
-    static final float STANCE = 0.75F, STRIDE = ConstructionMachine.CYCLE * STANCE, LIFT = 1.1F;
+    /** 엉덩이(몸통 옆), 서 있을 때 발끝 자리, 무릎(엉덩이에서 위·바깥·앞뒤로), 발목(발끝에서 위·안쪽으로). */
+    static final float HIP_X = 1.8F, HIP_Z = 3.3F, FOOT_X = 3.6F, FOOT_Z = 9.5F;
+    static final float KNEE_X = 2.4F, KNEE_Y = 5.0F, KNEE_Z = 3.5F, ANKLE_UP = 2.2F, ANKLE_IN = 0.8F;
+    static final float STANCE = 0.75F, STRIDE = ConstructionMachine.CYCLE * STANCE, LIFT = 2.0F;
 
     private static float shake;
     private static long shakeAt;
@@ -62,7 +64,7 @@ public final class MachineClient {
 
     /** 걸을 때 몸통이 오르내림. */
     static float bob(float walk, float lift) {
-        return 0.07F * lift * Mth.cos(walk * 4 * Mth.TWO_PI);
+        return 0.12F * lift * Mth.cos(walk * 4 * Mth.TWO_PI);
     }
 
     public static void tick(ConstructionMachine m) {
@@ -82,17 +84,17 @@ public final class MachineClient {
             Vector3f f = foot(i, m.walkC, 0);
             double wx = m.getX() + f.x * cos + f.z * sin, wz = m.getZ() - f.x * sin + f.z * cos, wy = m.getY();
             mc.getSoundManager().play(new SimpleSoundInstance(TierCityMod.SND_MACHINE_STEP.get(), SoundSource.BLOCKS, 1.0F,
-                    0.85F + mc.level.random.nextFloat() * 0.2F, mc.level.random, wx, wy, wz));
+                    0.72F + mc.level.random.nextFloat() * 0.16F, mc.level.random, wx, wy, wz));
             BlockState ground = mc.level.getBlockState(BlockPos.containing(wx, wy - 0.5, wz));
             if (!ground.isAir()) {
-                for (int k = 0; k < 10; k++) {
+                for (int k = 0; k < 16; k++) {
                     double a = mc.level.random.nextDouble() * Mth.TWO_PI;
-                    mc.level.addParticle(new BlockParticleOption(ParticleTypes.BLOCK, ground), wx + Math.cos(a) * 0.7, wy + 0.1, wz + Math.sin(a) * 0.7,
-                            Math.cos(a) * 0.08, 0.05, Math.sin(a) * 0.08);
+                    mc.level.addParticle(new BlockParticleOption(ParticleTypes.BLOCK, ground), wx + Math.cos(a) * 0.9, wy + 0.1, wz + Math.sin(a) * 0.9,
+                            Math.cos(a) * 0.12, 0.06, Math.sin(a) * 0.12);
                 }
             }
             double dist = Math.sqrt(mc.player.distanceToSqr(wx, wy, wz));
-            shake = Math.max(shake, (float) Math.max(0, 1 - dist / 30));
+            shake = Math.max(shake, (float) Math.max(0, 1 - dist / 45));
             shakeAt = System.nanoTime();
         }
     }

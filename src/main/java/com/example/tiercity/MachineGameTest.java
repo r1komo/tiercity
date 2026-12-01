@@ -14,7 +14,7 @@ import net.minecraftforge.gametest.PrefixGameTestTemplate;
 @GameTestHolder(TierCityMod.MODID)
 @PrefixGameTestTemplate(false)
 public class MachineGameTest {
-    @GameTest(template = "machine_yard", timeoutTicks = 6000)
+    @GameTest(template = "machine_yard", timeoutTicks = 12000)
     public static void laysWall(GameTestHelper h) {
         BlockPos o = h.absolutePos(BlockPos.ZERO);
         DistrictLayout.Works w = new DistrictLayout.Works();

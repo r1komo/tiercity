@@ -23,7 +23,7 @@ import net.minecraftforge.fml.DistExecutor;
 
 /**
  * 아직 움직이는 거대 건설 기계(공사 현장마다 하나, 월드 생성 때 놓임). 원작 9화의 '긴 다리를 가진 거대한 로봇'처럼
- * 네 개의 긴 다리 위에 몸통(앞에 목과 머리)이 얹혀 있고, 등에 도는 짧은 탑과 늘어나는 팔, 팔 끝 도르래에 매달린 집게.
+ * 몸통보다 높이 꺾이는 가는 다리 넷 위에 회색 원통형 몸통이 떠 있고, 등에 도는 원통 기둥과 늘어나는 팔, 팔 끝 도르래에 매달린 집게.
  * 자기 등의 자재 칸에서 콘크리트 블록을 집어 팔을 돌려 작업 벽의 가장 낮은 빈자리에 내려놓는다(단마다 왼쪽→오른쪽, 다음 단은 반대로).
  * 빈자리가 탑 앞에 오도록 길을 따라 천천히 걷는다(쿵, 쿵). 한 개에 약 40~60초, 벽이 다 차면 쉬면서 가끔 다시 확인한다(빼면 다시 채움).
  * 부서지지 않는다(창작 모드에서 치면 사라짐). 다리 사이로 지나갈 수 있다. 모양은 client/MachineRenderer, 걸음은 client/MachineClient.
@@ -38,8 +38,10 @@ public class ConstructionMachine extends Entity {
     static final EntityDataAccessor<Float> BODY = SynchedEntityData.defineId(ConstructionMachine.class, EntityDataSerializers.FLOAT);
     static final EntityDataAccessor<Integer> HEIGHT = SynchedEntityData.defineId(ConstructionMachine.class, EntityDataSerializers.INT);
 
+    /** 몸통·탑·팔을 그리는 배율(원작처럼 사람 키의 십수 배: 9단 벽 현장에서 무릎 약 28칸, 꼭대기 약 31칸). */
+    public static final float S = 1.5F;
     /** 자재 칸(몸통 등 뒤쪽): 팔 길이. 팔을 거둔 길이. */
-    public static final float BIN_REACH = 2.4F, REACH_IN = 2.4F;
+    public static final float BIN_REACH = 3.6F, REACH_IN = 3.6F;
     /** 탑이 길 가운데, 작업 벽은 6칸 옆. */
     public static final float WALL_REACH = 6.0F;
 
@@ -90,13 +92,13 @@ public class ConstructionMachine extends Entity {
     }
 
     /** 몸통 아랫면(다리 길이), 등(갑판) 높이, 팔(가로대) 높이, 자재 칸 블록 아랫면 높이. 엔티티(땅) 기준. */
-    public static float bellyY(int h) { return Math.max(h, 6) + 0.5F; }
-    public static float deckY(int h) { return bellyY(h) + 2.0F; }
-    public static float jibY(int h) { return deckY(h) + 4.0F; }
+    public static float bellyY(int h) { return Math.max(h, 6) + 13.0F; }
+    public static float deckY(int h) { return bellyY(h) + 1.6F * S; }
+    public static float jibY(int h) { return deckY(h) + 3.6F * S; }
     public static float binHook(int h) { return deckY(h) + 0.15F; }
     /** 옮길 때 높이: 벽 꼭대기와 등의 자재 더미를 넘게. */
     float travel() { return Math.max(wallH + 0.7F, binHook(wallH) + 0.9F); }
-    float park() { return Math.max(jibY(wallH) - 2.3F, travel()); }
+    float park() { return Math.max(jibY(wallH) - 2.6F, travel()); }
 
     public float bodyYaw() { return entityData.get(BODY); }
     public int wallHeight() { return entityData.get(HEIGHT); }
@@ -192,7 +194,7 @@ public class ConstructionMachine extends Entity {
                 boolean in = approach(REACH, REACH_IN, 0.04F);
                 if (up && in) {
                     double goal = targetA + 0.5, d = goal - laneA();
-                    double step = Math.min(0.03, Math.abs(d));
+                    double step = Math.min(0.045, Math.abs(d));
                     double na = laneA() + Math.signum(d) * step;
                     setPos(alongX ? na : getX(), getY(), alongX ? getZ() : na);
                     act = 2;
@@ -201,8 +203,8 @@ public class ConstructionMachine extends Entity {
             }
             case S_TO_BIN -> {
                 boolean a = approach(HOOK, Math.max(travel(), binHook(wallH) + 1.2F), 0.06F);
-                boolean b = slewTo(binDir());
                 boolean c = approach(REACH, BIN_REACH, 0.04F);
+                boolean b = entityData.get(REACH) < BIN_REACH + 0.3F && slewTo(binDir());   // 팔을 거둔 뒤에 돌림(무릎에 안 걸리게)
                 if (a && b && c) state = S_PICK;
             }
             case S_PICK -> {
@@ -214,17 +216,18 @@ public class ConstructionMachine extends Entity {
                 }
             }
             case S_LIFT -> {
-                if (approach(HOOK, travel(), 0.06F)) state = S_SWING;
+                if (approach(HOOK, travel(), 0.12F)) state = S_SWING;
             }
             case S_SWING -> {
                 boolean a = slewTo(wallDir());
-                boolean b = approach(REACH, WALL_REACH, 0.04F);
+                boolean b = Math.abs(Mth.wrapDegrees(wallDir() - entityData.get(SLEW))) < 6.0F    // 벽 쪽으로 다 돌린 뒤에 늘림
+                        && approach(REACH, WALL_REACH, 0.04F);
                 boolean c = approach(HOOK, travel(), 0.06F);
                 if (a && b && c) state = S_LOWER;
             }
             case S_LOWER -> {
                 float goal = targetRel - 1;                                // 블록 아랫면 = 자리 y - 엔티티 y
-                if (approach(HOOK, goal, 0.05F)) {
+                if (approach(HOOK, goal, 0.12F)) {
                     BlockPos p = slot(targetA, targetRel);
                     if (free(p)) {
                         level().setBlock(p, WALL, 3);
@@ -237,7 +240,7 @@ public class ConstructionMachine extends Entity {
                 }
             }
             case S_RAISE -> {
-                if (approach(HOOK, travel(), 0.06F)) {
+                if (approach(HOOK, travel(), 0.12F)) {
                     timer = 40 + random.nextInt(60);
                     state = carrying() ? S_FIND_CARRY : S_FIND;
                 }
@@ -247,7 +250,7 @@ public class ConstructionMachine extends Entity {
                 else state = S_TO_BIN_RETURN;
             }
             case S_TO_BIN_RETURN -> {                                      // 놓을 곳이 없으면 자재 칸에 되돌려 놓음
-                boolean b = slewTo(binDir()), c = approach(REACH, BIN_REACH, 0.04F);
+                boolean c = approach(REACH, BIN_REACH, 0.04F), b = entityData.get(REACH) < BIN_REACH + 0.3F && slewTo(binDir());
                 if (b && c && approach(HOOK, binHook(wallH), 0.05F)) {
                     entityData.set(CARRY, false);
                     state = S_IDLE;
@@ -279,7 +282,7 @@ public class ConstructionMachine extends Entity {
     @Override
     public AABB getBoundingBoxForCulling() {
         float top = jibY(wallHeight()) + 2.0F;
-        return new AABB(getX() - 9, getY(), getZ() - 9, getX() + 9, getY() + top, getZ() + 9);
+        return new AABB(getX() - 14, getY(), getZ() - 14, getX() + 14, getY() + top, getZ() + 14);
     }
 
     // ---------------- 클라이언트 ----------------
@@ -309,7 +312,7 @@ public class ConstructionMachine extends Entity {
     }
 
     /** 걸음 한 주기 동안 몸통이 가는 거리(블록). 네 다리가 차례로 한 번씩 딛는다. */
-    public static final float CYCLE = 3.2F;
+    public static final float CYCLE = 4.8F;
     public float walk(float pt) { return walkO + (walkC - walkO) * pt; }
     public float lift(float pt) { return liftO + (liftC - liftO) * pt; }
 

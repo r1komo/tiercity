@@ -1,0 +1,136 @@
+package com.example.tiercity;
+
+import net.minecraft.core.BlockPos;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.chat.Component;
+import net.minecraft.sounds.SoundEvent;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.entity.EntityDimensions;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.PathfinderMob;
+import net.minecraft.world.entity.Pose;
+import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
+import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.entity.ai.goal.LookAtPlayerGoal;
+import net.minecraft.world.entity.ai.goal.RandomLookAroundGoal;
+import net.minecraft.world.entity.ai.goal.WaterAvoidingRandomStrollGoal;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraftforge.event.entity.EntityAttributeCreationEvent;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.fml.common.Mod;
+
+/**
+ * 자율 관리 기계(원작 9화 양식장의 기계): 가는 두 다리 위의 흰 상자 몸통, 접히는 검은 팔 끝에 렌즈와 작은 등이 달린 머리.
+ * 수조 시설에 놓여(월드 생성) 자기 자리 둘레 16칸을 천천히 돌아다니며 둘러보고, 가까이 온 사람을 머리로 따라 본다.
+ * 우클릭하면 멈춰서 그 사람을 보고 짧은 전자음과 함께 한 줄 말한다(화면 아래 글). 부서지지 않는다(창작 모드로 치면 사라짐).
+ * 모양은 client/CaretakerRenderer.
+ */
+public class CaretakerRobot extends PathfinderMob {
+    static final int LINES = 8;
+    static final int RANGE = 16;
+    private int talk;
+    private Player talkTo;
+
+    public CaretakerRobot(EntityType<? extends CaretakerRobot> type, Level level) {
+        super(type, level);
+        setPersistenceRequired();
+        setMaxUpStep(1.0F);
+    }
+
+    public static AttributeSupplier.Builder attributes() {
+        return Mob.createMobAttributes().add(Attributes.MAX_HEALTH, 40.0).add(Attributes.MOVEMENT_SPEED, 0.2).add(Attributes.FOLLOW_RANGE, 16.0);
+    }
+
+    @Override
+    protected void registerGoals() {
+        goalSelector.addGoal(1, new LookAtPlayerGoal(this, Player.class, 8.0F, 0.6F));
+        goalSelector.addGoal(2, new WaterAvoidingRandomStrollGoal(this, 0.7, 0.001F));
+        goalSelector.addGoal(3, new RandomLookAroundGoal(this));
+    }
+
+    /** 돌아다닐 자리(월드 생성이나 처음 깨어날 때). */
+    void setHome(BlockPos p) {
+        restrictTo(p, RANGE);
+    }
+
+    @Override
+    public void tick() {
+        super.tick();
+        if (level().isClientSide) return;
+        if (!hasRestriction()) setHome(blockPosition());
+        if (talk > 0) {
+            talk--;
+            getNavigation().stop();
+            if (talkTo != null && talkTo.isAlive()) getLookControl().setLookAt(talkTo, 30.0F, 30.0F);
+            if (talk == 0) talkTo = null;
+        }
+    }
+
+    @Override
+    protected InteractionResult mobInteract(Player p, InteractionHand hand) {
+        if (hand != InteractionHand.MAIN_HAND) return InteractionResult.PASS;
+        if (!level().isClientSide) {
+            talk = 80;
+            talkTo = p;
+            getNavigation().stop();
+            playSound(TierCityMod.SND_ROBOT_TALK.get(), 0.8F, 0.95F + random.nextFloat() * 0.1F);
+            p.displayClientMessage(Component.translatable("entity.tiercity.caretaker.say." + random.nextInt(LINES)), true);
+        }
+        return InteractionResult.sidedSuccess(level().isClientSide);
+    }
+
+    @Override
+    public boolean hurt(DamageSource src, float amount) {
+        if (!level().isClientSide && src.getEntity() instanceof Player p && p.getAbilities().instabuild) {
+            discard();
+            return true;
+        }
+        return false;
+    }
+
+    @Override protected SoundEvent getAmbientSound() { return TierCityMod.SND_ROBOT_BEEP.get(); }
+    @Override public int getAmbientSoundInterval() { return 260; }
+    @Override protected float getSoundVolume() { return 0.6F; }
+    @Override protected SoundEvent getHurtSound(DamageSource src) { return null; }
+    @Override protected SoundEvent getDeathSound() { return null; }
+
+    @Override
+    protected void playStepSound(BlockPos pos, BlockState state) {
+        playSound(TierCityMod.SND_ROBOT_STEP.get(), 0.3F, 0.9F + random.nextFloat() * 0.2F);
+    }
+
+    @Override protected float getStandingEyeHeight(Pose pose, EntityDimensions dim) { return 2.2F; }
+    @Override public boolean removeWhenFarAway(double d) { return false; }
+    @Override public boolean canBeLeashed(Player p) { return false; }
+    @Override public boolean isPushable() { return false; }
+    @Override public boolean canBreatheUnderwater() { return true; }
+
+    @Override
+    public void addAdditionalSaveData(CompoundTag t) {
+        super.addAdditionalSaveData(t);
+        if (hasRestriction()) {
+            BlockPos h = getRestrictCenter();
+            t.putIntArray("Home", new int[]{h.getX(), h.getY(), h.getZ()});
+        }
+    }
+
+    @Override
+    public void readAdditionalSaveData(CompoundTag t) {
+        super.readAdditionalSaveData(t);
+        int[] h = t.getIntArray("Home");
+        if (h.length == 3) setHome(new BlockPos(h[0], h[1], h[2]));
+    }
+
+    @Mod.EventBusSubscriber(modid = TierCityMod.MODID, bus = Mod.EventBusSubscriber.Bus.MOD)
+    public static final class Setup {
+        @SubscribeEvent
+        public static void caretakerAttributes(EntityAttributeCreationEvent e) {   // 이름이 ImprovedFish.Setup.attributes와 겹치면 Forge 이벤트 처리기 클래스가 겹침
+            e.put(TierCityMod.CARETAKER.get(), CaretakerRobot.attributes().build());
+        }
+    }
+}
