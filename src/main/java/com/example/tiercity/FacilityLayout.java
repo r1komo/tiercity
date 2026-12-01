@@ -1143,7 +1143,7 @@ final class FacilityLayout {
             int hu, hv;
             switch (s.type) {
                 case MUSEUM: hu = 60; hv = 52; break;
-                case AQUARIUM: hu = 58; hv = 43; break;
+                case AQUARIUM: hu = 58; hv = 54; break;          // 뒷벽 바깥 14칸 마당: 시설을 허무는 건설 기계가 다님(aquaJob)
                 case DOCK: hu = 76; hv = 32; break;
                 default: hu = 46; hv = 46;
             }
@@ -1530,6 +1530,25 @@ final class FacilityLayout {
      * 수조 시설: 어두운 건물 안에 큰 유리 수조 8개(모래 바닥, 수중등, 가짜 잉어, 금속 수초), 수조 둘레 통로,
      * 천장 배관. 물빛 말고는 거의 깜깜하다.
      */
+    /**
+     * 수조 시설 뒷벽(v -40, 입구 반대쪽)을 허무는 건설 기계의 일(원작 9화: 양식장을 해체하는 건설 기계).
+     * 벽 바깥 6칸(v -46)이 기계 길, 허무는 구간은 u 14~39나 -40~-15(26칸), 높이는 지붕 끝 줄까지 20단.
+     */
+    static DistrictLayout.Works aquaJob(long seed, FacSite s) {
+        DistrictLayout.Works w = new DistrictLayout.Works();
+        w.alongX = s.ux;
+        int ca = s.ux ? s.cx : s.cz, cb = s.ux ? s.cz : s.cx;
+        int u0 = CityLayout.hash01(seed, s.cx, s.cz, 9640) < 0.5 ? 14 : -40;
+        w.a0 = ca + u0;
+        w.a1 = w.a0 + 25;
+        w.wb = cb - 40;
+        w.sgn = -1;
+        w.laneB = w.wb - 6;
+        w.base = s.base;
+        w.H = 20;
+        return w;
+    }
+
     private static BlockState aquarium(long seed, FacSite s, int x, int y, int z) {
         int u = s.lu(x, z), v = s.lv(x, z), rel = y - s.base;
         int au = Math.abs(u), av = Math.abs(v);

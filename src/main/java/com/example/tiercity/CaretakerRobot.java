@@ -25,7 +25,8 @@ import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 
 /**
- * 자율 관리 기계(원작 9화 양식장의 기계): 가는 두 다리 위의 흰 상자 몸통, 접히는 검은 팔 끝에 렌즈와 작은 등이 달린 머리.
+ * 자율 관리 기계(원작 9화 양식장의 기계, 사용자가 준 장면 기준): 두꺼운 판자 같은 흰 몸통(넓은 면에 엇갈린 세로 홈 둘, 모서리 나사),
+ * 가는 두 다리(홈 아래로 나옴), 좁은 옆면 위쪽에 꽂혀 있는 렌즈 머리가 지그재그로 접힌 이음 팔을 펴고 나온다.
  * 수조 시설에 놓여(월드 생성) 자기 자리 둘레 16칸을 천천히 돌아다니며 둘러보고, 가까이 온 사람을 머리로 따라 본다.
  * 우클릭하면 멈춰서 그 사람을 보고 짧은 전자음과 함께 한 줄 말한다(화면 아래 글). 부서지지 않는다(창작 모드로 치면 사라짐).
  * 모양은 client/CaretakerRenderer.
@@ -34,6 +35,8 @@ public class CaretakerRobot extends PathfinderMob {
     static final int LINES = 8;
     static final int RANGE = 16;
     private int talk;
+    /** 머리 펼침(클라이언트): 0 = 몸통 위 모서리에 꽂혀 있음, 1 = 접힌 이음 팔을 펴고 앞으로 나옴(걸을 때 접고 서면 약 1초에 펼침). */
+    public float unfoldO, unfoldC;
     private Player talkTo;
 
     public CaretakerRobot(EntityType<? extends CaretakerRobot> type, Level level) {
@@ -61,7 +64,13 @@ public class CaretakerRobot extends PathfinderMob {
     @Override
     public void tick() {
         super.tick();
-        if (level().isClientSide) return;
+        if (level().isClientSide) {
+            unfoldO = unfoldC;
+            boolean moving = walkAnimation.speed() > 0.08F;
+            unfoldC += net.minecraft.util.Mth.clamp((moving ? 0.0F : 1.0F) - unfoldC, -0.06F, 0.04F);
+            if (tickCount <= 1) unfoldO = unfoldC;
+            return;
+        }
         if (!hasRestriction()) setHome(blockPosition());
         if (talk > 0) {
             talk--;

@@ -114,15 +114,19 @@ public class ConstructionMachine extends Entity {
         return alongX ? new BlockPos(a, base + rel, wb) : new BlockPos(wb, base + rel, a);
     }
 
-    private boolean standing(BlockPos p) { return level().getBlockState(p).is(WALL.getBlock()); }
+    /** 허물 블록이 남아 있는지(공기·물·부술 수 없는 블록이 아니면 무엇이든: 철거 현장 콘크리트, 수조 시설 외벽·유리·기둥). */
+    private boolean standing(BlockPos p) {
+        BlockState st = level().getBlockState(p);
+        return !st.isAir() && st.getFluidState().isEmpty() && st.getDestroySpeed(level(), p) >= 0;
+    }
 
-    /** 남은 벽 블록 중 가장 높은 단(단마다 방향을 바꿔 가며). 서는 자리는 앞 다리가 닿게, 안 되면 뒤 다리가 닿게. */
+    /** 남은 벽 블록 중 가장 높은 단(단마다 방향을 바꿔 가며). 서는 자리는 앞 다리가 닿게, 안 되면 뒤 다리가 닿게. 위가 막힌 칸은 건너뜀. */
     private boolean findTarget() {
         for (int rel = wallH; rel >= 1; rel--) {
             boolean fwd = (rel & 1) == 1;
             for (int i = 0; i <= a1 - a0; i++) {
                 int a = fwd ? a0 + i : a1 - i;
-                if (standing(slot(a, rel))) {
+                if (standing(slot(a, rel)) && (rel == wallH || !standing(slot(a, rel).above()))) {
                     targetA = a;
                     targetRel = rel;
                     standA = a - STRIKE_A >= a0 ? a - STRIKE_A : a + STRIKE_A;
@@ -213,7 +217,7 @@ public class ConstructionMachine extends Entity {
     /** 발끝이 블록을 찍음: 쇠와 콘크리트가 부딪는 소리, 부스러기, 금 가는 모양. */
     private void impact(BlockPos p) {
         level().playSound(null, p, TierCityMod.SND_MACHINE_STRIKE.get(), SoundSource.BLOCKS, 1.3F, 0.85F + random.nextFloat() * 0.2F);
-        ((ServerLevel) level()).sendParticles(new BlockParticleOption(ParticleTypes.BLOCK, WALL), p.getX() + 0.5, p.getY() + 1.0, p.getZ() + 0.5,
+        ((ServerLevel) level()).sendParticles(new BlockParticleOption(ParticleTypes.BLOCK, level().getBlockState(p)), p.getX() + 0.5, p.getY() + 1.0, p.getZ() + 0.5,
                 14, 0.35, 0.05, 0.35, 0.12);
         level().destroyBlockProgress(getId(), p, Math.min(9, 3 * (hits + 1)));
     }

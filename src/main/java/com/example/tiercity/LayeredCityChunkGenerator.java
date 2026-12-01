@@ -227,6 +227,16 @@ public class LayeredCityChunkGenerator extends ChunkGenerator {
             if (!FacilityLayout.facilityLayer(p, k)) continue;
             FacilityLayout.FacSite s = FacilityLayout.siteAt(p, seed, k, cx, cz);
             if (s == null || (s.type != FacilityLayout.AQUARIUM && s.type != FacilityLayout.DOCK)) continue;
+            if (s.type == FacilityLayout.AQUARIUM) {                    // 뒷벽을 허무는 건설 기계(위 공간이 넉넉할 때)
+                DistrictLayout.Works job = FacilityLayout.aquaJob(seed, s);
+                if ((job.spawnX() >> 4) == cp.x && (job.spawnZ() >> 4) == cp.z && s.ceil - s.base >= job.H + 32) {
+                    ConstructionMachine m = TierCityMod.MACHINE.get().create(region.getLevel());
+                    if (m != null) {
+                        m.setJob(job);
+                        region.addFreshEntity(m);
+                    }
+                }
+            }
             if (s.type == FacilityLayout.AQUARIUM) {                    // 자율 관리 기계: 가운데 통로에 하나, 가끔 옆 통로에 하나 더
                 for (int u : new int[]{0, CityLayout.hash01(seed, s.cx, s.cz, 7406) < 0.5 ? -24 : 24}) {
                     if (u != 0 && CityLayout.hash01(seed, s.cz, s.cx, 7407) >= 0.4) continue;
