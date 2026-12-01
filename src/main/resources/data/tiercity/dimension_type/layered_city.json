@@ -9,9 +9,9 @@
   "bed_works": true,
   "respawn_anchor_works": false,
   "has_raids": false,
-  "logical_height": 768,
+  "logical_height": 1536,
   "min_y": 0,
-  "height": 768,
+  "height": 1536,
   "infiniburn": "#minecraft:infiniburn_overworld",
   "effects": "tiercity:layered_city",
   "monster_spawn_light_level": {

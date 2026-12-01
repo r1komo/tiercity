@@ -14,17 +14,17 @@ import java.util.Arrays;
  *  - 구멍: 최하층에만 있다(이웃과 뭉치지 않아 대개 조각 하나 크기). 위층은 아랫면이 하늘 창이라 탈락하지 않는다.
  *  - 아랫면: 모든 층이 완전히 평평하다. 가장자리는 90도로 꺾이는 지그재그가 원을 따라간다.
  *  - 높이/균열/잔해 비탈: 층마다 독립. 아랫면은 조각과 무관하게 이어지고 윗면만 조각별로 오르내린다.
- *  - 탑: 768 간격 격자. 위층까지 닿는 자리의 기둥은 모두 속이 빈 탑이다(벽 + 중심 기둥 + 나선 경사로).
+ *  - 탑: 768 간격 격자. 위층까지 닿는 자리의 기둥은 모두 속이 빈 연락탑이다(지름 220 원기둥: 벽 + 가운데 심 + 안쪽 나선 경사로 + 바깥 나선 계단).
  *    층마다 출입구가 있고, 탑 주변 판은 평평한 광장으로 남는다. 일부 탑은 벽이 뜯겨 있고 그중 일부는 경사로가 끊겨 있다.
  *  - 기둥: 최하층만 덮는 자리의 기둥은 속이 찬 기둥이다. 일부는 기울어져 있고, 판이 없는 자리에서는 부러져 철근이 솟아 있다.
  * 지면은 없다. 인공 계단은 없다.
  */
 public final class CityLayout {
     public static final int MIN_Y = 0;
-    public static final int HEIGHT = 768;
+    public static final int HEIGHT = 1536;         // v0.72: 원작처럼 층 사이가 아득히 높게(층 간격 384)
 
     public static final int LEVEL_BASE = 224;      // 최하층 판 윗면 기준 y(아래로 배관 공간이 넉넉하도록 높임)
-    public static final int LAYER_SPACING = 160;   // 층 간격
+    public static final int LAYER_SPACING = 384;   // 층 간격(v0.72, 예전 160)
     public static final int MAX_LAYERS = 4;
     public static final int UNDER = 30;            // 판 아랫면: 층 기준 높이에서 이만큼 아래의 완전한 평면(윗면만 오르내림)
     public static final int RIM_STEP = 16;         // 가장자리 지그재그의 한 칸(90도로 꺾이며 원을 따라감)
@@ -36,15 +36,18 @@ public final class CityLayout {
     public static final double PILLAR_TAPER = 0.025;   // 아래로 내려갈수록 늘어나는 반지름(블록당)
     public static final int PILLAR_MAX_R = 58;
 
-    public static final int TOWER_R = 47;          // 연락탑 바깥 반지름(최하층 바닥 위는 곧은 원기둥, v0.71)
-    public static final int TOWER_RIB = 1;         // 세로 기둥띠·층 띠가 벽에서 튀어나온 두께
-    public static final int TOWER_RI = 34;         // 탑 안쪽(벽 안) 반지름
-    public static final int TOWER_RC = 18;         // 중심 기둥 반지름
-    public static final int RAMP_PITCH = 48;       // 나선 경사로 한 바퀴에 오르는 높이
+    public static final int TOWER_R = 110;         // 연락탑 바깥 반지름(v0.72: 원작 3화 그림처럼 거대한 매끈한 원기둥, 지름 220)
+    public static final int TOWER_RI = 105;        // 벽 안쪽 반지름(벽 두께 5)
+    public static final int TOWER_RC = 26;         // 가운데 심 반지름
+    public static final int RAMP_IN = 88;          // 안쪽 나선 경사로의 안쪽 끝(벽까지 폭 17, 원작 8화: 탑 안 나선 경사로를 차로 오름)
+    public static final int RAMP_PITCH = 128;      // 안쪽 경사로 한 바퀴에 오르는 높이(층 사이 3바퀴)
+    public static final int STAIR_W = 3;           // 바깥 나선 계단 폭(벽 바깥 R+1 ~ R+3, R+4는 난간 기둥 줄)
+    public static final int STAIR_PITCH = 96;      // 바깥 나선 계단 한 바퀴 높이(층 사이 4바퀴, 그림의 비스듬한 점선)
+    public static final int TOWER_OUT = TOWER_R + STAIR_W + 1;   // 계단 난간까지 포함한 탑 바깥 끝
     public static final int RAMP_THICK = 4;
     public static final int DOOR_HALF_W = 7;       // 출입구 폭의 절반
     public static final int DOOR_H = 8;
-    public static final int PLAZA_R = 84;          // 탑 주변 평평한 광장 반지름(탑 중심 기준)
+    public static final int PLAZA_R = 150;         // 탑 주변 평평한 광장 반지름(탑 중심 기준)
     public static final int PLAZA_BLEND = 28;      // 광장에서 주변 판 높이로 이어지는 구간
     public static final int TILT_SPAN = 128;       // 기울어짐이 적용되는 위쪽 구간 길이
     public static final int TILT_MARGIN = 13;      // 기울어진 기둥이 옆으로 밀려나는 최대 거리 + 여유
@@ -175,7 +178,7 @@ public final class CityLayout {
             prevDir = dir;
             if (dir < 0) continue;
             int ox = dir == 0 ? 1 : dir == 2 ? -1 : 0, oz = dir == 1 ? 1 : dir == 3 ? -1 : 0;
-            out.add(new Elev(cx, cz, k, ox, oz, TOWER_R + TOWER_RIB + 2, wallTop));
+            out.add(new Elev(cx, cz, k, ox, oz, TOWER_OUT + 2, wallTop));
         }
         return out.toArray(new Elev[0]);
     }
@@ -221,9 +224,9 @@ public final class CityLayout {
             if (y == top - 1 && b == 0 && a == e.r0 + 2) return EL_FRAME;           // 도르래 뭉치
             return null;
         }
-        if (ab == 3 && a < a0 && a > e.r0 - 14 && Math.floorMod(rel, 12) == 0 && y < e.yT - 1) {   // 벽에 박은 받침
+        if (ab == 3 && a < a0 && a > e.r0 - 14 && Math.floorMod(rel, 12) == 0 && y < e.yT - 1) {   // 벽에 박은 받침(바깥 계단이 지나는 높이는 건너뜀)
             double r = Math.sqrt((double) a * a + 9.0);
-            if (r > towerR(y) - 1.5) return EL_FRAME;
+            if (r > towerR(y) - 1.5 && !stairNear(e.cx, e.cz, e.wallTop, x, y, z)) return EL_FRAME;
             return null;
         }
         return null;
@@ -262,8 +265,10 @@ public final class CityLayout {
      * rodY[k] >= 0 이면 k층의 떨어져 나간 자리로 뻗은 철근(그 높이와 위 한 칸, 2칸 굵기).
      */
     public record Column(Layer[] layers, int pillarTop, int rebarTop, Pillar pillar, int pillarYtop, int[] rodY, Tower tower,
-                         DistrictLayout.Decor[] decor, StartComplex.Hall hall, Elev[] elev) {
+                         DistrictLayout.Decor[] decor, StartComplex.Hall hall, Elev[] elev,
+                         Support sup, int supTop, int supBot, boolean supHeld, boolean supStands) {
         public boolean hasElev() { return elev != null; }
+        public boolean hasSupport() { return sup != null; }
         public boolean hasDeck() {
             for (Layer l : layers) if (l != null) return true;
             return false;
@@ -274,7 +279,7 @@ public final class CityLayout {
         }
         public boolean hasPillar() { return pillar != null; }
         public boolean hasTower() { return tower != null; }
-        public boolean isEmpty() { return pillar == null && tower == null && hall == null && elev == null && !hasDeck() && !hasRod(); }
+        public boolean isEmpty() { return pillar == null && tower == null && hall == null && elev == null && sup == null && !hasDeck() && !hasRod(); }
         public int topSolid() {
             int t = -1;
             for (Layer l : layers) if (l != null) t = Math.max(t, l.maxY());
@@ -284,6 +289,7 @@ public final class CityLayout {
             for (DistrictLayout.Decor d : decor) if (d != null) t = Math.max(t, d.maxY);
             if (hall != null) t = Math.max(t, StartComplex.CEIL);
             if (elev != null) for (Elev e : elev) t = Math.max(t, e.headY());
+            if (sup != null) t = Math.max(t, supTop);
             return t;
         }
     }
@@ -676,6 +682,14 @@ public final class CityLayout {
 
         int topA = Math.max(fa.heightAt(wx, wz), minTop);
 
+        // 위층 판 가장자리 아랫면은 계단처럼 층층이 올라감(작가의 전일담 표지): 바깥 가장자리·구멍 가장자리에서 16칸마다 6칸씩
+        if (k >= 1) {
+            double rr = Math.sqrt((double) wx * wx + (double) wz * wz);
+            int rise = Math.max(bPresent ? 0 : stepRise(h.e), stepRise(rk - rr));
+            if (rk - rr < SUP_BAND + 24) rise = Math.max(rise, 1);   // 받침 원기둥 띠 위: 하늘 패널 대신 콘크리트 지붕(1칸 높여 표시)
+            if (rise > 0) bottom = Math.min(bottom + rise, topA - MIN_THICK + 1);
+        }
+
         // 구멍과 맞닿은 가장자리는 군데군데 깎여 들쭉날쭉하다(깎인 자리에도 철근 패턴이 이어짐)
         if (!bPresent) {
             double er = 3.0 * noise(seed, wx, wz, 7.0, 341 + 100 * k) + (noise(seed, wx, wz, 3.0, 342 + 100 * k) - 0.5);
@@ -689,7 +703,8 @@ public final class CityLayout {
         if (bPresent && isCrack(p, seed, k, key, fa, fb, h.e)) {
             if (k == 0) return null;                // 최하층 균열은 관통
             int ct = Math.max(minTop, topA - CRACK_DEPTH);
-            return new Layer(ct, bottom, ct, false, false, 0);   // 위층 균열은 윗면만 파임
+            int cb = bottom > layerBottom(k) ? Math.max(layerBottom(k) + 1, Math.min(bottom, ct - MIN_THICK + 1)) : bottom;
+            return new Layer(ct, cb, ct, false, false, 0);   // 위층 균열은 윗면만 파임
         }
 
         int top = topA;
@@ -722,6 +737,106 @@ public final class CityLayout {
             }
         }
         return new Layer(top, bottom, topA, talus, slab, 0);
+    }
+
+    /** 가장자리에서 e칸 떨어진 곳의 아랫면 올림: 64칸 안에서 16칸마다 한 단(6칸). */
+    private static int stepRise(double e) {
+        if (e >= 64) return 0;
+        return (4 - Math.max(0, (int) Math.floor(e / 16.0))) * 6;
+    }
+
+    // ---------------- 판 받침 원기둥(v0.72) ----------------
+    /**
+     * 위층 판 가장자리 둘레를 받치는 원기둥(작가의 전일담 『階層都市断片集』 표지: 두꺼운 판을 받친 굵은 원기둥들, 애니 3화: 원기둥들 위에 얹힌 위층 가장자리).
+     * k층(1 이상) 판 바깥 가장자리 안쪽 SUP_BAND 칸 띠에 SUP_SPACING 격자(흔들림)로 서고, k-1층 판 윗면에서 k층 판 아랫면까지 닿는다.
+     * 탑 광장·랜드마크가 놓이는 칸 가운데·큰길은 피하고, 건물과 시설이 원기둥을 피한다. 배치·크기·머리 모양은 지어냄.
+     */
+    public static final int SUP_SPACING = 112, SUP_BAND = 320, SUP_JIT = 16;
+
+    public static final class Support {
+        final int cx, cz, k, r, stumpTop, hangBottom;
+        Support(int cx, int cz, int k, int r, int stumpTop, int hangBottom) {
+            this.cx = cx; this.cz = cz; this.k = k; this.r = r; this.stumpTop = stumpTop; this.hangBottom = hangBottom;
+        }
+    }
+
+    /** 격자 칸 (i, j)의 k층 받침 원기둥(없으면 null). */
+    static Support supportAt(Params p, long seed, int k, int i, int j) {
+        if (k < 1 || k >= p.layers()) return null;
+        int salt = 700 + 10 * k;
+        if (hash01(seed, i, j, salt) >= 0.8) return null;
+        int cx = i * SUP_SPACING + SUP_SPACING / 2 + (int) Math.round((hash01(seed, i, j, salt + 1) - 0.5) * 2 * SUP_JIT);
+        int cz = j * SUP_SPACING + SUP_SPACING / 2 + (int) Math.round((hash01(seed, i, j, salt + 2) - 0.5) * 2 * SUP_JIT);
+        double rr = Math.sqrt((double) cx * cx + (double) cz * cz), rk = p.layerRadius(k);
+        if (rr < rk - SUP_BAND || rr > rk - 12) return null;
+        if (DistrictLayout.nearGrid(cx, cz, DistrictLayout.PLAZA_CLEAR + 30)) return null;
+        int half = PILLAR_SPACING / 2;
+        double mx = cx - (Math.floorDiv(cx, PILLAR_SPACING) * PILLAR_SPACING + half), mz = cz - (Math.floorDiv(cz, PILLAR_SPACING) * PILLAR_SPACING + half);
+        if (mx * mx + mz * mz < 270.0 * 270.0) return null;            // 랜드마크가 놓이는 칸 가운데
+        int r = 12 + rand(seed, i, j, salt + 3, 7);
+        for (int o = -r - 6; o <= r + 6; o += 3) {                     // 큰길(철로 포함)에 걸치지 않게
+            if (DistrictLayout.roadAt(p, seed, k - 1, cx + o, cz) || DistrictLayout.roadAt(p, seed, k - 1, cx, cz + o)) return null;
+        }
+        int stumpTop = layerBase(k - 1) + 24 + rand(seed, i, j, salt + 4, 170);
+        int hangBottom = layerBottom(k) - 30 - rand(seed, i, j, salt + 5, 150);
+        return new Support(cx, cz, k, r, stumpTop, hangBottom);
+    }
+
+    /** (x, z)를 덮을 수 있는 받침 원기둥(머리 넓어짐까지 포함). 없으면 null. */
+    static Support supportNear(Params p, long seed, int x, int z) {
+        double rr = Math.sqrt((double) x * x + (double) z * z);
+        for (int k = 1; k < p.layers(); k++) {
+            double rk = p.layerRadius(k);
+            if (rr < rk - SUP_BAND - 40 || rr > rk + 40) continue;
+            int gi = Math.floorDiv(x, SUP_SPACING), gj = Math.floorDiv(z, SUP_SPACING);
+            for (int i = gi - 1; i <= gi + 1; i++) for (int j = gj - 1; j <= gj + 1; j++) {
+                Support s = supportAt(p, seed, k, i, j);
+                if (s == null) continue;
+                double dx = x - s.cx, dz = z - s.cz, lim = s.r + 7;
+                if (dx * dx + dz * dz <= lim * lim) return s;
+            }
+        }
+        return null;
+    }
+
+    /** kUp층 받침 원기둥이 사각형(margin 칸 여유)에 걸리는지: kUp-1층 건물·시설이 원기둥을 피하는 데 씀. */
+    static boolean supportOverlaps(Params p, long seed, int kUp, int x0, int z0, int x1, int z1, int margin) {
+        if (kUp < 1 || kUp >= p.layers()) return false;
+        double rk = p.layerRadius(kUp);
+        double near = Math.sqrt(Math.pow(Math.max(0, Math.max(-x1, x0)), 2) + Math.pow(Math.max(0, Math.max(-z1, z0)), 2));
+        double far = Math.sqrt(Math.pow(Math.max(Math.abs(x0), Math.abs(x1)), 2) + Math.pow(Math.max(Math.abs(z0), Math.abs(z1)), 2));
+        if (far < rk - SUP_BAND - 30 || near > rk + 10) return false;
+        int pad = SUP_JIT + 20 + margin;
+        for (int i = Math.floorDiv(x0 - pad, SUP_SPACING); i <= Math.floorDiv(x1 + pad, SUP_SPACING); i++) {
+            for (int j = Math.floorDiv(z0 - pad, SUP_SPACING); j <= Math.floorDiv(z1 + pad, SUP_SPACING); j++) {
+                Support s = supportAt(p, seed, kUp, i, j);
+                if (s == null) continue;
+                double dx = Math.max(0, Math.max(x0 - s.cx, s.cx - x1)), dz = Math.max(0, Math.max(z0 - s.cz, s.cz - z1));
+                double lim = s.r + 7 + margin;
+                if (dx * dx + dz * dz <= lim * lim) return true;
+            }
+        }
+        return false;
+    }
+
+    /** 받침 원기둥 블록(원기둥과 무관하면 null): 매끈한 콘크리트, 위 판 아래 14칸은 넓어지는 머리, 아래 판 위 3칸은 받침돌, 세로 얼룩. */
+    static BlockState supportBlock(long seed, Column c, int x, int y, int z) {
+        Support s = c.sup();
+        if (s == null || y < c.supBot() || y > c.supTop()) return null;
+        double dx = x - s.cx, dz = z - s.cz;
+        double rad = s.r;
+        if (c.supHeld() && y > c.supTop() - 14) rad += (y - (c.supTop() - 14)) * 0.45;
+        if (c.supStands() && y < c.supBot() + 3) rad += 2;
+        double d2 = dx * dx + dz * dz;
+        if (d2 > rad * rad) return null;
+        if (!c.supHeld() && y > c.supTop() - 3 && hash01(seed, x * 7 + y, z, 733) < 0.3) return REBAR;   // 부러진 끝
+        if (!c.supStands() && y < c.supBot() + 3 && hash01(seed, x * 7 + y, z, 734) < 0.3) return REBAR;
+        if (Math.sqrt(d2) > rad - 1.3) {
+            double phi = Math.atan2(dz, dx);
+            if (noise(seed, phi * s.r / 2.0, y / 30.0, 1.0, 735) > 0.72) return PILLAR;
+            return TW_WALL;
+        }
+        return PILLAR;
     }
 
     /**
@@ -845,13 +960,6 @@ public final class CityLayout {
         return t;
     }
 
-    /** 층 띠: 층마다 출입구 위(바닥 + 10~11)와 층 사이 가운데(+80). */
-    private static boolean towerBand(Tower t, int y) {
-        if (y < layerBase(0)) return false;
-        int rel = Math.floorMod(y - layerBase(0), LAYER_SPACING);
-        return rel == 10 || rel == 11 || rel == 80;
-    }
-
     private static double angDiff(double a, double b) {
         double d = Math.abs(a - b) % (2 * Math.PI);
         return d > Math.PI ? 2 * Math.PI - d : d;
@@ -863,45 +971,119 @@ public final class CityLayout {
         return (turns - Math.floor(turns)) * 2 * Math.PI;
     }
 
-    /** 연락탑 몸통(벽 바깥면) 반지름: 최하층 바닥 위는 곧은 원기둥, 그 아래 기초는 아래로 넓어진다. */
+    /** 연락탑 몸통(벽 바깥면) 반지름: 최하층 바닥 위는 곧은 원기둥, 그 아래 기초는 아래로 조금 넓어진다. */
     static double towerR(int y) {
         int b0 = layerBase(0);
-        return y >= b0 ? TOWER_R : Math.min(PILLAR_MAX_R, TOWER_R + 0.05 * (b0 - y));
+        return y >= b0 ? TOWER_R : Math.min(TOWER_R + 6, TOWER_R + 0.03 * (b0 - y));
+    }
+
+    /** 바깥 나선 계단이 층 판(광장)과 만나는 각도. 안쪽 경사로 출입구의 반대쪽. */
+    static double stairPhase() { return doorAngle(0) + Math.PI; }
+
+    /**
+     * 바깥 나선 계단의 서는 높이(반 칸 단위, 각도 phi에서 y 근처 바퀴). 없으면 NaN.
+     * 최하층 광장(b0 + 1)에서 시작해 STAIR_PITCH마다 한 바퀴씩 오르며, 층 간격이 피치의 배수라 층마다 같은 각도에서 광장에 닿는다.
+     */
+    private static double stairS(int wallTop, double phi, int y) {
+        double u = (phi - stairPhase()) / (2 * Math.PI);
+        u -= Math.floor(u);
+        double s0 = layerBase(0) + 1 + STAIR_PITCH * u;
+        int m1 = (int) Math.floor((y - s0) / STAIR_PITCH);
+        for (int m = m1; m <= m1 + 1; m++) {
+            if (m < 0) continue;
+            double S = s0 + STAIR_PITCH * m;
+            if (S > wallTop + 1 + 1e-6) continue;
+            double s2 = Math.floor(S * 2) / 2;
+            int sb = (int) Math.floor(s2), top = s2 - sb >= 0.5 ? sb + 1 : sb;
+            if (y >= sb - 6 && y <= top + 4) return s2;
+        }
+        return Double.NaN;
+    }
+
+    /** 승강기 받침 등이 바깥 계단을 막지 않게: (x, y, z)가 계단 둘레(위 4칸·아래 6칸)인지. */
+    static boolean stairNear(int cx, int cz, int wallTop, int x, int y, int z) {
+        double phi = Math.atan2(z - cz, x - cx);
+        if (phi < 0) phi += 2 * Math.PI;
+        return !Double.isNaN(stairS(wallTop, phi, y));
+    }
+
+    private static final BlockState TW_WALL = Blocks.LIGHT_GRAY_CONCRETE.defaultBlockState();
+    private static final BlockState TW_HATCH_BACK = Blocks.GRAY_CONCRETE.defaultBlockState();
+    private static final BlockState ST_DECK = Blocks.POLISHED_ANDESITE.defaultBlockState();
+    private static final BlockState ST_SLAB = Blocks.POLISHED_ANDESITE_SLAB.defaultBlockState();
+    private static final BlockState ST_POST = Blocks.ANDESITE_WALL.defaultBlockState();
+    private static final BlockState PLANK = Blocks.SPRUCE_SLAB.defaultBlockState();
+
+    /**
+     * 바깥 나선 계단(원작 3화 그림의 탑을 비스듬히 감는 점선): 폭 3칸 돌 계단(반 칸씩 오름), 바깥 끝에 2칸마다 낮은 기둥(멀리서 점선),
+     * 12칸마다 벽에 붙은 받침, 판을 지나는 곳은 위 4칸을 비워 광장 위로 나옴. 군데군데 끊겼고 그중 반은 누군가 나무 발판을 덧댐(원작 8화).
+     * r은 탑 중심에서의 거리(R < r ≤ R + 4). 계단과 무관한 높이면 null.
+     */
+    private static BlockState stairBlock(long seed, Tower t, double r, double phi, int y) {
+        double s2 = stairS(t.wallTop, phi, y);
+        if (Double.isNaN(s2)) return null;
+        int sb = (int) Math.floor(s2);
+        boolean half = s2 - sb >= 0.5;
+        int stand = half ? sb + 1 : sb;               // 발 바로 위 칸
+        double arc = phi * TOWER_R;
+        int seg = (int) Math.floor(arc / 14.0), turn = (int) Math.floor((s2 - layerBase(0)) / STAIR_PITCH);
+        boolean gap = hash01(seed, t.cx + seg, t.cz + turn * 977, 471) < 0.006 && s2 > layerBase(0) + 12
+                && Math.abs(s2 - (layerBase((int) Math.round((s2 - layerBase(0)) / LAYER_SPACING)) + 1)) > 14;
+        boolean patched = gap && hash01(seed, t.cx + seg, t.cz + turn * 977, 472) < 0.8;
+        boolean edge = r > TOWER_R + STAIR_W;
+        if (y >= stand && y <= stand + 3) {
+            if (y == stand && edge && !gap && Math.floorMod((int) Math.floor(arc), 3) == 0) return ST_POST;
+            if (y == stand && edge && patched && Math.floorMod((int) Math.floor(arc), 4) == 0) return Blocks.SPRUCE_FENCE.defaultBlockState();
+            return AIR;                                // 머리 공간(판·광장을 지나는 곳을 파냄)
+        }
+        if (gap) {
+            if (patched && r > TOWER_R + 0.6 && r <= TOWER_R + 2.6) {   // 덧댄 나무 발판(폭 2, 반 칸씩 오름)
+                if (half && y == sb) return PLANK;
+                if (!half && y == sb - 1) return Blocks.SPRUCE_PLANKS.defaultBlockState();
+            }
+            return y >= sb - 2 && y < stand ? AIR : null;
+        }
+        if (half && y == sb) return ST_SLAB;
+        if (y < sb && y >= sb - 2) return ST_DECK;
+        if (Math.floorMod((int) Math.floor(arc), 12) == 0 && y < sb - 2 && y >= sb - 5) {   // 벽 받침(아래로 갈수록 벽 쪽으로)
+            int dn = sb - 2 - y;
+            if (r <= TOWER_R + 3 - dn) return ST_DECK;
+        }
+        return null;
     }
 
     /**
      * 탑이 이 블록을 정하면 그 블록, 탑과 무관한 자리면 null.
-     * 연락탑(원작: 층을 잇는 거대한 원기둥, 바깥 벽에 승강기를 덧붙여 씀): 곧은 콘크리트 원기둥, 15도마다 세로 기둥띠(1칸 튀어나옴),
-     * 층마다 출입구 위와 층 사이 가운데에 두른 띠, 표면을 타고 흘러내린 얼룩, 좁은 창 줄, 군데군데 파임(표면 모양은 지어냄).
+     * 연락탑(원작: 층을 잇는 거대한 원기둥, 안의 장치는 사람이 못 움직여 바깥 벽에 승강기를 덧붙여 씀. 3화 그림):
+     * 매끈한 밝은 콘크리트 원기둥(지름 220)에 세로로 흘러내린 얼룩, 드문 네모 점검구, 가는 창 줄, 드문 파임,
+     * 바깥을 비스듬히 감는 나선 계단(그림의 점선). 안(원작 8화: 탑 안 나선 경사로를 차로 올라 다음 층으로)은 벽을 따라 도는 넓은 경사로,
+     * 가운데 심과 그 사이의 아득한 빈 공간, 64칸마다 심에서 경사로 쪽으로 뻗은 방사형 보(8화 탑 안 장면). 표면 무늬·계단 모양·보 배치는 지어냄.
      */
     static BlockState towerBlock(long seed, Tower t, int x, int y, int z) {
-        if (y < MIN_Y || y > t.wallTop) return null;
+        if (y < MIN_Y || y > t.wallTop + 5) return null;
         double dx = x - t.cx, dz = z - t.cz;
         double r = Math.sqrt(dx * dx + dz * dz);
         double rout = towerR(y);
-        if (r > rout + TOWER_RIB) return null;
         double phi = Math.atan2(dz, dx);
         if (phi < 0) phi += 2 * Math.PI;
-        boolean rib = false;
-        if (r > rout) {                             // 튀어나온 기둥띠·층 띠
-            double seg = 2 * Math.PI / 24, a = phi % seg;
-            rib = Math.min(a, seg - a) * r <= 1.2 || towerBand(t, y);
-            if (!rib) return null;
-        }
-        if (r <= TOWER_RC) return PILLAR;          // 중심 기둥
         int base0 = layerBase(0);
+        if (r > rout) {                                 // 바깥 나선 계단
+            if (y < base0 - 6 || r > TOWER_OUT) return null;
+            return stairBlock(seed, t, r, phi, y);
+        }
+        if (y > t.wallTop) return null;
+        int rel = y - base0;
 
-        if (r > TOWER_RI) {                         // 벽
+        if (r > TOWER_RI) {                             // 벽
             for (int k = 0; k < t.topLayer; k++) {
                 int fy = layerBase(k);
                 if (y > fy && y <= fy + DOOR_H && angDiff(phi, doorAngle(k)) * r <= DOOR_HALF_W) return AIR;
             }
-            if (y > base0 + 4) {                    // 좁은 창
-                int rel = Math.floorMod(y - base0, 24);
-                if (rel >= 12 && rel <= 14) {
-                    double seg = 2 * Math.PI / 12;
-                    double a = phi % seg;
-                    if (Math.min(a, seg - a) * r <= 0.9) return AIR;
+            if (y > base0 + 4) {                        // 가는 창(안을 비추는 빛, 멀리서는 작은 점)
+                int rr = Math.floorMod(rel, 64);
+                if (rr >= 30 && rr <= 32) {
+                    double seg = 2 * Math.PI / 16, a = phi % seg;
+                    if (Math.min(a, seg - a) * r <= 0.7) return AIR;
                 }
             }
             if (t.broken && y >= t.tearY0 && y <= t.tearY1) {   // 뜯겨 나간 벽
@@ -911,33 +1093,59 @@ public final class CityLayout {
                         * (0.75 + 0.5 * noise(seed, phi * 60.0, y, 6.0, 411));
                 if (angDiff(phi, t.tearAng) <= half) return AIR;
             }
-            double nn = noise3(seed, x, y, z, 7.0, 101);   // 바깥 표면 파임
-            if (nn > PIT_THRESHOLD) {
-                double depth = 2.0 + 5.0 * Math.min(1.0, (nn - PIT_THRESHOLD) / 0.12);
+            double nn = noise3(seed, x, y, z, 7.0, 101);   // 바깥 표면 파임(드묾)
+            if (nn > PIT_THRESHOLD + 0.04) {
+                double depth = 2.0 + 3.0 * Math.min(1.0, (nn - PIT_THRESHOLD - 0.04) / 0.1);
                 if (r > rout - depth) return AIR;
             }
-            if (rib) return TW_RIB;
+            if (r > rout - 2.4 && y > base0 + 16) {    // 점검구: 둘레 24칸 x 높이 48칸 칸마다 드물게 4x6 오목한 어두운 문과 테두리
+                double arc = phi * TOWER_R;
+                int ci = (int) Math.floor(arc / 24.0), cj = Math.floorDiv(rel, 48);
+                if (hash01(seed, t.cx + ci, t.cz + cj * 131, 461) < 0.05) {
+                    double u = arc - ci * 24.0 - 10.0;
+                    int v = rel - cj * 48 - 20;
+                    if (u >= -1 && u < 5 && v >= -1 && v <= 6) {
+                        boolean frame = u < 0 || u >= 4 || v < 0 || v > 5;
+                        if (r > rout - 1.3) return frame ? PILLAR : AIR;
+                        if (!frame) return TW_HATCH_BACK;
+                    }
+                }
+            }
             if (r > rout - 1.3) {
                 for (Elev e : t.elevs) if (painted(seed, e, x, y, z)) return EL_PAINT;
-                if (noise(seed, phi * rout / 2.5, y / 14.0, 1.0, 451) > 0.7) return TW_STAIN;   // 흘러내린 얼룩(세로로 긺)
+                if (noise(seed, phi * TOWER_R / 7.0, y / 90.0, 1.0, 451) > 0.78) return PILLAR;   // 세로로 흘러내린 넓은 얼룩
+                if (rel >= 0 && Math.floorMod(rel, LAYER_SPACING) < 10
+                        && noise(seed, phi * TOWER_R / 2.0, y / 3.0, 1.0, 452) > 0.5) return ANDESITE;   // 판 가까이 튄 때
+                return y < base0 ? PILLAR : TW_WALL;
             }
             return PILLAR;
         }
+        if (r <= TOWER_RC) return r > TOWER_RC - 3 || y <= base0 || y >= t.wallTop - 2 ? PILLAR : AIR;   // 가운데 심(속이 빈 원통)
 
-        // 벽 안쪽: 최하층 바닥 아래는 기초, 그 위는 나선 경사로
+        // 벽 안쪽: 최하층 바닥 아래는 기초
         if (y <= base0) return PILLAR;
         double s0 = base0 + 1 + RAMP_PITCH * phi / (2 * Math.PI);
         int m1 = (int) Math.floor((y - s0) / RAMP_PITCH);
         double sMax = t.wallTop + 1 + 1e-6;
-        for (int m = m1; m <= m1 + 1; m++) {
-            if (m < 0) continue;
-            double S = s0 + RAMP_PITCH * m;          // 이 바퀴에서 서 있는 높이
-            if (S > sMax) continue;
-            if (t.rampGap && S >= t.tearY0 && S <= t.tearY1 && angDiff(phi, t.gapAng) < 0.3) continue;
-            double s2 = Math.floor(S * 2) / 2;
-            int sb = (int) Math.floor(s2);
-            if (y < sb && y >= sb - RAMP_THICK) return PILLAR;
-            if (y == sb && s2 - sb >= 0.5) return RAMP_SLAB;
+        boolean head = false;
+        if (r >= RAMP_IN) {                             // 나선 경사로(벽 ~ RAMP_IN)
+            for (int m = m1; m <= m1 + 1; m++) {
+                if (m < 0) continue;
+                double S = s0 + RAMP_PITCH * m;          // 이 바퀴에서 서 있는 높이
+                if (S > sMax) continue;
+                if (t.rampGap && S >= t.tearY0 && S <= t.tearY1 && angDiff(phi, t.gapAng) < 0.3) continue;
+                double s2 = Math.floor(S * 2) / 2;
+                int sb = (int) Math.floor(s2), stand = s2 - sb >= 0.5 ? sb + 1 : sb;
+                if (y < sb && y >= sb - RAMP_THICK) return PILLAR;
+                if (y == sb && s2 - sb >= 0.5) return RAMP_SLAB;
+                if (y == stand && r < RAMP_IN + 1 && Math.floorMod((int) Math.floor(phi * r), 3) == 0) return ST_POST;   // 안쪽 끝 난간
+                if (y >= stand && y <= stand + 3) head = true;
+            }
+        }
+        if (y >= t.wallTop - 2 && !head) return PILLAR;   // 맨 위 덮개(경사로가 올라오는 자리만 뚫림)
+        if (r < RAMP_IN && Math.floorMod(rel, 64) >= 61) {   // 방사형 보
+            double seg = Math.PI / 4, a = (phi + hash01(seed, t.cx, t.cz, 462) * seg) % seg;
+            if (Math.min(a, seg - a) * r <= 1.5) return PILLAR;
         }
         return AIR;
     }
@@ -951,7 +1159,7 @@ public final class CityLayout {
         long r2 = (long) wx * wx + (long) wz * wz;
         long R0 = p.radius();
         long lim0 = R0 + PILLAR_MAX_R + TILT_MARGIN + PILLAR_SPACING + 4L * RIM_STEP;
-        if (r2 > lim0 * lim0) return new Column(layers, -1, -1, null, 0, rodY, null, new DistrictLayout.Decor[n], null, null);
+        if (r2 > lim0 * lim0) return new Column(layers, -1, -1, null, 0, rodY, null, new DistrictLayout.Decor[n], null, null, null, -1, -1, false, false);
 
         Hit h = locate(seed, p.fragmentSize(), wx, wz);
         LayerInfo[] infos = new LayerInfo[n];
@@ -981,11 +1189,11 @@ public final class CityLayout {
         int pcx = towerCoord(wx);
         int pcz = towerCoord(wz);
         long ex = wx - pcx, ez = wz - pcz;
-        long lim = PILLAR_MAX_R + TILT_MARGIN;
+        long lim = Math.max(PILLAR_MAX_R + TILT_MARGIN, TOWER_OUT + 8);
         if (ex * ex + ez * ez <= lim * lim) {
             int topLayer = towerTopLayer(p, pcx, pcz);
             if (topLayer >= 1) {
-                double rmax = towerR(MIN_Y) + TOWER_RIB + 1;
+                double rmax = Math.max(towerR(MIN_Y), TOWER_OUT) + 1;
                 if (ex * ex + ez * ez <= rmax * rmax) tw = tower(seed, pcx, pcz, topLayer);
             } else if (topLayer == 0) {
                 int ytop = layerBottom(topLayer);
@@ -1005,7 +1213,7 @@ public final class CityLayout {
         }
         // 탑 바깥 승강기: 틀이 닿는 컬럼이면 기록, 객실 자리는 위층 판에 구멍
         Elev[] elev = null;
-        long el = PILLAR_MAX_R + 10;
+        long el = TOWER_OUT + 30;
         if (ex * ex + ez * ez <= el * el) {
             int tl = towerTopLayer(p, pcx, pcz);
             if (tl >= 1) {
@@ -1048,7 +1256,23 @@ public final class CityLayout {
             }
         }
         StartComplex.Hall hall = (tw == null && pil == null && StartComplex.touches(p, wx, wz)) ? StartComplex.hall(p, seed) : null;
-        return new Column(layers, pillarTop, rebarTop, pil, pYtop, rodY, tw, decor, hall, elev);
+        // 위층 판 가장자리를 받치는 원기둥: 위 판 아랫면에서 아래 판 윗면까지(위가 없으면 그루터기, 아래가 없으면 매달린 끝)
+        Support sup = null;
+        int supTop = -1, supBot = -1;
+        boolean held = false, stands = false;
+        if (tw == null && pil == null) {
+            Support s = supportNear(p, seed, wx, wz);
+            if (s != null) {
+                Layer up = layers[s.k], dn = layers[s.k - 1];
+                held = up != null;
+                stands = dn != null;
+                double jag = (noise(seed, wx, wz, 4.0, 731) - 0.5) * 10.0 + (hash01(seed, wx, wz, 732) - 0.5) * 3.0;
+                supTop = held ? up.bottom() - 1 : s.stumpTop + (int) Math.round(jag);
+                supBot = stands ? dn.maxY() + 1 : s.hangBottom + (int) Math.round(jag);
+                if (supBot <= supTop) sup = s;
+            }
+        }
+        return new Column(layers, pillarTop, rebarTop, pil, pYtop, rodY, tw, decor, hall, elev, sup, supTop, supBot, held, stands);
     }
 
     /** 판 위 장식을 뺀 k층 판(건물 터 고르기용). */
@@ -1090,10 +1314,11 @@ public final class CityLayout {
         return hole > 0.86 ? 2 : 0;
     }
 
-    /** 위층 판의 아랫면(아래층에서 올려다보면 하늘): 이음새 없는 하늘 패널. 최하층 아랫면은 그냥 콘크리트. */
+    /** 위층 판의 아랫면(아래층에서 올려다보면 하늘): 이음새 없는 하늘 패널. 최하층 아랫면과 위층 가장자리 띠(계단형·받침 원기둥 위)는 그냥 콘크리트. */
     private static BlockState underside(long seed, Layer l, int x, int y, int z) {
         int k = (int) Math.round((double) (l.bottom() + UNDER - LEVEL_BASE) / LAYER_SPACING);
         if (k < 1 || y > l.bottom() + 1) return null;
+        if (l.bottom() != layerBottom(k)) return null;   // 계단형 가장자리·받침 원기둥 띠는 콘크리트 아랫면
         int dmg = skyDamage(seed, k, x, z);
         if (dmg == 2) return AIR;                  // 떨어져 나간 자리: 2칸 움푹 들어가 안쪽 콘크리트가 보임
         if (y != l.bottom()) return null;
@@ -1168,6 +1393,10 @@ public final class CityLayout {
         if (c.tower() != null) {
             BlockState ts = towerBlock(seed, c.tower(), x, y, z);
             if (ts != null) return ts;
+        }
+        if (c.sup() != null) {
+            BlockState ss = supportBlock(seed, c, x, y, z);
+            if (ss != null) return ss;
         }
         BlockState s = pillarBlock(seed, c, x, y, z);
         if (!s.isAir()) return s;

@@ -60,4 +60,6 @@ public class Blocks {
   public static final Block GRAVEL=new Block("GRAVEL");
   public static final Block PACKED_MUD=new Block("PACKED_MUD");
   public static final Block LEVER=new Block("LEVER");
+  public static final Block SPRUCE_FENCE=new Block("SPRUCE_FENCE");
+  public static final Block SPRUCE_SLAB=new Block("SPRUCE_SLAB");
 }

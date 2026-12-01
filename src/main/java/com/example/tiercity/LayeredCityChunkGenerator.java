@@ -66,7 +66,7 @@ public class LayeredCityChunkGenerator extends ChunkGenerator {
                     int wx = minX + lx, wz = minZ + lz;
                     CityLayout.Column col = CityLayout.column(params, seed, wx, wz);
                     if (col.isEmpty()) continue;
-                    if (col.hasTower() || col.hasElev()) {
+                    if (col.hasTower() || col.hasElev() || col.hasSupport()) {
                         // 탑·승강기 자리: 탑·틀이 판/철근보다 우선하므로 한 칸씩 합쳐서 채운다
                         int topY = Math.min(CityLayout.MIN_Y + CityLayout.HEIGHT - 1, col.topSolid());
                         for (int y = CityLayout.MIN_Y; y <= topY; y++) {

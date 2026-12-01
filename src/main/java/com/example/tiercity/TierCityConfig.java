@@ -34,7 +34,7 @@ public final class TierCityConfig {
                 .defineInRange("radius", 80000, 1000, 29000000);
         TOP_RADIUS = b.comment("Radius of the topmost layer. Radii of the layers in between decrease logarithmically from 'radius' to this value.")
                 .defineInRange("topRadius", 4000, 300, 29000000);
-        LAYERS = b.comment("Number of stacked layers (1-4). Layers are 160 blocks apart and the dimension is 768 blocks tall.")
+        LAYERS = b.comment("Number of stacked layers (1-4). Layers are 384 blocks apart and the dimension is 1536 blocks tall.")
                 .defineInRange("layers", 4, 1, 4);
         SPAWN_X = b.comment("World spawn X (always on the lowest layer). Snapped to the nearest remaining deck. ")
                 .defineInRange("spawnX", 300, -29000000, 29000000);

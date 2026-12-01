@@ -45,8 +45,8 @@ public class ElevatorCar extends Entity {
 
     /** 바닥판 두께(= 엔티티 높이). 승강장에 서면 바닥판 윗면이 판 위 서는 높이와 같다. */
     public static final float FLOOR = 1.0F;
-    /** 오르내리는 속도(칸/틱): 160칸 약 40초. */
-    static final double SPEED = 0.2;
+    /** 오르내리는 속도(칸/틱): 층 사이 384칸 약 64초(v0.72). */
+    static final double SPEED = 0.3;
     public static final byte STOPPED = 0, UP = 1, DOWN = 2, JOLT = 3;
 
     private final Map<UUID, Vec3> offsets = new HashMap<>();
@@ -177,7 +177,7 @@ public class ElevatorCar extends Entity {
 
     /** 레버 둘레의 승강기를 움직인다(승강기가 있으면 true). */
     public static boolean leverNear(Level level, BlockPos pos) {
-        List<ElevatorCar> cars = level.getEntitiesOfClass(ElevatorCar.class, new AABB(pos).inflate(10, 200, 10));
+        List<ElevatorCar> cars = level.getEntitiesOfClass(ElevatorCar.class, new AABB(pos).inflate(10, CityLayout.LAYER_SPACING + 20, 10));
         ElevatorCar best = null;
         double bd = Double.MAX_VALUE;
         for (ElevatorCar c : cars) {

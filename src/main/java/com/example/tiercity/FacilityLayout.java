@@ -130,6 +130,7 @@ final class FacilityLayout {
     /** 사각형이 비어 있는지: 다른 시설과 겹치지 않고(margin 칸 여유), 탑 광장 밖이고, 판 위에 있음. */
     private static boolean clearRect(Ctx c, int x0, int z0, int x1, int z1, int margin) {
         if (overlapsSite(c.p, c.seed, c.k, x0, z0, x1, z1, 6)) return false;
+        if (CityLayout.supportOverlaps(c.p, c.seed, c.k + 1, x0, z0, x1, z1, 4)) return false;   // 위층 판 받침 원기둥
         for (Landmarks.Piece pc : c.pieces) {
             if (x1 >= pc.x0 - margin && x0 <= pc.x1 + margin && z1 >= pc.z0 - margin && z0 <= pc.z1 + margin) return false;
         }
@@ -173,6 +174,7 @@ final class FacilityLayout {
             int x = axis == 0 ? a : b, z = axis == 0 ? b : a;
             if (!deckAt(c, x, z) || DistrictLayout.nearGrid(x, z, DistrictLayout.PLAZA_CLEAR)) return false;
             if (overlapsSite(c.p, c.seed, c.k, x, z, x, z, 4)) return false;
+            if (CityLayout.supportOverlaps(c.p, c.seed, c.k + 1, x - 2, z - 2, x + 2, z + 2, 2)) return false;
         }
         return true;
     }

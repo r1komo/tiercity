@@ -538,6 +538,7 @@ final class DistrictLayout {
         CityLayout.Params p = c.p;
         if (c.k == 0 && StartComplex.exitOverlaps(p, c.seed, x0, z0, x1, z1, 8)) return true;
         if (c.city && Landmarks.overlapsSite(p, c.seed, c.k, x0, z0, x1, z1, 10)) return true;
+        if (CityLayout.supportOverlaps(p, c.seed, c.k + 1, x0, z0, x1, z1, 4)) return true;   // 위층 판 받침 원기둥
         if (warped) {
             for (int t = 0; t <= 2 * ((x1 - x0) + (z1 - z0)); t += 4) {
                 int px, pz, ww = x1 - x0, dd = z1 - z0;

@@ -16,4 +16,5 @@ files = [os.path.join(d, f) for d, _, fs in os.walk(os.path.join(build, "src")) 
 out = os.path.join(build, "out")
 subprocess.check_call(["javac", "-nowarn", "-encoding", "UTF-8", "-source", "17", "-target", "17", "-d", out] + files)
 for t in sys.argv[1:] or ["Phase1"]:
-    subprocess.call(["java", "-Dstdout.encoding=UTF-8", "-cp", out, "com.example.tiercity." + t])
+    name, _, args = t.partition(":")          # 이름:인자1,인자2 로 인자 전달
+    subprocess.call(["java", "-Xmx6g", "-Dstdout.encoding=UTF-8", "-cp", out, "com.example.tiercity." + name] + (args.split(",") if args else []))
