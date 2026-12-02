@@ -19,11 +19,13 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.chunk.ChunkAccess;
 import net.minecraft.world.level.chunk.ChunkGenerator;
+import net.minecraft.world.level.chunk.LevelChunkSection;
 import net.minecraft.world.level.levelgen.GenerationStep;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.level.levelgen.RandomState;
 import net.minecraft.world.level.levelgen.blending.Blender;
 
+import java.util.EnumSet;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.Executor;
@@ -60,88 +62,102 @@ public class LayeredCityChunkGenerator extends ChunkGenerator {
         if (Landmarks.statueFace == null) TierCityMod.injectStatueBlocks();
         StartComplex.enabled = TierCityConfig.startInPipeHall();
         return CompletableFuture.supplyAsync(() -> {
-            BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
-            int minX = chunk.getPos().getMinBlockX();
-            int minZ = chunk.getPos().getMinBlockZ();
-            for (int lx = 0; lx < 16; lx++) {
-                for (int lz = 0; lz < 16; lz++) {
-                    int wx = minX + lx, wz = minZ + lz;
-                    CityLayout.Column col = CityLayout.column(params, seed, wx, wz);
-                    if (col.isEmpty()) continue;
-                    if (col.hasTower() || col.hasElev() || col.hasSupport() || col.hasTrench()) {
-                        // 탑·승강기 자리: 탑·틀이 판/철근보다 우선하므로 한 칸씩 합쳐서 채운다
-                        int topY = Math.min(CityLayout.MIN_Y + CityLayout.HEIGHT - 1, col.topSolid());
-                        for (int y = CityLayout.MIN_Y; y <= topY; y++) {
-                            BlockState s = CityLayout.block(seed, col, wx, y, wz);
-                            if (!s.isAir()) {
-                                chunk.setBlockState(pos.set(wx, y, wz), s, false);
-                                if (s.is(Blocks.BARREL) || Fixtures.isLocker(s)) {
-                                    DistrictLayout.Decor[] ds = col.decor();
-                                    for (int k = 0; k < ds.length; k++) {
-                                        if (ds[k] == null || y < ds[k].top || y > ds[k].maxY) continue;
-                                        if (s.is(Blocks.BARREL)) lootBarrel(chunk, params, seed, k, wx, y, wz, s);
-                                        else lootLocker(chunk, seed, wx, y, wz);
-                                        break;
-                                    }
+            // 블록은 구역(16칸 단면)에 바로 쓰고 높이 지도는 끝에 한 번에 계산한다(바닐라 지형 생성과 같은 방식).
+            // ProtoChunk.setBlockState는 블록마다 잠금·높이 지도 갱신을 해서 생성 시간의 절반 가까이를 차지했음(v0.75 측정).
+            LevelChunkSection[] secs = chunk.getSections();
+            for (LevelChunkSection sec : secs) sec.acquire();
+            try {
+                fill(chunk, secs, params, seed);
+            } finally {
+                for (LevelChunkSection sec : secs) sec.release();
+            }
+            Heightmap.primeHeightmaps(chunk, EnumSet.of(Heightmap.Types.OCEAN_FLOOR_WG, Heightmap.Types.WORLD_SURFACE_WG));
+            return chunk;
+        }, Util.backgroundExecutor());
+    }
+
+    private static void put(ChunkAccess chunk, LevelChunkSection[] secs, int x, int y, int z, BlockState s) {
+        int i = chunk.getSectionIndex(y);
+        if (i < 0 || i >= secs.length) return;
+        secs[i].setBlockState(x & 15, y & 15, z & 15, s, false);
+    }
+
+    private static void fill(ChunkAccess chunk, LevelChunkSection[] secs, CityLayout.Params params, long seed) {
+        int minX = chunk.getPos().getMinBlockX();
+        int minZ = chunk.getPos().getMinBlockZ();
+        for (int lx = 0; lx < 16; lx++) {
+            for (int lz = 0; lz < 16; lz++) {
+                int wx = minX + lx, wz = minZ + lz;
+                CityLayout.Column col = CityLayout.column(params, seed, wx, wz);
+                if (col.isEmpty()) continue;
+                if (col.hasTower() || col.hasElev() || col.hasSupport() || col.hasTrench()) {
+                    // 탑·승강기 자리: 탑·틀이 판/철근보다 우선하므로 한 칸씩 합쳐서 채운다
+                    int topY = Math.min(CityLayout.MIN_Y + CityLayout.HEIGHT - 1, col.topSolid());
+                    for (int y = CityLayout.MIN_Y; y <= topY; y++) {
+                        BlockState s = CityLayout.block(seed, col, wx, y, wz);
+                        if (!s.isAir()) {
+                            put(chunk, secs, wx, y, wz, s);
+                            if (s.is(Blocks.BARREL) || Fixtures.isLocker(s)) {
+                                DistrictLayout.Decor[] ds = col.decor();
+                                for (int k = 0; k < ds.length; k++) {
+                                    if (ds[k] == null || y < ds[k].top || y > ds[k].maxY) continue;
+                                    if (s.is(Blocks.BARREL)) lootBarrel(chunk, params, seed, k, wx, y, wz, s);
+                                    else lootLocker(chunk, seed, wx, y, wz);
+                                    break;
                                 }
-                            }
-                        }
-                        writeWires(chunk, col, wx, wz);
-                        continue;
-                    }
-                    // 판은 층별로, 기둥은 그 위에 덮어쓴다(기둥이 아래층 판을 관통)
-                    for (CityLayout.Layer layer : col.layers()) {
-                        if (layer == null) continue;
-                        for (int y = layer.bottom(); y <= layer.maxY(); y++) {
-                            BlockState s = CityLayout.deckBlock(seed, layer, wx, y, wz);
-                            if (!s.isAir()) {
-                                chunk.setBlockState(pos.set(wx, y, wz), s, false);
-                            }
-                        }
-                    }
-                    // 판 위 도시(도로, 건물, 가로등, 돌무더기, 눈): 판 윗면을 덮어쓰고 그 위를 채운다
-                    DistrictLayout.Decor[] decs = col.decor();
-                    for (int k = 0; k < decs.length; k++) {
-                        DistrictLayout.Decor d = decs[k];
-                        if (d == null) continue;
-                        int topY = Math.min(CityLayout.MIN_Y + CityLayout.HEIGHT - 1, d.maxY);
-                        for (int y = d.top; y <= topY; y++) {
-                            BlockState s = DistrictLayout.decorBlock(seed, d, wx, y, wz);
-                            if (s != null && !s.isAir()) {
-                                chunk.setBlockState(pos.set(wx, y, wz), s, false);
-                                if (s.is(Blocks.BARREL)) lootBarrel(chunk, params, seed, k, wx, y, wz, s);
-                                else if (Fixtures.isLocker(s)) lootLocker(chunk, seed, wx, y, wz);
                             }
                         }
                     }
                     writeWires(chunk, col, wx, wz);
-                    for (int ry : col.rodY()) {
-                        if (ry < 0) continue;
-                        chunk.setBlockState(pos.set(wx, ry, wz), CityLayout.rodBlock(), false);
-                        chunk.setBlockState(pos.set(wx, ry + 1, wz), CityLayout.rodBlock(), false);
+                    continue;
+                }
+                // 판은 층별로, 기둥은 그 위에 덮어쓴다(기둥이 아래층 판을 관통)
+                for (CityLayout.Layer layer : col.layers()) {
+                    if (layer == null) continue;
+                    for (int y = layer.bottom(); y <= layer.maxY(); y++) {
+                        BlockState s = CityLayout.deckBlock(seed, layer, wx, y, wz);
+                        if (!s.isAir()) put(chunk, secs, wx, y, wz, s);
                     }
-                    if (col.hasPillar()) {
-                        int topY = Math.min(CityLayout.MIN_Y + CityLayout.HEIGHT - 1, Math.max(col.pillarTop(), col.rebarTop()));
-                        for (int y = CityLayout.MIN_Y; y <= topY; y++) {
-                            BlockState s = CityLayout.pillarBlock(seed, col, wx, y, wz);
-                            if (!s.isAir()) {
-                                chunk.setBlockState(pos.set(wx, y, wz), s, false);
-                            }
-                        }
-                    }
-                    if (col.hall() != null) {
-                        // 시작 배관 공간과 계단실: 맨 마지막에 덮어쓴다(계단실 자리는 판과 장식을 비움)
-                        StartComplex.Hall hall = col.hall();
-                        int topY = Math.min(CityLayout.MIN_Y + CityLayout.HEIGHT - 1, StartComplex.maxY(hall));
-                        for (int y = StartComplex.minY(); y <= topY; y++) {
-                            BlockState s = StartComplex.block(seed, hall, wx, y, wz);
-                            if (s != null) chunk.setBlockState(pos.set(wx, y, wz), s, false);
+                }
+                // 판 위 도시(도로, 건물, 가로등, 돌무더기, 눈): 판 윗면을 덮어쓰고 그 위를 채운다
+                DistrictLayout.Decor[] decs = col.decor();
+                for (int k = 0; k < decs.length; k++) {
+                    DistrictLayout.Decor d = decs[k];
+                    if (d == null) continue;
+                    int topY = Math.min(CityLayout.MIN_Y + CityLayout.HEIGHT - 1, d.maxY);
+                    for (int y = d.top; y <= topY; y++) {
+                        BlockState s = DistrictLayout.decorBlock(seed, d, wx, y, wz);
+                        if (s != null && !s.isAir()) {
+                            put(chunk, secs, wx, y, wz, s);
+                            if (s.is(Blocks.BARREL)) lootBarrel(chunk, params, seed, k, wx, y, wz, s);
+                            else if (Fixtures.isLocker(s)) lootLocker(chunk, seed, wx, y, wz);
                         }
                     }
                 }
+                writeWires(chunk, col, wx, wz);
+                for (int ry : col.rodY()) {
+                    if (ry < 0) continue;
+                    put(chunk, secs, wx, ry, wz, CityLayout.rodBlock());
+                    put(chunk, secs, wx, ry + 1, wz, CityLayout.rodBlock());
+                }
+                if (col.hasPillar()) {
+                    int topY = Math.min(CityLayout.MIN_Y + CityLayout.HEIGHT - 1, Math.max(col.pillarTop(), col.rebarTop()));
+                    for (int y = CityLayout.MIN_Y; y <= topY; y++) {
+                        BlockState s = CityLayout.pillarBlock(seed, col, wx, y, wz);
+                        if (!s.isAir()) put(chunk, secs, wx, y, wz, s);
+                    }
+                }
+                if (col.hall() != null) {
+                    // 시작 배관 공간과 계단실: 맨 마지막에 덮어쓴다(계단실 자리는 판과 장식을 비움)
+                    StartComplex.Hall hall = col.hall();
+                    int topY = Math.min(CityLayout.MIN_Y + CityLayout.HEIGHT - 1, StartComplex.maxY(hall));
+                    for (int y = StartComplex.minY(); y <= topY; y++) {
+                        BlockState s = StartComplex.block(seed, hall, wx, y, wz);
+                        if (s != null) put(chunk, secs, wx, y, wz, s);
+                    }
+                }
             }
-            return chunk;
-        }, Util.backgroundExecutor());
+        }
     }
 
     /** 전선 연결점: 이어진 상대 좌표를 블록 엔티티 자료로 기록. */

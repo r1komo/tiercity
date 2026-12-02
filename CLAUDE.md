@@ -21,7 +21,7 @@ Forge 1.20.1 월드 생성 모드. 소녀종말여행(Girls' Last Tour)의 층�
 - `python tools/harness/run.py Phase1 FxCheck DiagChk` — 순수 생성 함수만 스텁(MC 클래스 최소 구현)과 함께 컴파일해 통계를 출력한다.
 - 공유 소스: CityLayout, DistrictLayout, FacilityLayout, Fixtures, Landmarks, StartComplex, TierCityConfig (run.py가 src에서 복사).
 - 새 `Blocks.XXX`를 쓰면 `tools/harness/stubs/net/minecraft/world/level/block/Blocks.java`에 필드를 추가해야 컴파일된다(`python tools/harness/sync_stubs.py`가 공유 소스를 훑어 빠진 필드를 넣어 줌). 방향 같은 속성이 필요한 블록은 `Fixtures`의 주입 칸(+ 시험용 대체 블록)으로.
-- 주요 테스트: Tower2(연락탑: 0층 광장에서 안쪽 경사로만으로/바깥 계단만으로 1층 광장까지 걷기 BFS, 탑 6개 모두 도달해야 함), SupCheck(판 받침 원기둥: 층마다 개수, 건물·구조물과 겹침 0),
+- 주요 테스트: Digest(생성 결과 지문, 최적화 전후 비교), Tower2(연락탑: 0층 광장에서 안쪽 경사로만으로/바깥 계단만으로 1층 광장까지 걷기 BFS, 탑 6개 모두 도달해야 함), SupCheck(판 받침 원기둥: 층마다 개수, 건물·구조물과 겹침 0),
   View(원근 렌더: `python tools/harness/run.py "View:camX,camY,camZ,yaw,pitch,fov,W,H,최대거리,출력.png[,yMin,yMax]"` 원작 장면과 비교용, run.py는 `이름:인자,인자`로 인자를 넘김), TowerSpeed(탑 자리 청크 채우는 시간),
   ElevCheck(탑 바깥 승강기: 객실 길 막힘·아래 바닥·위 출구 0, 단면 그림), WorksCheck(공사 현장), BaseGap(판 표면 높이 차, 랜드마크 기초 - 1과 둘레 2칸 땅 높이: v0.57 기준 둘레 최고가 기초 + 1 이하, 사원·기지는 2~7칸 아래 땅까지),
   Phase1(건물·침범·성능), FxCheck(배관·전선이 벽에 붙는지), DiagChk(전봇대 높이·완목·연결 통계), Walk(시작 배관 공간에서 출구까지 걸어갈 수 있는지 BFS), PoleDbg, Seeds, Mem, Vox(+iso.py/render.py 렌더).
@@ -273,7 +273,25 @@ Forge 1.20.1 월드 생성 모드. 소녀종말여행(Girls' Last Tour)의 층�
   기둥은 격자 칸 해시로 바로 계산(목록 없음). 탑 광장 안은 비움.
 - 하네스 ZoneFind(구역 개수와 첫 자리, 큰 숲 구획 좌표), SmallWorld(판 반지름 2000 설정: 협곡·받침 원기둥 겹침·급유탑·1층 구역 수, 컬럼 계산 오류 없음).
 
+## 최적화(v0.75)
+- 증상(사용자): v0.72 이후 새 세계에서 화면이 뚝뚝 끊기고 새 지역에 갈 때 멈칫. 원인 대부분은 높이 1536(청크당 구역 96개, 바닐라의 4배)에 비례하는 바닐라 비용과 GC.
+  측정(JFR): 빛 엔진 구역 맵 복사(할당의 약 20%, 1MB 넘는 배열이라 G1 거대 객체), 청크 저장 시 PalettedContainer 압축(비행 중 서버 스레드의 약 55%), 빈 구역마다 붙는 잠금·팔레트 객체(힙에 구역 약 75만 개),
+  클라이언트 ViewArea 구역 6만 개 × VertexBuffer 5개, 절두체·구역 그래프, Intel 내장 GPU의 그리기 호출 부담. GC 뒤 살아 있는 힙 평균 약 1.5~2.2GB → 런처 메모리 2GB로는 GC가 계속 돎.
+- 모드 쪽: 월드 생성이 구역을 `acquire`한 채 `LevelChunkSection.setBlockState`로 직접 쓰고 끝에 `Heightmap.primeHeightmaps`(OCEAN_FLOOR_WG, WORLD_SURFACE_WG)(ProtoChunk.setBlockState의 블록마다 잠금·높이맵 갱신 없앰),
+  탑 컬럼 반지름·각도는 `Column.twR/twPhi`로 한 번만, 구멍 종류 캐시는 스레드마다 직접 사상 배열(`KindCache`), 캐시 키의 설정 해시는 `CityLayout.pmix`(같은 Params 객체면 재사용, `TierCityConfig.params()`는 값이 같으면 같은 객체),
+  DistrictLayout의 호출마다 만들던 방향 배열을 정적으로. 탑 자리 청크 45~55ms → 20~27ms(TowerSpeed).
+  하늘 창: 셰이더를 한 번만 적용하고 청크마다 모델뷰만 올림(전에는 메시마다 drawWithShader), 순환 재검사는 카메라 6청크 안·프레임당 1개, 언로드 이벤트 없이 바뀐 청크(클라이언트 저장소가 칸을 덮어씀)의 메시를 재검사 목록 갱신 때 치움.
+- 생성 결과가 그대로인지: 하네스 `Digest`(기본 구역들의 전체 높이 블록 지문, 기본 시드 v0.75 = `2142daeec06e9d88`). 생성 코드를 최적화할 때는 전후 지문이 같아야 함.
+- 게임 안 측정: `python tools/bench/run.py 이름 [JVM 인자...]` → 개발 클라이언트가 고정 시드(20261202)로 새 세계를 만들어 탑 광장 두 층에서 서서/12칸/초로 날며 프레임을 잼(`client/Bench`, `-Pbench`일 때만 동작),
+  결과 `run/bench/result.txt`, JFR `run/bench/이름.jfr`(JFR 저장소는 공백·한글 없는 경로여야 함: 기본 `D:/tiercity-jfr`, 환경 변수 JFR_REPO). 집계: `javac -encoding UTF-8 -d 폴더 tools/bench/*.java` 뒤
+  `java -cp 폴더 JfrTop rec.jfr [시작ms 끝ms] [main|Server|Worker]`(CPU), `JfrAlloc`(할당), `JfrGc`(GC 멈춤·힙). 구간 ms는 result.txt의 [시작 끝]. 하네스 `Faces:층,x,z,반폭`(보이는 면 수 어림).
+- 결과(같은 노트북, 0층 위 160칸 비행 45초 / 1층 위 비행 60초): v0.74.1 기본(힙 4GB G1) 100ms 넘는 프레임 17 / 12, 최대 303 / 349ms → v0.75 + 권장 JVM 설정 1 / 2, 최대 147 / 106ms, 비행 fps 41→53 / 48→78.
+  서 있는 장면의 fps는 측정마다 40~70으로 흔들림(노트북 발열). ZGC(자바 17)는 멈춤이 없지만 CPU를 빼앗아 끊김이 훨씬 심함, 힙 2GB는 45초에 GC 멈춤 3.7초.
+- 권장 런처 JVM 인자(메모리 16GB 기준): `-Xmx6G -XX:+UseG1GC -XX:+UnlockExperimentalVMOptions -XX:MaxGCPauseMillis=25 -XX:G1HeapRegionSize=16M -XX:G1NewSizePercent=20 -XX:G1ReservePercent=20 -XX:+ParallelRefProcEnabled`, 렌더 거리 10~12.
+  더 크게 줄이려면 Embeddium(Sodium 포크) 같은 렌더러 교체 모드가 필요(구역마다 VertexBuffer를 만들지 않음). 아직 이 모드와 함께 시험하지 않음.
+
 ## 게임 안 확인 목록(모든 요소 완성 후 사용자가 한꺼번에)
+- v0.75: 권장 JVM 인자·메모리 6GB로 바꾼 뒤 비행·케텐크라트 주행 때 끊김이 줄었는지, 하늘 창(판 아랫면의 하늘)이 멀리 간 뒤에도 엉뚱한 곳에 남지 않는지.
 - v0.74: 1층 외기둥 위 아파트 구역과 쇠기둥 숲(ZoneFind 좌표), 숲 속 케텐크라트 주행·비 올 때 모습.
 - v0.73: 0층 탑 둘레 판상 고층 도시(작은 창 줄, 넓은 대로, 옥상 설비), 협곡(가장자리에서 내려다보기, 바닥, 쓰러진 건물 다리 건너기: TrenchCheck가 출력한 좌표), 급유탑(계단·발판, 누운 연료통에서 연료통).
 - v0.72: 새 세계에서 연락탑 크기·모양(`/tiercity locate elevator`), 안쪽 나선 경사로로 걸어/케텐크라트로 오르기(출입구 → 다음 층 출입구), 바깥 나선 계단과 끊긴 곳의 나무 발판, 승강기 레버(위층에서 부르기 포함),

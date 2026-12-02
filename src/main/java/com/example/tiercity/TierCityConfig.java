@@ -85,13 +85,20 @@ public final class TierCityConfig {
         }
     }
 
+    private static volatile CityLayout.Params last;
+
+    /** 지금 설정값. 값이 그대로면 같은 객체를 돌려줌(생성 코드의 캐시 키가 객체로 설정 해시를 재사용). */
     public static CityLayout.Params params() {
         try {
-            return new CityLayout.Params(RADIUS.get(), SPAWN_X.get(), SPAWN_Z.get(), FRAGMENT_SIZE.get(),
+            CityLayout.Params p = new CityLayout.Params(RADIUS.get(), SPAWN_X.get(), SPAWN_Z.get(), FRAGMENT_SIZE.get(),
                     HEIGHT_RANGE.get(), BIG_STEP.get(), BIG_PROB.get(), REMOVAL_BASE.get(),
                     REMOVAL_RIM.get(), CRACK_HALF_MAX.get(), CRACK_CHANCE.get(), TERRAIN_AMP.get(), TILT_MAX.get(),
                     TALUS_CHANCE.get(), TALUS_MAX_HEIGHT.get(), LAYERS.get(), TOP_RADIUS.get(), CityLayout.Params.DEFAULT.debrisChance(), HOLE_MAX.get(),
                     BUILDING_DENSITY.get(), BUILDING_MAX_HEIGHT.get());
+            CityLayout.Params l = last;
+            if (p.equals(l)) return l;
+            last = p;
+            return p;
         } catch (IllegalStateException e) {
             return CityLayout.Params.DEFAULT;
         }

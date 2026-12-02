@@ -30,7 +30,7 @@ final class TemplateSites {
     static Spot spot(CityLayout.Params p, long seed, int k, int ci, int cj) {
         if (CityLayout.hash01(seed, ci, cj, 9800 + k) >= CHANCE) return null;
         java.util.HashMap<Long, Spot> cache = CACHE.get();
-        long key = CityLayout.hash(seed ^ ((long) p.hashCode() * 0xD6E8FEB86659FD93L), ci, cj, 9806 + 31 * k);
+        long key = CityLayout.hash(seed ^ CityLayout.pmix(p), ci, cj, 9806 + 31 * k);
         Spot c = cache.get(key);
         if (c == null) {
             c = NONE;

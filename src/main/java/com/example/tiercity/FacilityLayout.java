@@ -1033,7 +1033,7 @@ final class FacilityLayout {
     static FacSite site(CityLayout.Params p, long seed, int k, int i, int j) {
         if (!facilityLayer(p, k)) return null;
         java.util.HashMap<Long, FacSite> cache = SITE_CACHE.get();
-        long key = CityLayout.hash(seed ^ ((long) p.hashCode() * 0xD6E8FEB86659FD93L), i, j, 7004 + 31 * k);
+        long key = CityLayout.hash(seed ^ CityLayout.pmix(p), i, j, 7004 + 31 * k);
         FacSite s = cache.get(key);
         if (s == null) {
             Integer f = forced(p, seed, k).get(cellKey(i, j));
@@ -1079,7 +1079,7 @@ final class FacilityLayout {
     private static final ThreadLocal<boolean[]> FORCING = ThreadLocal.withInitial(() -> new boolean[1]);
 
     static java.util.Map<Long, Integer> forced(CityLayout.Params p, long seed, int k) {
-        long key = CityLayout.hash(seed ^ ((long) p.hashCode() * 0xD6E8FEB86659FD93L), k, 0, 7005);
+        long key = CityLayout.hash(seed ^ CityLayout.pmix(p), k, 0, 7005);
         synchronized (FORCED) {
             java.util.Map<Long, Integer> m = FORCED.get(key);
             if (m != null) return m;

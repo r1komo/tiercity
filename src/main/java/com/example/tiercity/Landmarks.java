@@ -220,7 +220,7 @@ final class Landmarks {
     static Site site(CityLayout.Params p, long seed, int k, int i, int j) {
         if (!cityLayer(p, k)) return null;
         HashMap<Long, Site> cache = SITE_CACHE.get();
-        long key = CityLayout.hash(seed ^ ((long) p.hashCode() * 0xD6E8FEB86659FD93L), i, j, 7003 + 31 * k);   // 섞인 키(XOR 키는 충돌함)
+        long key = CityLayout.hash(seed ^ CityLayout.pmix(p), i, j, 7003 + 31 * k);   // 섞인 키(XOR 키는 충돌함)
         Site c = cache.get(key);
         if (c == null) {
             c = buildSite(p, seed, k, i, j);

@@ -12,6 +12,7 @@ import com.mojang.blaze3d.vertex.VertexBuffer;
 import com.mojang.blaze3d.vertex.VertexFormat;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.client.renderer.ShaderInstance;
 import net.minecraft.client.renderer.culling.Frustum;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.SectionPos;
@@ -56,12 +57,15 @@ public final class SkyWindowRenderer {
     private static final Set<Long> QUEUED = new HashSet<>();
     private static final BufferBuilder BUILDER = new BufferBuilder(8192);
     private static final int BUILD_PER_FRAME = 6;     // 새로 받은 청크 처리량
-    private static final int RESCAN_PER_FRAME = 2;    // 블록 변화 반영을 위한 순환 재검사량
+    private static final int RESCAN_PER_FRAME = 1;    // 블록 변화 반영을 위한 순환 재검사량
+    private static final int RESCAN_RADIUS = 6;       // 순환 재검사는 카메라에서 이 청크 거리 안만
     private static List<Long> rescanList = new ArrayList<>();
     private static int rescanCursor = 0;
     private static TextureTarget skyCopy;
 
     private SkyWindowRenderer() {}
+
+    public static int meshCount() { return MESHES.size(); }
 
     // ---------------- 청크 추적 ----------------
     @SubscribeEvent
@@ -123,17 +127,27 @@ public final class SkyWindowRenderer {
         RenderSystem.enablePolygonOffset();
         RenderSystem.polygonOffset(-1.0F, -10.0F);   // 같은 자리의 패널 블록 아랫면보다 항상 앞에 그려지도록
 
+        // 셰이더는 한 번만 적용하고 청크마다 모델뷰 행렬만 바꿔 그린다(청크마다 drawWithShader로 셰이더를 다시 적용하면 수백 번이라 무거움)
+        ShaderInstance sh = SkyWindowShaders.skyWindow;
+        sh.setSampler("Sampler0", skyCopy.getColorTextureId());
+        if (sh.PROJECTION_MATRIX != null) sh.PROJECTION_MATRIX.set(proj);
+        Matrix4f base = pose.last().pose();
+        if (sh.MODEL_VIEW_MATRIX != null) sh.MODEL_VIEW_MATRIX.set(base);
+        sh.apply();
+        Matrix4f mv = new Matrix4f();
         for (Map.Entry<Long, Mesh> e : MESHES.entrySet()) {
             long key = e.getKey();
             Mesh m = e.getValue();
             int bx = ChunkPos.getX(key) * 16, bz = ChunkPos.getZ(key) * 16;
             if (frustum != null && !frustum.isVisible(new AABB(bx, m.minY(), bz, bx + 16, m.maxY() + 1, bz + 16))) continue;
-            pose.pushPose();
-            pose.translate(bx - cam.x, -cam.y, bz - cam.z);
+            if (sh.MODEL_VIEW_MATRIX != null) {
+                sh.MODEL_VIEW_MATRIX.set(mv.set(base).translate((float) (bx - cam.x), (float) -cam.y, (float) (bz - cam.z)));
+                sh.MODEL_VIEW_MATRIX.upload();
+            }
             m.vbo().bind();
-            m.vbo().drawWithShader(pose.last().pose(), proj, SkyWindowShaders.skyWindow);
-            pose.popPose();
+            m.vbo().draw();
         }
+        sh.clear();
         VertexBuffer.unbind();
 
         RenderSystem.polygonOffset(0.0F, 0.0F);
@@ -166,7 +180,26 @@ public final class SkyWindowRenderer {
         if (LOADED.isEmpty()) return;
         for (int n = 0; n < RESCAN_PER_FRAME; n++) {
             if (rescanCursor >= rescanList.size()) {
-                rescanList = new ArrayList<>(LOADED);
+                // 블록이 바뀌는 곳은 거의 플레이어 둘레뿐이라 가까운 청크만 다시 살핀다
+                BlockPos cp = Minecraft.getInstance().gameRenderer.getMainCamera().getBlockPosition();
+                int pcx = cp.getX() >> 4, pcz = cp.getZ() >> 4;
+                rescanList = new ArrayList<>();
+                // 언로드 이벤트 없이 다른 청크로 바뀐 자리(클라이언트 청크 저장소가 칸을 덮어씀)의 메시도 여기서 치운다
+                for (java.util.Iterator<Long> it = LOADED.iterator(); it.hasNext(); ) {
+                    long k = it.next();
+                    if (level.getChunkSource().getChunk(ChunkPos.getX(k), ChunkPos.getZ(k), false) == null) {
+                        it.remove();
+                        drop(k);
+                        continue;
+                    }
+                    if (Math.abs(ChunkPos.getX(k) - pcx) <= RESCAN_RADIUS && Math.abs(ChunkPos.getZ(k) - pcz) <= RESCAN_RADIUS) rescanList.add(k);
+                }
+                MESHES.keySet().removeIf(k -> {
+                    if (LOADED.contains(k)) return false;
+                    Mesh m = MESHES.get(k);
+                    if (m != null) m.vbo().close();
+                    return true;
+                });
                 rescanCursor = 0;
                 if (rescanList.isEmpty()) return;
             }

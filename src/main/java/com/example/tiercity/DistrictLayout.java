@@ -415,7 +415,7 @@ final class DistrictLayout {
 
     static Lot lot(CityLayout.Params p, long seed, int k, int ix, int jz) {
         HashMap<Long, Lot> cache = LOT_CACHE.get();
-        long key = CityLayout.hash(seed ^ ((long) p.hashCode() * 0xD6E8FEB86659FD93L), ix, jz, 7002 + 31 * k);   // 섞인 키(XOR 키는 충돌함)
+        long key = CityLayout.hash(seed ^ CityLayout.pmix(p), ix, jz, 7002 + 31 * k);   // 섞인 키(XOR 키는 충돌함)
         Lot cached = cache.get(key);
         if (cached != null) return cached;
         Lot lot = buildLot(p, seed, k, ix, jz);
@@ -1524,7 +1524,7 @@ final class DistrictLayout {
             dir = (miss & 1) != 0 ? 0 : (miss & 2) != 0 ? 1 : (miss & 4) != 0 ? 2 : 3;
         } else if (f >= 1 && b.balconySides != 0) {
             // 들어간 발코니의 안쪽 벽: 바로 바깥 칸이 발코니 쪽 외벽이면 여기가 실제 벽
-            int[][] dd = {{-1, 0}, {1, 0}, {0, -1}, {0, 1}};
+            int[][] dd = SIDE_D;
             for (int s = 0; s < 4 && dir < 0; s++) {
                 if ((b.balconySides & (1 << s)) == 0) continue;
                 int nx = x + dd[s][0], nz = z + dd[s][1];
@@ -1579,9 +1579,12 @@ final class DistrictLayout {
         return CityLayout.hash01(seed, b.id + dir * 7919 + f * 131, Math.floorDiv(along, 4), 974) < 0.10;
     }
 
+    private static final int[][] SIDE_D = {{-1, 0}, {1, 0}, {0, -1}, {0, 1}};
+    private static final int[][] GEAR_Q = {{0, 0}, {-2, -2}, {2, 2}, {-2, 2}, {2, -2}};
+
     /** 이 내부 칸 바로 옆이 불 켜진 창 칸의 가운데 벽이면 true(천장 형광등 자리). */
     private static boolean litBehind(long seed, Building b, int x, int z, int f) {
-        int[][] dd = {{-1, 0}, {1, 0}, {0, -1}, {0, 1}};
+        int[][] dd = SIDE_D;
         for (int s = 0; s < 4; s++) {
             int nx = x + dd[s][0], nz = z + dd[s][1];
             if (!b.cov(nx, nz, f) || b.missing(nx, nz, f) != (1 << s)) continue;
@@ -1606,7 +1609,7 @@ final class DistrictLayout {
         if (h >= 0.5) return null;
         int cx = gx * 7 + 3, cz = gz * 7 + 3, dy = y - top;
         if (b.stairC(cx, cz) <= 8) return null;                          // 계단실 출구 둘레는 비움
-        for (int[] q : new int[][]{{0, 0}, {-2, -2}, {2, 2}, {-2, 2}, {2, -2}}) {
+        for (int[] q : GEAR_Q) {
             int qx = cx + q[0], qz = cz + q[1];
             if (b.topF(qx, qz) != tf || b.missing(qx, qz, tf - 1) != 0 || colTop(seed, b, qx, qz) != top) return null;
         }
@@ -2308,7 +2311,7 @@ final class DistrictLayout {
 
     private static Monolith monolith(CityLayout.Params p, long seed, int k, int i, int j) {
         HashMap<Long, Monolith> cache = MONO_CACHE.get();
-        long key = CityLayout.hash(seed ^ ((long) p.hashCode() * 0xD6E8FEB86659FD93L), i, j, 930 + 31 * k);
+        long key = CityLayout.hash(seed ^ CityLayout.pmix(p), i, j, 930 + 31 * k);
         Monolith m = cache.get(key);
         if (m != null) return m == NO_MONO ? null : m;
         m = NO_MONO;

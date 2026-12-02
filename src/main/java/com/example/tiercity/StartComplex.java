@@ -132,7 +132,7 @@ final class StartComplex {
 
     static Hall hall(CityLayout.Params p, long seed) {
         HashMap<Long, Hall> cache = CACHE.get();
-        long key = CityLayout.hash(seed ^ ((long) p.hashCode() * 0xD6E8FEB86659FD93L), 0, 0, 7430);
+        long key = CityLayout.hash(seed ^ CityLayout.pmix(p), 0, 0, 7430);
         Hall h = cache.get(key);
         if (h == null) {
             h = build(p, seed);

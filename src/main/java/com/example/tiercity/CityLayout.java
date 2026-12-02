@@ -266,7 +266,7 @@ public final class CityLayout {
      */
     public record Column(Layer[] layers, int pillarTop, int rebarTop, Pillar pillar, int pillarYtop, int[] rodY, Tower tower,
                          DistrictLayout.Decor[] decor, StartComplex.Hall hall, Elev[] elev,
-                         SupHit[] sup, int[] tr) {
+                         SupHit[] sup, int[] tr, double twR, double twPhi) {
         public boolean hasElev() { return elev != null; }
         /** 0층 협곡 자리(벽·바닥·다리를 한 칸씩 합쳐 채움). */
         public boolean hasTrench() { return tr != null; }
@@ -440,7 +440,26 @@ public final class CityLayout {
         return hash01(seed, i, j, 16 + 1000 * (k + 1)) < prob ? 1 : 0;   // 구멍은 층마다 독립
     }
 
-    private static final ThreadLocal<java.util.HashMap<Long, Byte>> KIND_CACHE = ThreadLocal.withInitial(java.util.HashMap::new);
+    /** 구멍 종류 캐시(스레드마다 직접 사상 표: 키 64비트, 값 = 종류 + 1, 0 = 빈 칸). 설정 해시는 같은 Params 객체면 다시 안 셈. */
+    private static final class KindCache {
+        final long[] keys = new long[1 << 14];
+        final byte[] vals = new byte[1 << 14];
+    }
+
+    private record PMix(Params p, long mix) {}
+    private static volatile PMix PMIX = new PMix(null, 0);
+
+    /** 캐시 키에 섞는 설정 해시(같은 Params 객체면 다시 안 셈: 기록 hashCode는 필드 21개를 매번 훑음). */
+    static long pmix(Params p) {
+        PMix m = PMIX;
+        if (m.p() != p) {
+            m = new PMix(p, (long) p.hashCode() * 0xD6E8FEB86659FD93L);
+            PMIX = m;
+        }
+        return m.mix();
+    }
+
+    private static final ThreadLocal<KindCache> KIND_CACHE = ThreadLocal.withInitial(KindCache::new);
 
     private static boolean rawRemoved(Params p, long seed, int k, int S, int ci, int cj, double rk) {
         double sx = centerU(seed, S, ci, cj), sz = (cj + 0.5) * S;
@@ -473,17 +492,17 @@ public final class CityLayout {
      * 탈락 후보가 서로 뭉쳐서 큰 구멍이 되지 않도록, 이웃 후보가 holeMax개를 넘으면 대부분 복구한다(구멍은 1~2조각 크기).
      */
     private static int removalKind(Params p, long seed, int k, int i, int j, double sx, double sz, double rk) {
-        java.util.HashMap<Long, Byte> cache = KIND_CACHE.get();
-        long key = hash(seed ^ ((long) p.hashCode() * 0xD6E8FEB86659FD93L), i, j, 7001 + 31 * k);   // 섞인 키(XOR 키는 충돌함)
-        Byte cached = cache.get(key);
-        if (cached != null) return cached;
+        KindCache cache = KIND_CACHE.get();
+        long key = hash(seed ^ pmix(p), i, j, 7001 + 31 * k);   // 섞인 키(XOR 키는 충돌함)
+        int slot = (int) (key ^ (key >>> 29)) & (cache.keys.length - 1);
+        if (cache.vals[slot] != 0 && cache.keys[slot] == key) return cache.vals[slot] - 1;
         int r = rawKind(p, seed, k, i, j, sx, sz, rk);
         if (r == 1 && removedNeighbors(p, seed, k, i, j, rk) > p.holeMax()
                 && hash01(seed, i, j, 18 + 1000 * (k + 1)) < 0.85) {
             r = 0;
         }
-        if (cache.size() > 16000) cache.clear();
-        cache.put(key, (byte) r);
+        cache.keys[slot] = key;
+        cache.vals[slot] = (byte) (r + 1);
         return r;
     }
 
@@ -1199,13 +1218,9 @@ public final class CityLayout {
      * 바깥을 비스듬히 감는 나선 계단(그림의 점선). 안(원작 8화: 탑 안 나선 경사로를 차로 올라 다음 층으로)은 벽을 따라 도는 넓은 경사로,
      * 가운데 심과 그 사이의 아득한 빈 공간, 64칸마다 심에서 경사로 쪽으로 뻗은 방사형 보(8화 탑 안 장면). 표면 무늬·계단 모양·보 배치는 지어냄.
      */
-    static BlockState towerBlock(long seed, Tower t, int x, int y, int z) {
+    static BlockState towerBlock(long seed, Tower t, int x, int y, int z, double r, double phi) {
         if (y < MIN_Y || y > t.wallTop + 5) return null;
-        double dx = x - t.cx, dz = z - t.cz;
-        double r = Math.sqrt(dx * dx + dz * dz);
         double rout = towerR(y);
-        double phi = Math.atan2(dz, dx);
-        if (phi < 0) phi += 2 * Math.PI;
         int base0 = layerBase(0);
         if (r > rout) {                                 // 바깥 나선 계단
             if (y < base0 - 6 || r > TOWER_OUT) return null;
@@ -1299,7 +1314,7 @@ public final class CityLayout {
         long r2 = (long) wx * wx + (long) wz * wz;
         long R0 = p.radius();
         long lim0 = R0 + PILLAR_MAX_R + TILT_MARGIN + PILLAR_SPACING + 4L * RIM_STEP;
-        if (r2 > lim0 * lim0) return new Column(layers, -1, -1, null, 0, rodY, null, new DistrictLayout.Decor[n], null, null, null, null);
+        if (r2 > lim0 * lim0) return new Column(layers, -1, -1, null, 0, rodY, null, new DistrictLayout.Decor[n], null, null, null, null, 0, 0);
 
         Hit h = locate(seed, p.fragmentSize(), wx, wz);
         LayerInfo[] infos = new LayerInfo[n];
@@ -1425,7 +1440,14 @@ public final class CityLayout {
             }
             if (hits != null) sup = hits.toArray(new SupHit[0]);
         }
-        return new Column(layers, pillarTop, rebarTop, pil, pYtop, rodY, tw, decor, hall, elev, sup, tr);
+        double twR = 0, twPhi = 0;                                     // 탑 중심에서의 거리·각도(컬럼마다 한 번만 계산)
+        if (tw != null) {
+            double dx = wx - tw.cx, dz = wz - tw.cz;
+            twR = Math.sqrt(dx * dx + dz * dz);
+            twPhi = Math.atan2(dz, dx);
+            if (twPhi < 0) twPhi += 2 * Math.PI;
+        }
+        return new Column(layers, pillarTop, rebarTop, pil, pYtop, rodY, tw, decor, hall, elev, sup, tr, twR, twPhi);
     }
 
     /** 판 위 장식을 뺀 k층 판(건물 터 고르기용). */
@@ -1544,7 +1566,7 @@ public final class CityLayout {
             }
         }
         if (c.tower() != null) {
-            BlockState ts = towerBlock(seed, c.tower(), x, y, z);
+            BlockState ts = towerBlock(seed, c.tower(), x, y, z, c.twR(), c.twPhi());
             if (ts != null) return ts;
         }
         if (c.sup() != null) {
