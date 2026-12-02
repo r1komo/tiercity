@@ -57,11 +57,13 @@ public final class SkyWindowRenderer {
     private static final Set<Long> QUEUED = new HashSet<>();
     private static final BufferBuilder BUILDER = new BufferBuilder(8192);
     private static final int BUILD_PER_FRAME = 6;     // 새로 받은 청크 처리량
-    private static final int RESCAN_PER_FRAME = 1;    // 블록 변화 반영을 위한 순환 재검사량
-    private static final int RESCAN_RADIUS = 6;       // 순환 재검사는 카메라에서 이 청크 거리 안만
+    private static final int RESCAN_RADIUS = 6;       // 블록 변화 반영을 위한 순환 재검사: 카메라에서 이 청크 거리 안을 틱마다 한 청크씩(프레임마다 하면 fps가 높을수록 늘어남)
+    private static long lastRescanTick = Long.MIN_VALUE;
     private static List<Long> rescanList = new ArrayList<>();
     private static int rescanCursor = 0;
     private static TextureTarget skyCopy;
+    private static int[] PLANE_Y = new int[8];               // rebuild용 작업 배열(렌더 스레드만 씀)
+    private static boolean[][] PLANE_M = new boolean[8][];
 
     private SkyWindowRenderer() {}
 
@@ -178,34 +180,35 @@ public final class SkyWindowRenderer {
             if (LOADED.contains(key)) rebuild(level, key);
         }
         if (LOADED.isEmpty()) return;
-        for (int n = 0; n < RESCAN_PER_FRAME; n++) {
-            if (rescanCursor >= rescanList.size()) {
-                // 블록이 바뀌는 곳은 거의 플레이어 둘레뿐이라 가까운 청크만 다시 살핀다
-                BlockPos cp = Minecraft.getInstance().gameRenderer.getMainCamera().getBlockPosition();
-                int pcx = cp.getX() >> 4, pcz = cp.getZ() >> 4;
-                rescanList = new ArrayList<>();
-                // 언로드 이벤트 없이 다른 청크로 바뀐 자리(클라이언트 청크 저장소가 칸을 덮어씀)의 메시도 여기서 치운다
-                for (java.util.Iterator<Long> it = LOADED.iterator(); it.hasNext(); ) {
-                    long k = it.next();
-                    if (level.getChunkSource().getChunk(ChunkPos.getX(k), ChunkPos.getZ(k), false) == null) {
-                        it.remove();
-                        drop(k);
-                        continue;
-                    }
-                    if (Math.abs(ChunkPos.getX(k) - pcx) <= RESCAN_RADIUS && Math.abs(ChunkPos.getZ(k) - pcz) <= RESCAN_RADIUS) rescanList.add(k);
+        long gt = level.getGameTime();
+        if (gt == lastRescanTick) return;
+        lastRescanTick = gt;
+        if (rescanCursor >= rescanList.size()) {
+            // 블록이 바뀌는 곳은 거의 플레이어 둘레뿐이라 가까운 청크만 다시 살핀다
+            BlockPos cp = Minecraft.getInstance().gameRenderer.getMainCamera().getBlockPosition();
+            int pcx = cp.getX() >> 4, pcz = cp.getZ() >> 4;
+            rescanList = new ArrayList<>();
+            // 언로드 이벤트 없이 다른 청크로 바뀐 자리(클라이언트 청크 저장소가 칸을 덮어씀)의 메시도 여기서 치운다
+            for (java.util.Iterator<Long> it = LOADED.iterator(); it.hasNext(); ) {
+                long k = it.next();
+                if (level.getChunkSource().getChunk(ChunkPos.getX(k), ChunkPos.getZ(k), false) == null) {
+                    it.remove();
+                    drop(k);
+                    continue;
                 }
-                MESHES.keySet().removeIf(k -> {
-                    if (LOADED.contains(k)) return false;
-                    Mesh m = MESHES.get(k);
-                    if (m != null) m.vbo().close();
-                    return true;
-                });
-                rescanCursor = 0;
-                if (rescanList.isEmpty()) return;
+                if (Math.abs(ChunkPos.getX(k) - pcx) <= RESCAN_RADIUS && Math.abs(ChunkPos.getZ(k) - pcz) <= RESCAN_RADIUS) rescanList.add(k);
             }
-            long key = rescanList.get(rescanCursor++);
-            if (LOADED.contains(key) && !QUEUED.contains(key)) rebuild(level, key);
+            MESHES.keySet().removeIf(k -> {
+                if (LOADED.contains(k)) return false;
+                Mesh m = MESHES.get(k);
+                if (m != null) m.vbo().close();
+                return true;
+            });
+            rescanCursor = 0;
+            if (rescanList.isEmpty()) return;
         }
+        long key = rescanList.get(rescanCursor++);
+        if (LOADED.contains(key) && !QUEUED.contains(key)) rebuild(level, key);
     }
 
     private static void rebuild(ClientLevel level, long key) {
@@ -213,7 +216,10 @@ public final class SkyWindowRenderer {
         if (chunk == null) { drop(key); return; }
         Block panel = TierCityMod.SKY_PANEL.get();
 
-        Map<Integer, boolean[]> planes = new HashMap<>();
+        // 판 평면(높이 + 16x16 칸 표시)을 아래에서 위로 모음(높이를 객체로 감싸지 않음: 판 블록마다 할당이 생겨 비행 중 렌더 스레드를 잡아먹었음)
+        int np = 0;
+        int[] ys = PLANE_Y;
+        boolean[][] ms = PLANE_M;
         LevelChunkSection[] sections = chunk.getSections();
         BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
         int minX = chunk.getPos().getMinBlockX(), minZ = chunk.getPos().getMinBlockZ();
@@ -223,36 +229,45 @@ public final class SkyWindowRenderer {
             if (!sec.maybeHas(s -> s.is(panel))) continue;
             int baseY = SectionPos.sectionToBlockCoord(chunk.getSectionYFromSectionIndex(i));
             for (int ly = 0; ly < 16; ly++) {
+                boolean[] m = null;
                 for (int lz = 0; lz < 16; lz++) {
                     for (int lx = 0; lx < 16; lx++) {
                         if (!sec.getBlockState(lx, ly, lz).is(panel)) continue;
                         BlockState below = ly > 0 ? sec.getBlockState(lx, ly - 1, lz)
                                 : chunk.getBlockState(pos.set(minX + lx, baseY + ly - 1, minZ + lz));
                         if (below.canOcclude()) continue;   // 아랫면이 가려져 있으면 창이 필요 없음
-                        planes.computeIfAbsent(baseY + ly, y -> new boolean[256])[lx + lz * 16] = true;
+                        if (m == null) {
+                            if (np == ys.length) {
+                                ys = PLANE_Y = java.util.Arrays.copyOf(ys, np * 2);
+                                ms = PLANE_M = java.util.Arrays.copyOf(ms, np * 2);
+                            }
+                            m = ms[np];
+                            if (m == null) m = ms[np] = new boolean[256];
+                            else java.util.Arrays.fill(m, false);
+                            ys[np++] = baseY + ly;
+                        }
+                        m[lx + lz * 16] = true;
                     }
                 }
             }
         }
-        if (planes.isEmpty()) { drop(key); return; }
+        if (np == 0) { drop(key); return; }
         // 내용이 그대로면 다시 만들지 않음(순환 재검사 때 GPU 버퍼를 계속 새로 만들던 것 방지)
         long sig = 1469598103934665603L;
-        for (Map.Entry<Integer, boolean[]> e : new java.util.TreeMap<>(planes).entrySet()) {
-            sig = (sig ^ e.getKey()) * 1099511628211L;
-            boolean[] b = e.getValue();
+        for (int q = 0; q < np; q++) {
+            sig = (sig ^ ys[q]) * 1099511628211L;
+            boolean[] b = ms[q];
             for (int i = 0; i < b.length; i++) if (b[i]) sig = (sig ^ (i + 1)) * 1099511628211L;
         }
         Mesh cur = MESHES.get(key);
         if (cur != null && cur.sig() == sig) return;
         drop(key);
 
-        int minY = Integer.MAX_VALUE, maxY = Integer.MIN_VALUE;
+        int minY = ys[0], maxY = ys[np - 1];
         BUILDER.begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION);
-        for (Map.Entry<Integer, boolean[]> e : planes.entrySet()) {
-            int y = e.getKey();
-            boolean[] m = e.getValue();
-            minY = Math.min(minY, y);
-            maxY = Math.max(maxY, y);
+        for (int q = 0; q < np; q++) {
+            int y = ys[q];
+            boolean[] m = ms[q];
             for (int z = 0; z < 16; z++) {
                 int x = 0;
                 while (x < 16) {

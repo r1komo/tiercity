@@ -1,4 +1,4 @@
-"""게임 안 성능 측정(개발용): python tools/bench/run.py 이름 [JVM 인자...]   (예: run.py zgc -Xmx2G -XX:+UseZGC)
+"""게임 안 성능 측정(개발용): python tools/bench/run.py 이름 [JVM 인자...]   (예: run.py zgc -Xmx2G -XX:+UseZGC, Embeddium과 함께: run.py emb -Pembeddium ...)
 
 개발 클라이언트(gradlew runClient -Pbench=이름)를 띄우면 client/Bench가 고정 시드로 새 세계를 만들어 정해진 자리에서
 프레임 시간을 재고 run/bench/result.txt에 결과를 덧붙인다. 측정이 끝나면 이 스크립트가 jcmd로 JFR 기록을
@@ -19,8 +19,10 @@ with open(log, 'wb') as f:
     repo = os.environ.get('JFR_REPO', 'D:/tiercity-jfr')                # 공백·한글 없는 경로(JFR 임시 저장소)
     os.makedirs(repo, exist_ok=True)
     cmd = [str(root / 'gradlew.bat'), 'runClient', f'-Pbench={label}', f'-Pjfrrepo={repo}']
-    if len(sys.argv) > 2:
-        cmd.append('-Pbenchjvm=' + ' '.join(sys.argv[2:]))
+    jvm = [a for a in sys.argv[2:] if not a.startswith('-P')]      # -P로 시작하면 gradle 속성(예: -Pembeddium)
+    cmd += [a for a in sys.argv[2:] if a.startswith('-P')]
+    if jvm:
+        cmd.append('-Pbenchjvm=' + ' '.join(jvm))
     p = subprocess.Popen(cmd, cwd=root, stdout=f, stderr=subprocess.STDOUT)
     dumped = False
     while p.poll() is None:

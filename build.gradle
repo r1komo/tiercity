@@ -4,7 +4,7 @@ plugins {
     id 'net.minecraftforge.gradle' version '[6.0.16,6.2)'
 }
 
-version = '0.75.0'
+version = '0.75.1'
 group = 'com.example.tiercity'
 base { archivesName = 'tiercity' }
 
@@ -31,6 +31,11 @@ minecraft {
                 jvmArg "-XX:FlightRecorderOptions=stackdepth=128" + (project.hasProperty('jfrrepo') ? ",repository=${project.property('jfrrepo')}" : "")
                 jvmArg "-XX:StartFlightRecording=settings=profile,name=bench"
             }
+            // Embeddium 호환 시험(개발용): -Pembeddium 이면 개발 클라이언트에만 넣음(모드 jar에는 안 들어감). 믹스인 이름을 개발 환경 이름으로 바꿔 줌
+            if (project.hasProperty('embeddium')) {
+                property 'mixin.env.remapRefMap', 'true'
+                property 'mixin.env.refMapRemappingFile', "${projectDir}/build/createSrgToMcp/output.srg"
+            }
         }
         server { args '--nogui' }
         // 모드 로딩 확인용(창 없음, EULA 불필요): gradlew.bat runGameTestServer
@@ -40,8 +45,18 @@ minecraft {
     }
 }
 
+repositories {
+    // Embeddium 호환 시험용(-Pembeddium)
+    maven {
+        name = 'Modrinth'
+        url = 'https://api.modrinth.com/maven'
+        content { includeGroup 'maven.modrinth' }
+    }
+}
+
 dependencies {
     minecraft 'net.minecraftforge:forge:1.20.1-47.3.0'
+    if (project.hasProperty('embeddium')) runtimeOnly fg.deobf('maven.modrinth:embeddium:0.3.31+mc1.20.1')
 }
 
 tasks.named('jar') { }

@@ -5,6 +5,7 @@ import com.example.tiercity.LayeredCityChunkGenerator;
 import com.example.tiercity.TierCityConfig;
 import com.example.tiercity.TierCityMod;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.Screenshot;
 import net.minecraft.client.gui.screens.TitleScreen;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.client.server.IntegratedServer;
@@ -43,11 +44,15 @@ public final class Bench {
     private static final long SEED = 20261202L;
     private static final double SPEED = 0.6;            // 날아가는 속도(칸/틱 = 12칸/초)
 
-    private record Phase(String name, double x, double y, double z, float yaw, float pitch, double vx, double vz, int warm, int measure) {}
+    private record Phase(String name, double x, double y, double z, float yaw, float pitch, double vx, double vz, int warm, int measure, boolean rain, long time) {
+        Phase(String name, double x, double y, double z, float yaw, float pitch, double vx, double vz, int warm, int measure) {
+            this(name, x, y, z, yaw, pitch, vx, vz, warm, measure, false, -1);
+        }
+    }
 
     private static int stage;                            // 0 시작 화면 대기, 1 세계 만드는 중, 2 측정 중, 3 끝
     private static List<Phase> phases;
-    private static int pi, tick;
+    private static int pi, tick, shotPhase = -1;
     private static long lastFrame, measureStart;
     private static float[] frames = new float[1 << 16];
     private static int nFrames;
@@ -102,6 +107,8 @@ public final class Bench {
         pl.yRotO = p.yaw;
         pl.xRotO = p.pitch;
         pl.yHeadRot = p.yaw;
+        if (tick == 0 && p.rain) srv.execute(() -> srv.overworld().setWeatherParameters(0, 12000, true, false));
+        if (tick == 0 && p.time >= 0) srv.execute(() -> srv.overworld().setDayTime(p.time));
         if (tick == p.warm) { nFrames = 0; measureStart = System.currentTimeMillis(); }
         tick++;
         if (tick >= p.warm + p.measure) {
@@ -130,6 +137,12 @@ public final class Bench {
     @SubscribeEvent
     public static void onRenderTick(TickEvent.RenderTickEvent e) {
         if (LABEL == null || e.phase != TickEvent.Phase.END || stage != 2) return;
+        // 측정 전 준비 시간 끝 무렵 화면 한 장(run/screenshots/bench-이름-단계.png, 렌더러끼리 모습 비교용)
+        if (phases != null && pi != shotPhase && tick >= phases.get(pi).warm - 5 && tick < phases.get(pi).warm) {
+            shotPhase = pi;
+            Minecraft mc = Minecraft.getInstance();
+            Screenshot.grab(mc.gameDirectory, "bench-" + LABEL + "-" + pi + ".png", mc.getMainRenderTarget(), msg -> {});
+        }
         long now = System.nanoTime();
         if (lastFrame != 0 && phases != null && tick > phases.get(pi).warm && nFrames < frames.length) {
             frames[nFrames++] = (now - lastFrame) / 1.0e6F;
@@ -161,6 +174,15 @@ public final class Bench {
         double sideX = -best.oz, sideZ = best.ox;
         float sideYaw = (float) Math.toDegrees(Math.atan2(-sideX, sideZ));
         OUT.append(String.format("탑 (%d, %d), 승강장 앞 (%.0f, %.0f), 0층 %.0f, 1층 %.0f%n", best.cx, best.cz, sx, sz, y0, y1));
+        if (LABEL.startsWith("shot")) {
+            // 촬영만(렌더러끼리 모습 비교): 판 아랫면 하늘 창(낮·밤), 비 오는 광장
+            double ux = sx + best.ox * 40, uz = sz + best.oz * 40, uy = CityLayout.layerBottom(1) - 14;
+            out.add(new Phase("0층 광장, 바깥을 봄", sx, y0 + 1.6, sz, outYaw, 0F, 0, 0, 900, 40));
+            out.add(new Phase("1층 판 아래 14칸에서 올려다봄(낮)", ux, uy, uz, outYaw, -70F, 0, 0, 200, 40, false, 6000));
+            out.add(new Phase("1층 판 아래 14칸에서 올려다봄(밤)", ux, uy, uz, outYaw, -70F, 0, 0, 200, 40, false, 18000));
+            out.add(new Phase("비 오는 0층 광장, 비스듬히 올려다봄", sx, y0 + 1.6, sz, outYaw, -20F, 0, 0, 600, 40, true, 6000));
+            return out;
+        }
         out.add(new Phase("0층 광장, 바깥을 봄", sx, y0 + 1.6, sz, outYaw, 0F, 0, 0, 900, 300));
         out.add(new Phase("0층 광장, 탑을 올려다봄", sx, y0 + 1.6, sz, inYaw, -35F, 0, 0, 40, 200));
         out.add(new Phase("1층 광장, 바깥을 봄", sx, y1 + 1.6, sz, outYaw, 0F, 0, 0, 600, 300));
@@ -168,6 +190,8 @@ public final class Bench {
         double ex = sx + best.ox * SPEED * 1200, ez = sz + best.oz * SPEED * 1200;
         out.add(new Phase("1층 날아간 끝에서 멈춤", ex, y1 + 40, ez, outYaw, 0F, 0, 0, 200, 300));
         out.add(new Phase("0층 위 160칸을 옆으로 날아감(12칸/초)", sx, y0 + 160, sz, sideYaw, 0F, sideX * SPEED, sideZ * SPEED, 400, 900));
+        // 맨 끝(앞 단계 비교에 영향 없음): 비 오는 0층 광장에서 위층 판을 비스듬히 올려다봄(판 아래 비 줄기·하늘 창 모습 확인용)
+        out.add(new Phase("비 오는 0층 광장, 비스듬히 올려다봄", sx, y0 + 1.6, sz, outYaw, -20F, 0, 0, 400, 300, true, -1));
         return out;
     }
 
