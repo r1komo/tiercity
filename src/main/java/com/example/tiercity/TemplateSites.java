@@ -69,7 +69,7 @@ final class TemplateSites {
     static final double ROAD_CHANCE = 0.55;   // 큰길 한 구간(교차로 사이)마다 한 대 있을 확률
     static final int HALF_LEN = 6, HALF_W = 2;
 
-    /** axis 0 = 남북 큰길 i(구간 j), 1 = 동서 큰길 j(구간 i). 차선 한쪽(가운데에서 2칸)에 길 방향으로 놓는다. */
+    /** axis 0 = 남북 큰길 i(구간 j), 1 = 동서 큰길 j(구간 i). 차선 한쪽(가운데에서 반폭의 절반)에 길 방향으로 놓는다. */
     static Spot roadSpot(CityLayout.Params p, long seed, int k, int axis, int i, int j) {
         if (DistrictLayout.isFinalLayer(p, k)) return null;
         if (CityLayout.hash01(seed, i * 2 + axis, j, 9810 + k) >= ROAD_CHANCE) return null;
@@ -79,7 +79,8 @@ final class TemplateSites {
         if (a1 <= a0) return null;
         int along = a0 + CityLayout.rand(seed, i * 2 + axis, j, 9811 + k, a1 - a0);
         boolean left = CityLayout.hash01(seed, i * 2 + axis, j, 9812 + k) < 0.5;
-        int lat = left ? -2 : 2;
+        int ln = Math.max(2, DistrictLayout.roadHalf(k) / 2);   // 차선 가운데쯤
+        int lat = left ? -ln : ln;
         int x = axis == 0 ? line + lat : along, z = axis == 0 ? along : line + lat;
         int lo = Integer.MAX_VALUE, hi = Integer.MIN_VALUE;
         for (int t = -HALF_LEN; t <= HALF_LEN; t += 2) {

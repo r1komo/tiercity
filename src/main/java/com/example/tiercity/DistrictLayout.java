@@ -18,11 +18,11 @@ final class DistrictLayout {
     private DistrictLayout() {}
 
     // ---------------- 수치 ----------------
-    static final int ROAD_SPACING = 260;     // 큰길 간격(평균). 큰길 사이 구획은 골목으로 잘게 쪼개진다
+    static final int ROAD_SPACING = 300;     // 큰길 간격(평균). 큰길 사이 구획은 골목으로 잘게 쪼개진다
     static final int ROAD_JITTER = 36;       // 도로 위치 흔들림
-    static final int ROAD_HALF = 5;          // 도로 반폭(가운데 포함 11칸, 양끝 1칸은 연석)
-    /** k층 큰길 반폭: 0층은 원작 3화의 넓은 대로처럼 17칸(반폭 8), 그 밖은 11칸. */
-    static int roadHalf(int k) { return k == 0 ? 8 : ROAD_HALF; }
+    static final int ROAD_HALF = 8;          // 도로 반폭(가운데 포함 17칸, 양끝 1칸은 연석). v0.76: 5 → 8(플레이어가 다니는 길을 넓게)
+    /** k층 큰길 반폭: 0층은 원작 3화의 넓은 대로처럼 23칸(반폭 11), 그 밖은 17칸. */
+    static int roadHalf(int k) { return k == 0 ? 11 : ROAD_HALF; }
     static final double WARP_MAX = 55;       // 바깥쪽에서 도로가 격자를 벗어나 휘는 정도
     static final double WARP_CELL = 300;
     static final double ROAD_DROP = 0.18;    // 도로 한 구간이 없는 확률(구획이 합쳐져 보임)
@@ -505,18 +505,18 @@ final class DistrictLayout {
 
     /** 건물 사이 틈(골목) 폭. 붙은 건물 없이 대부분 3칸 이상(넓은 골목엔 전봇대와 가로등이 선다). */
     private static int gapWidth(Ctx c, int depth) {
-        if (depth == 0) return c.city ? 8 + c.rng.nextInt(4) : 10 + c.rng.nextInt(4);
+        if (depth == 0) return c.city ? 9 + c.rng.nextInt(5) : 11 + c.rng.nextInt(4);
         double r = c.rng.nextDouble();
         if (c.city) {
-            if (r < 0.12) return 2;
-            if (r < 0.50) return 3 + c.rng.nextInt(2);
-            if (r < 0.82) return 5 + c.rng.nextInt(3);
-            return 8 + c.rng.nextInt(3);
+            if (r < 0.10) return 3;
+            if (r < 0.45) return 4 + c.rng.nextInt(2);
+            if (r < 0.80) return 6 + c.rng.nextInt(3);
+            return 9 + c.rng.nextInt(4);
         }
-        if (r < 0.10) return 2;
-        if (r < 0.42) return 3 + c.rng.nextInt(3);
-        if (r < 0.78) return 6 + c.rng.nextInt(3);
-        return 9 + c.rng.nextInt(3);
+        if (r < 0.08) return 3;
+        if (r < 0.40) return 4 + c.rng.nextInt(3);
+        if (r < 0.76) return 7 + c.rng.nextInt(3);
+        return 10 + c.rng.nextInt(4);
     }
 
     private static void split(Ctx c, int x0, int z0, int x1, int z1, int depth) {
@@ -1843,6 +1843,7 @@ final class DistrictLayout {
      */
     static final class PoleForest extends Landmarks.Piece {
         int base;
+        static final int CELL = 11;   // 기둥 격자 간격(v0.76: 7 → 11)
 
         static PoleForest make(int x0, int z0, int x1, int z1, int base) {
             PoleForest f = new PoleForest();
@@ -1856,7 +1857,7 @@ final class DistrictLayout {
         /** 격자 칸 (gx, gz)의 기둥 {x, z, 높이, 굵음, 꼭대기 비껴남 x, z}(없으면 null). */
         int[] pole(long seed, int gx, int gz) {
             if (CityLayout.hash01(seed, gx, gz, 832) >= 0.75) return null;
-            int px = gx * 7 + 3 + CityLayout.rand(seed, gx, gz, 833, 5) - 2, pz = gz * 7 + 3 + CityLayout.rand(seed, gx, gz, 834, 5) - 2;
+            int px = gx * CELL + CELL / 2 + CityLayout.rand(seed, gx, gz, 833, 7) - 3, pz = gz * CELL + CELL / 2 + CityLayout.rand(seed, gx, gz, 834, 7) - 3;
             if (px < x0 + 1 || px > x1 - 2 || pz < z0 + 1 || pz > z1 - 2 || nearGrid(px, pz, PLAZA_CLEAR)) return null;
             double t = CityLayout.hash01(seed, gx, gz, 835);
             int hgt = t < 0.15 ? 4 + CityLayout.rand(seed, gx, gz, 836, 15) : 25 + CityLayout.rand(seed, gx, gz, 837, 86);
@@ -1872,7 +1873,7 @@ final class DistrictLayout {
         @Override
         public BlockState block(long seed, int x, int y, int z, int deckTop) {
             if (y <= deckTop) return null;
-            int rel = y - base, gx0 = Math.floorDiv(x, 7), gz0 = Math.floorDiv(z, 7);
+            int rel = y - base, gx0 = Math.floorDiv(x, CELL), gz0 = Math.floorDiv(z, CELL);
             for (int gx = gx0 - 2; gx <= gx0 + 2; gx++) for (int gz = gz0 - 2; gz <= gz0 + 2; gz++) {
                 if ((Math.abs(gx - gx0) > 0 || Math.abs(gz - gz0) > 0) && CityLayout.hash01(seed, gx, gz, 835) >= 0.27) {
                     if (Math.abs(gx - gx0) > 1 || Math.abs(gz - gz0) > 1) continue;   // 기울지 않은 기둥은 제 칸(±1)만
@@ -1887,10 +1888,10 @@ final class DistrictLayout {
                 if (q[2] < 20 && rel >= q[2] - 2 && CityLayout.hash01(seed, x, z, 841) < 0.5) return CityLayout.rodBlock();   // 부러진 끝
                 return Math.floorMod(rel, 23) == 11 ? PF_BAND : PF_POLE;
             }
-            if (y == deckTop + 1) {                                            // 쓰러져 누운 기둥(격자 칸 2%, 길이 14~33)
-                for (int gx = gx0 - 5; gx <= gx0; gx++) {
-                    if (CityLayout.hash01(seed, gx, gz0, 842) >= 0.02) continue;
-                    int len = 14 + CityLayout.rand(seed, gx, gz0, 843, 20), fz = gz0 * 7 + 3, fx = gx * 7 + 3;
+            if (y == deckTop + 1) {                                            // 쓰러져 누운 기둥(격자 칸 3%, 길이 14~33)
+                for (int gx = gx0 - 3; gx <= gx0; gx++) {
+                    if (CityLayout.hash01(seed, gx, gz0, 842) >= 0.03) continue;
+                    int len = 14 + CityLayout.rand(seed, gx, gz0, 843, 20), fz = gz0 * CELL + CELL / 2, fx = gx * CELL + CELL / 2;
                     if (z == fz && x >= fx && x < fx + len && x <= x1 - 2 && fx >= x0 + 1 && !nearGrid(x, z, PLAZA_CLEAR)) return PF_POLE;
                 }
             }
